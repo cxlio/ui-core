@@ -295,6 +295,7 @@ function createVirtualScrollRender(
 	options: VirtualScrollRenderOptions,
 	estimateSize: number,
 	overscan: number,
+	managesSpacer = false,
 ): Observable<VirtualScrollEvent> {
 	function resize() {
 		clientSize = scrollElement[heightProp];
@@ -491,9 +492,18 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 	function getVirtualOffset(
 		physicalScroll: number,
 		nativeMaxScroll: number,
-		virtualMaxScroll: number,
 		reachedNativeEnd: boolean,
 	) {
+		// Keep the old mapping while the managed spacer is waiting to grow.
+		// Use the refreshed extent for shrinkage, end snapping, and caller-owned spacers.
+		const mappedTotalSize =
+			managesSpacer &&
+			!firstRun &&
+			!reachedNativeEnd &&
+			renderedTotalSize < virtualTotalSize
+				? renderedTotalSize
+				: virtualTotalSize;
+		const virtualMaxScroll = Math.max(mappedTotalSize - viewportSize, 0);
 		if (reachedNativeEnd) return virtualMaxScroll;
 		if (nativeMaxScroll <= 0) return 0;
 		return (
@@ -522,11 +532,9 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		);
 		const reachedNativeEnd =
 			!firstRun && nativeMaxScroll > 0 && physicalScroll >= nativeMaxScroll - 1;
-		const virtualMaxScroll = Math.max(virtualTotalSize - viewportSize, 0);
 		const virtualOffset = getVirtualOffset(
 			physicalScroll,
 			nativeMaxScroll,
-			virtualMaxScroll,
 			reachedNativeEnd,
 		);
 		const { before: overscanBefore, after: overscanAfter } =
@@ -609,6 +617,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 			Math.ceil(virtualTotalSize),
 			MAX_TOTAL_SIZE,
 		);
+		renderedTotalSize = virtualTotalSize;
 		firstRun = false;
 		syncObservedElements();
 
@@ -639,6 +648,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 	let dataLength = options.dataLength;
 	const sizeIndex = new VirtualSizeIndex(dataLength, estimateSize);
 	let virtualTotalSize = sizeIndex.totalSize;
+	let renderedTotalSize = 0;
 	let clientSize = 0;
 	let viewportSize = 0;
 	let paddingStart = 0;
@@ -790,6 +800,7 @@ export function virtualScroll(options: VirtualScrollOptions) {
 			{ ...options, scrollElement },
 			estimateSize,
 			overscan,
+			true,
 		)
 			.tap(({ dataLength, totalSize, offset, atEnd, scrollRatio }) => {
 				const currentScroll = getScroll();

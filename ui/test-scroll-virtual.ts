@@ -1337,6 +1337,142 @@ export default spec('scroll-virtual', a => {
 		}
 	});
 
+	for (const { name, managed, dataLength, scrollTop, expectedStart } of [
+		{
+			name: 'renders a full range after shrinking below a mid-list anchor',
+			managed: true,
+			dataLength: 40,
+			scrollTop: 1950,
+			expectedStart: 14,
+		},
+		{
+			name: 'uses the refreshed extent with a caller-managed spacer',
+			managed: false,
+			dataLength: 200,
+			scrollTop: 1500,
+			expectedStart: 30,
+		},
+	]) {
+		a.test(name, async (t: TestApi) => {
+			keepVisible(t.dom);
+			const scrollElement = document.createElement('div');
+			const host = document.createElement('div');
+			const refresh = subject<{ dataLength: number }>();
+			const events = eventLog<{
+				dataLength: number;
+				start: number;
+				end: number;
+			}>();
+
+			t.dom.append(scrollElement);
+			scrollElement.style.height = '200px';
+			scrollElement.style.overflow = 'auto';
+			scrollElement.style.position = 'relative';
+			scrollElement.append(host);
+			if (!managed) host.style.height = '5000px';
+
+			const options = {
+				scrollElement,
+				dataLength: 100,
+				refresh,
+				render: (index: number) => ({
+					offsetTop: index * 50,
+					offsetLeft: 0,
+					offsetHeight: 50,
+					offsetWidth: 50,
+				}),
+			};
+			const sub = (managed
+				? virtualScroll({ ...options, host })
+				: virtualScrollRender(options)
+			).subscribe(events.push);
+
+			try {
+				await events.waitFor();
+				scrollElement.scrollTop = scrollTop;
+				await dispatchScroll(scrollElement, events.events);
+
+				if (!managed) host.style.height = `${dataLength * 50}px`;
+				refresh.next({ dataLength });
+				const refreshed = await events.waitFor(
+					event => event.dataLength === dataLength,
+				);
+
+				t.equal(refreshed.start, expectedStart);
+				t.ok(refreshed.end - refreshed.start >= 4);
+				t.equal(scrollElement.scrollHeight, dataLength * 50);
+			} finally {
+				sub.unsubscribe();
+			}
+		});
+	}
+
+	a.test('preserves the anchor when appending a row', async (t: TestApi) => {
+		keepVisible(t.dom);
+		const scrollElement = document.createElement('div');
+		const host = document.createElement('div');
+		const refresh = subject<{ dataLength: number; resetFrom: number }>();
+		const sizes = Array.from({ length: 20 }, () => 60);
+		const events = eventLog<{ dataLength: number }>();
+
+		t.dom.append(scrollElement);
+		scrollElement.style.height = '100px';
+		scrollElement.style.overflow = 'auto';
+		scrollElement.style.position = 'relative';
+		scrollElement.append(host);
+
+		const sub = virtualScroll({
+			host,
+			dataLength: sizes.length,
+			estimateSize: 50,
+			refresh,
+			render(index, order) {
+				const row =
+					(host.children[order] as HTMLElement | undefined) ??
+					host.appendChild(document.createElement('div'));
+				row.style.height = `${valueAt(sizes, index)}px`;
+				row.textContent = `${index}`;
+				return row;
+			},
+			remove(order) {
+				while (host.children.length > order) host.lastElementChild?.remove();
+			},
+		}).subscribe(events.push);
+
+		function visibleAnchor() {
+			const top = scrollElement.getBoundingClientRect().top;
+			const row = Array.from(host.children).find(
+				item => item.getBoundingClientRect().bottom > top,
+			);
+			t.assert(row, 'Missing visible row');
+			return {
+				row: row.textContent,
+				intra: top - row.getBoundingClientRect().top,
+			};
+		}
+
+		try {
+			await waitForScrollable(scrollElement);
+			scrollElement.scrollTop = 650;
+			await dispatchScroll(scrollElement, events.events);
+
+			const anchor = visibleAnchor();
+			const { scrollTop, scrollHeight } = scrollElement;
+			t.equalValues(anchor, { row: '12', intra: 30 });
+			t.equal(scrollTop, 660);
+
+			sizes.push(60);
+			refresh.next({ dataLength: sizes.length, resetFrom: sizes.length - 1 });
+			await events.waitFor(event => event.dataLength === sizes.length);
+
+			t.equal(scrollElement.scrollHeight, scrollHeight + 50);
+			t.equalValues(visibleAnchor(), anchor);
+			t.equal(scrollElement.scrollTop, scrollTop);
+		} finally {
+			sub.unsubscribe();
+		}
+	});
+
 	a.test(
 		'preserves the anchor when resetFrom invalidates its predecessor',
 		async (t: TestApi) => {
