@@ -1754,6 +1754,75 @@ export default spec('scroll-virtual', a => {
 		}
 	});
 
+	a.test('skips queued measurements when hidden and resumes when shown', async (t: TestApi) => {
+		keepVisible(t.dom);
+		const wrapper = document.createElement('div');
+		wrapper.attachShadow({ mode: 'open' }).innerHTML =
+			'<slot></slot><slot name="inactive" hidden></slot>';
+		const scrollElement = document.createElement('div');
+		const host = document.createElement('div');
+		const row = document.createElement('div');
+		scrollElement.style.cssText =
+			'height: 100px; overflow: auto; position: relative';
+		row.style.height = '20px';
+		host.append(row);
+		scrollElement.append(host);
+		wrapper.append(scrollElement);
+		t.dom.append(wrapper);
+
+		const refresh = subject<void>();
+		const events: Array<{ start: number }> = [];
+		let measured = 0;
+		const errors: unknown[] = [];
+		const sub = virtualScroll({
+			host,
+			scrollElement,
+			dataLength: 100,
+			estimateSize: 20,
+			refresh,
+			render: index => {
+				measured++;
+				return {
+					offsetTop: index * row.offsetHeight,
+					offsetLeft: 0,
+					offsetHeight: row.offsetHeight,
+					offsetWidth: row.offsetWidth,
+				};
+			},
+		}).subscribe({
+			next: record(events),
+			error: error => {
+				errors.push(error);
+				rendered.next();
+			},
+		});
+
+		try {
+			await waitFor(() => events.length > 0 || errors.length > 0);
+			t.assert(!errors.length, String(errors[0]));
+			const count = measured;
+			const eventCount = events.length;
+			/* eslint-disable local/no-real-timers-in-spec -- Exercise native frame ordering relative to intersection delivery. */
+			requestAnimationFrame(() => (scrollElement.slot = 'inactive'));
+			refresh.next();
+			await new Promise<void>(resolve =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			/* eslint-enable local/no-real-timers-in-spec */
+			t.equal(measured, count);
+			t.assert(!errors.length, String(errors[0]));
+
+			scrollElement.slot = '';
+			await waitFor(() => events.length > eventCount || errors.length > 0);
+			t.assert(!errors.length, String(errors[0]));
+			scrollElement.scrollTop = 400;
+			await waitFor(() => (events.at(-1)?.start ?? 0) > 0 || errors.length > 0);
+			t.assert(!errors.length, String(errors[0]));
+		} finally {
+			sub.unsubscribe();
+		}
+	});
+
 	a.test('biases pixel overscan toward the scroll direction', async (t: TestApi) => {
 		const container = t.dom;
 		keepVisible(container);

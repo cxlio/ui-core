@@ -726,9 +726,11 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 				frame = requestAnimationFrame(() => {
 					frame = 0;
 					if (
-						!needsResize &&
-						lastLogicalScroll ===
-							getLogicalScroll(scrollElement, scrollProp, rtl)
+						!visible ||
+						(!needsResize &&
+							lastLogicalScroll ===
+								getLogicalScroll(scrollElement, scrollProp, rtl)) ||
+						!scrollElement.checkVisibility()
 					)
 						return;
 					try {
