@@ -1473,6 +1473,97 @@ export default spec('scroll-virtual', a => {
 		}
 	});
 
+	for (const tallSuffix of [false, true]) {
+		a.test(
+			`preserves the clipped anchor across a suffix reset with ${tallSuffix ? 'spacer shrink' : 'spacer growth'}`,
+			async (t: TestApi) => {
+				keepVisible(t.dom);
+				const scrollElement = document.createElement('div');
+				const host = document.createElement('div');
+				const refresh = subject<{ dataLength: number; resetFrom?: number }>();
+				const sizes: number[] = Array.from({ length: 100 }, (_, index) =>
+					index === 40 ? 120 : index > 40 && index < 55 ? 10 : 50,
+				);
+				if (tallSuffix) sizes[70] = 900;
+				const events = eventLog<{ dataLength: number; atEnd: boolean }>();
+				scrollElement.style.cssText =
+					'position:relative;overflow:auto;overflow-anchor:none;width:160px;height:140px;zoom:1.25';
+				scrollElement.append(host);
+				t.dom.append(scrollElement);
+
+				const sub = virtualScroll({
+					host,
+					dataLength: sizes.length,
+					refresh,
+					render(index, order) {
+						const row =
+							(host.children[order] as HTMLElement | undefined) ??
+							host.appendChild(document.createElement('div'));
+						row.style.height = `${valueAt(sizes, index)}px`;
+						row.textContent = `${index}`;
+						return row;
+					},
+					remove(order) {
+						while (host.children.length > order)
+							host.lastElementChild?.remove();
+					},
+				}).subscribe(events.push);
+
+				async function scrollTo(top: number) {
+					scrollElement.scrollTop = top;
+					await dispatchScroll(scrollElement, events.events);
+				}
+
+				function rowBounds(index: number) {
+					return Array.from(host.children)
+						.find(row => row.textContent === `${index}`)
+						?.getBoundingClientRect();
+				}
+
+				try {
+					await waitForScrollable(scrollElement);
+					if (tallSuffix) await scrollTo(3500);
+					await scrollTo(2000); // Measure row 40 before scrolling into it.
+					await scrollTo(2060);
+
+					const anchor = rowBounds(40);
+					const viewport = scrollElement.getBoundingClientRect();
+					t.assert(anchor, 'Missing measured anchor row');
+					t.equal((viewport.top - anchor.top) / 1.25, 60);
+					const { scrollTop, scrollHeight } = scrollElement;
+
+					sizes.splice(41, 0, 10);
+					refresh.next({ dataLength: sizes.length, resetFrom: 40 });
+					// Source can also ask for a render before revealing the edited caret.
+					refresh.next({ dataLength: sizes.length });
+					const refreshed = await events.waitFor(
+						event => event.dataLength === sizes.length,
+					);
+					for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+
+					t.equal(refreshed.atEnd, false);
+					t.ok(
+						tallSuffix
+							? scrollElement.scrollHeight < scrollHeight
+							: scrollElement.scrollHeight > scrollHeight,
+						'The managed spacer changes size',
+					);
+					t.equal(scrollElement.scrollTop, scrollTop);
+					t.equal(rowBounds(40)?.top, anchor.top);
+					const inserted = rowBounds(41);
+					t.assert(inserted, 'Missing inserted row');
+					t.equal(inserted.top, anchor.bottom);
+					t.ok(
+						inserted.top >= viewport.top && inserted.bottom <= viewport.bottom,
+						'The inserted row fits without a reveal',
+					);
+				} finally {
+					sub.unsubscribe();
+				}
+			},
+		);
+	}
+
 	a.test(
 		'preserves the anchor when resetFrom invalidates its predecessor',
 		async (t: TestApi) => {

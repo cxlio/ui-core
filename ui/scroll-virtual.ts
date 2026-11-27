@@ -124,6 +124,7 @@ export interface VirtualScrollEvent {
 }
 
 type ScrollPositionProperty = 'scrollTop' | 'scrollLeft';
+type ScrollAnchor = { index: number; offset: number };
 
 function getLogicalScroll(
 	element: HTMLElement,
@@ -357,8 +358,35 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		}
 	}
 
-	function renderRange(start: number, intra: number, maxHeight: number) {
-		let count = 0;
+	function renderItems(
+		start: number,
+		intra: number,
+		maxHeight: number,
+		anchorIndex: number,
+		order: number,
+	) {
+		const items: ScrollRect[] = [];
+		let plannedSize = -intra;
+		let index = start;
+		const planningSize = sizeIndex.get(start);
+
+		while (
+			index < dataLength &&
+			(index <= anchorIndex || plannedSize < maxHeight)
+		) {
+			items.push(render(index, order++, 'on'));
+			plannedSize += Math.min(sizeIndex.get(index++), planningSize);
+		}
+		if (index < dataLength) items.push(render(index, order, 'post'));
+		return items;
+	}
+
+	function renderRange(
+		start: number,
+		intra: number,
+		maxHeight: number,
+		anchor?: ScrollAnchor,
+	) {
 		let offset = -intra;
 		let startPos = 0;
 		let endPos = 0;
@@ -368,23 +396,10 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		let previousSize = 0;
 		let previousIndex: number | undefined;
 		let rangeRendered = 0;
-		const items: ScrollRect[] = [];
-		let pre: ScrollRect | undefined;
-
-		if (start > 0) pre = render(start - 1, count++, 'pre');
-
-		let plannedSize = -intra;
-		let index = start;
-		const planningSize = sizeIndex.get(start);
-		while (
-			index < dataLength &&
-			(items.length === 0 || plannedSize < maxHeight)
-		) {
-			items.push(render(index, count++, 'on'));
-			plannedSize += Math.min(sizeIndex.get(index++), planningSize);
-		}
-		if (index < dataLength)
-			items.push(render(index, count++, 'post'));
+		const anchorIndex = anchor?.index ?? start;
+		const firstOrder = start > 0 ? 1 : 0;
+		const pre = firstOrder ? render(start - 1, 0, 'pre') : undefined;
+		const items = renderItems(start, intra, maxHeight, anchorIndex, firstOrder);
 		let rangeEnd = start;
 		let following: ScrollRect | undefined;
 
@@ -421,6 +436,13 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 				);
 			}
 
+			if (anchor && currentIndex === anchorIndex) {
+				// Overscan before the anchor may have changed size during this pass.
+				const measuredIntra = currentPosition - startPos + anchor.offset;
+				offset += intra - measuredIntra;
+				intra = measuredIntra;
+			}
+
 			previousPosition = currentPosition;
 			previousSize = currentSize;
 			previousIndex = currentIndex;
@@ -428,7 +450,10 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 			rangeRendered++;
 			rangeEnd = currentIndex + 1;
 
-			if (endPos - startPos - intra >= maxHeight) {
+			if (
+				currentIndex >= anchorIndex &&
+				endPos - startPos - intra >= maxHeight
+			) {
 				following = items[itemIndex + 1];
 				break;
 			}
@@ -450,12 +475,12 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		}
 
 		return {
-			count:
-				(start > 0 ? 1 : 0) + rangeRendered + (following ? 1 : 0),
+			count: firstOrder + rangeRendered + (following ? 1 : 0),
 			endPos,
 			index: rangeEnd,
 			offset,
 			rendered: rangeRendered,
+			start,
 			startPos,
 		};
 	}
@@ -465,9 +490,10 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		intra: number,
 		maxHeight: number,
 		atEnd: boolean,
+		anchor?: ScrollAnchor,
 	) {
 		let start = initialStart;
-		let range = renderRange(start, intra, maxHeight);
+		let range = renderRange(start, intra, maxHeight, anchor);
 
 		while (
 			atEnd &&
@@ -486,23 +512,19 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 			range = renderRange(start, 0, maxHeight);
 		}
 
-		return { ...range, start };
+		return range;
+	}
+
+	function getNativeMaxScroll() {
+		return Math.max(scrollElement[scrollSizeProp] - clientSize, 0);
 	}
 
 	function getVirtualOffset(
 		physicalScroll: number,
 		nativeMaxScroll: number,
+		mappedTotalSize: number,
 		reachedNativeEnd: boolean,
 	) {
-		// Keep the old mapping while the managed spacer is waiting to grow.
-		// Use the refreshed extent for shrinkage, end snapping, and caller-owned spacers.
-		const mappedTotalSize =
-			managesSpacer &&
-			!firstRun &&
-			!reachedNativeEnd &&
-			renderedTotalSize < virtualTotalSize
-				? renderedTotalSize
-				: virtualTotalSize;
 		const virtualMaxScroll = Math.max(mappedTotalSize - viewportSize, 0);
 		if (reachedNativeEnd) return virtualMaxScroll;
 		if (nativeMaxScroll <= 0) return 0;
@@ -519,34 +541,29 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		return { before, after: overscan - before };
 	}
 
-	function scroll() {
-		frameElements.clear();
-		if (needsResize) resize();
+	function findRenderStart(
+		offset: number,
+		overscanBefore: number,
+		anchor: number,
+	) {
+		return Math.min(
+			anchor,
+			sizeIndex.find(Math.max(offset - overscanBefore, 0)).index,
+		);
+	}
 
-		const physicalScroll = getLogicalScroll(scrollElement, scrollProp, rtl);
-		const scrollDelta = physicalScroll - lastLogicalScroll;
-		lastLogicalScroll = physicalScroll;
-		const nativeMaxScroll = Math.max(
-			scrollElement[scrollSizeProp] - clientSize,
-			0,
-		);
-		const reachedNativeEnd =
-			!firstRun && nativeMaxScroll > 0 && physicalScroll >= nativeMaxScroll - 1;
-		const virtualOffset = getVirtualOffset(
-			physicalScroll,
-			nativeMaxScroll,
-			reachedNativeEnd,
-		);
-		const { before: overscanBefore, after: overscanAfter } =
-			getOverscan(scrollDelta);
-		const anchor = sizeIndex.find(virtualOffset);
-		let renderStart = sizeIndex.find(
-			Math.max(virtualOffset - overscanBefore, 0),
-		).index;
+	function renderViewport(
+		virtualOffset: number,
+		{ before, after }: ReturnType<typeof getOverscan>,
+		reachedNativeEnd: boolean,
+		preservedAnchor?: ScrollAnchor,
+	) {
+		const anchor = preservedAnchor ?? sizeIndex.find(virtualOffset);
+		const renderStart = findRenderStart(virtualOffset, before, anchor.index);
 		const renderIntra = virtualOffset - sizeIndex.offsetOf(renderStart);
 		const maxHeight = reachedNativeEnd
 			? Infinity
-			: viewportSize + overscanAfter;
+			: viewportSize + after;
 		let anchorIndex = anchor.index;
 		let anchorIntra = anchor.offset;
 		let range = renderTailRange(
@@ -554,6 +571,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 			renderIntra,
 			maxHeight,
 			reachedNativeEnd,
+			preservedAnchor,
 		);
 
 		if (!reachedNativeEnd) {
@@ -564,22 +582,62 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 				anchorIntra -= sizeIndex.get(anchorIndex++);
 			}
 			if (anchorIndex !== anchor.index) {
-				renderStart =
+				const offset = preservedAnchor
+					? sizeIndex.offsetOf(anchorIndex) + anchorIntra
+					: virtualOffset;
+				const nextStart =
 					overscan === 0
 						? anchorIndex
-						: sizeIndex.find(
-								Math.max(virtualOffset - overscanBefore, 0),
-							).index;
+						: findRenderStart(offset, before, anchorIndex);
 				range = renderTailRange(
-					renderStart,
+					nextStart,
 					overscan === 0
 						? anchorIntra
-						: virtualOffset - sizeIndex.offsetOf(renderStart),
+						: offset - sizeIndex.offsetOf(nextStart),
 					maxHeight,
-					reachedNativeEnd,
+					false,
+					preservedAnchor && { index: anchorIndex, offset: anchorIntra },
 				);
 			}
 		}
+
+		return { range, anchorIndex, anchorIntra };
+	}
+
+	function scroll() {
+		frameElements.clear();
+		if (needsResize) resize();
+
+		const physicalScroll = getLogicalScroll(scrollElement, scrollProp, rtl);
+		const scrollDelta = physicalScroll - lastLogicalScroll;
+		lastLogicalScroll = physicalScroll;
+		const nativeMaxScroll = getNativeMaxScroll();
+		const reachedNativeEnd =
+			!firstRun && nativeMaxScroll > 0 && physicalScroll >= nativeMaxScroll - 1;
+		const preservedAnchor =
+			!reachedNativeEnd && refreshAnchor?.physicalScroll === physicalScroll
+				? refreshAnchor
+				: undefined;
+		refreshAnchor = undefined;
+
+		// Keep the old mapping while the managed spacer is waiting to grow.
+		// Use the refreshed extent for shrinkage, end snapping, and caller-owned spacers.
+		const virtualOffset = preservedAnchor
+			? sizeIndex.offsetOf(preservedAnchor.index) + preservedAnchor.offset
+			: getVirtualOffset(
+					physicalScroll,
+					nativeMaxScroll,
+					managesSpacer && !firstRun && !reachedNativeEnd
+						? Math.min(renderedTotalSize, virtualTotalSize)
+						: virtualTotalSize,
+					reachedNativeEnd,
+				);
+		const { range, anchorIndex, anchorIntra } = renderViewport(
+			virtualOffset,
+			getOverscan(scrollDelta),
+			reachedNativeEnd,
+			preservedAnchor,
+		);
 
 		const { count } = range;
 		let { offset } = range;
@@ -649,6 +707,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 	const sizeIndex = new VirtualSizeIndex(dataLength, estimateSize);
 	let virtualTotalSize = sizeIndex.totalSize;
 	let renderedTotalSize = 0;
+	let refreshAnchor: (ScrollAnchor & { physicalScroll: number }) | undefined;
 	let clientSize = 0;
 	let viewportSize = 0;
 	let paddingStart = 0;
@@ -694,13 +753,33 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		passive: true,
 	});
 
+	function captureRefreshAnchor() {
+		if (!managesSpacer || firstRun || refreshAnchor) return;
+		// Read the viewport against the geometry that produced the current spacer.
+		const physicalScroll = getLogicalScroll(scrollElement, scrollProp, rtl);
+		if (physicalScroll <= 0) return;
+		const nativeMaxScroll = getNativeMaxScroll();
+		if (physicalScroll >= nativeMaxScroll - 1) return;
+		const offset = getVirtualOffset(
+			physicalScroll,
+			nativeMaxScroll,
+			renderedTotalSize,
+			false,
+		);
+		refreshAnchor = { ...sizeIndex.find(offset), physicalScroll };
+	}
+
 	const invalidations = merge(
 		refresh?.tap(v => {
 			if (v?.dataLength !== undefined) {
 				validateIndexOption(v.dataLength, 'dataLength');
-				if (v.resetFrom !== undefined)
+				if (v.resetFrom !== undefined) {
 					validateIndexOption(v.resetFrom, 'resetFrom');
+					captureRefreshAnchor();
+				}
 				dataLength = v.dataLength;
+				if (refreshAnchor && refreshAnchor.index >= dataLength)
+					refreshAnchor = undefined;
 				sizeIndex.resize(dataLength);
 				if (v.resetFrom !== undefined)
 					sizeIndex.reset(Math.max(Math.min(v.resetFrom, dataLength), 0));
