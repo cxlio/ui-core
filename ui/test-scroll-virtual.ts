@@ -275,6 +275,75 @@ export default spec('scroll-virtual', a => {
 	});
 
 	a.test(
+		'keeps fitting wrapped content stable and respects real one-pixel overflow',
+		async (t: TestApi) => {
+			keepVisible(t.dom);
+			const scrollElement = document.createElement('div');
+			scrollElement.style.cssText =
+				'position:relative;overflow:auto;overflow-anchor:none;width:117px;height:85px;font:12px/20px monospace';
+			const host = scrollElement.appendChild(document.createElement('div'));
+			t.dom.append(scrollElement);
+			const refresh = subject<void>();
+			const rows = ['head', 'a'.repeat(15), 'tail'];
+			let lastHeight = 20;
+			const events = eventLog<{
+				totalSize: number;
+				atEnd: boolean;
+			}>();
+			const sub = virtualScroll({
+				host,
+				dataLength: rows.length,
+				estimateSize: 20,
+				refresh,
+				render(index, order) {
+					const row =
+						(host.children[order] as HTMLElement | undefined) ??
+						host.appendChild(document.createElement('div'));
+					row.style.overflowWrap = 'anywhere';
+					row.textContent = valueAt(rows, index);
+					if (index === rows.length - 1)
+						row.style.height = `${lastHeight}px`;
+					return row;
+				},
+			}).subscribe(events.push);
+
+			async function rerender() {
+				const from = events.events.length;
+				refresh.next();
+				return events.waitFor(() => true, from);
+			}
+
+			try {
+				const first = await events.waitFor();
+				const refreshed = await rerender();
+				t.equal(first.totalSize, 60);
+				t.equal(refreshed.totalSize, 60);
+				t.equal(refreshed.atEnd, false);
+				t.equal(scrollElement.scrollHeight, scrollElement.clientHeight);
+				t.equal(scrollElement.clientWidth, 117);
+				const last = host.lastElementChild;
+				t.assert(last instanceof HTMLElement, 'Missing final row');
+				t.equal(last.offsetTop, 40);
+
+				scrollElement.style.width = '180px';
+				lastHeight = 46;
+				await rerender();
+				const atTop = await rerender();
+				t.equal(scrollElement.scrollHeight - scrollElement.clientHeight, 1);
+				t.equal(atTop.atEnd, false);
+				t.assert(scrollElement.scrollTop === 0, 'Refresh moved away from the top');
+
+				scrollElement.scrollTop = 1;
+				await dispatchScroll(scrollElement, events.events);
+				t.equal(events.events.at(-1)?.atEnd, true);
+				t.equal(scrollElement.scrollTop, 1);
+			} finally {
+				sub.unsubscribe();
+			}
+		},
+	);
+
+	a.test(
 		'vertical end alignment matches the padded viewport size',
 		async (t: TestApi) => {
 		const container = t.dom;

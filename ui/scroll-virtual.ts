@@ -519,6 +519,14 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		return Math.max(scrollElement[scrollSizeProp] - clientSize, 0);
 	}
 
+	function isNativeEnd(physicalScroll: number, nativeMaxScroll: number) {
+		return (
+			nativeMaxScroll > 0 &&
+			physicalScroll > 0 &&
+			physicalScroll >= nativeMaxScroll - 1
+		);
+	}
+
 	function getVirtualOffset(
 		physicalScroll: number,
 		nativeMaxScroll: number,
@@ -613,7 +621,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		lastLogicalScroll = physicalScroll;
 		const nativeMaxScroll = getNativeMaxScroll();
 		const reachedNativeEnd =
-			!firstRun && nativeMaxScroll > 0 && physicalScroll >= nativeMaxScroll - 1;
+			!firstRun && isNativeEnd(physicalScroll, nativeMaxScroll);
 		const preservedAnchor =
 			!reachedNativeEnd && refreshAnchor?.physicalScroll === physicalScroll
 				? refreshAnchor
@@ -657,7 +665,8 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 
 		let correctedVirtualOffset =
 			sizeIndex.offsetOf(anchorIndex) + correctedIntra;
-		if (reachedNativeEnd) virtualTotalSize = sizeIndex.totalSize;
+		if (reachedNativeEnd || correctedVirtualOffset === 0)
+			virtualTotalSize = sizeIndex.totalSize;
 		else {
 			const measuredTotal = sizeIndex.totalSize;
 			virtualTotalSize = Math.max(
@@ -759,7 +768,7 @@ The provided element has an invalid or unmeasurable size. Check that the "${heig
 		const physicalScroll = getLogicalScroll(scrollElement, scrollProp, rtl);
 		if (physicalScroll <= 0) return;
 		const nativeMaxScroll = getNativeMaxScroll();
-		if (physicalScroll >= nativeMaxScroll - 1) return;
+		if (!nativeMaxScroll || isNativeEnd(physicalScroll, nativeMaxScroll)) return;
 		const offset = getVirtualOffset(
 			physicalScroll,
 			nativeMaxScroll,
