@@ -2,8 +2,13 @@ import { type Child, create } from './component.js';
 import { dialog, dialogClose } from './dialog.js';
 import { DialogBasic } from './dialog-basic.js';
 import { Button } from './button.js';
-import { content } from './locale.js';
+import { content, registerText } from './locale.js';
 import { Span } from './span.js';
+import { EMPTY } from './rx.js';
+import { ariaLabel } from './a11y.js';
+
+const confirmationLabel = 'Confirmation';
+registerText({ 'dialog.confirmation': confirmationLabel });
 
 /**
  * Presents a confirmation dialog to the user, prompting for a binary decision with two distinct buttons (e.g., "OK" and "Cancel").
@@ -49,5 +54,23 @@ export function confirm(
 			action ?? content.get('dialog.ok'),
 		),
 	);
-	return dialog<DialogBasic, boolean>(DialogBasic, {}, ...nodes);
+	return dialog<DialogBasic, boolean>(
+		DialogBasic,
+		{
+			$: ({ dialog: modal }) => {
+				modal.setAttribute('aria-describedby', 'message');
+				if (title?.trim()) {
+					modal.setAttribute('aria-labelledby', 'title');
+					return EMPTY;
+				}
+				return ariaLabel(
+					modal,
+					content.get('dialog.confirmation').map(
+						label => label.trim() || confirmationLabel,
+					),
+				);
+			},
+		},
+		...nodes,
+	);
 }

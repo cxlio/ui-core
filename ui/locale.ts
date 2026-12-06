@@ -86,6 +86,7 @@ export type ContentKey =
 	| 'datatable.columnSort'
 	| 'dialog.close'
 	| 'dialog.cancel'
+	| 'dialog.confirmation'
 	| 'dialog.ok'
 	| 'input.clear'
 	| 'navigation.goPrevious'

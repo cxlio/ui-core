@@ -45,8 +45,8 @@ slot[name=actions] {
 		`),
 		$ => {
 			$.dialog.append(
-				create('slot', { name: 'title' }),
-				create('slot'),
+				create('slot', { name: 'title', id: 'title' }),
+				create('slot', { id: 'message' }),
 				create('slot', { name: 'actions' }),
 			);
 		},
