@@ -332,9 +332,7 @@ export default spec('slider', (a: TestApi) => {
 			const target = create('div');
 			target.style.cssText = 'position:absolute;left:216px;top:0;width:12px;height:48px;pointer-events:none';
 			a.dom.append(target);
-			const knob = slider.shadowRoot?.querySelector<HTMLElement>('.knob');
-			a.assert(knob);
-			await a.action({ type: 'drag', element: knob, target });
+			await a.action({ type: 'drag', element: 'c-slider >>> .knob', target });
 			a.ok(Math.abs(slider.value - (dir === 'rtl' ? 0.25 : 0.75)) < 0.04);
 			await a.action({ type: 'click', element: slider });
 			a.ok(Math.abs(slider.value - 0.5) < 0.02);
