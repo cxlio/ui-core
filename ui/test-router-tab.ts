@@ -141,6 +141,7 @@ export default spec('router-tab', a => {
 	}));
 
 	a.testElement('integrates with tab-group keyboard navigation', a => withRoutes(a, async (first, second) => {
+		a.dom.style.cssText = 'position:fixed;top:100px;left:100px;z-index:1';
 		const tabs = new Tabs();
 		const outlet = new RouterOutlet();
 		tabs.ariaLabel = 'Sections';
