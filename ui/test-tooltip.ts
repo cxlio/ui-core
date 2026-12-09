@@ -218,7 +218,7 @@ export default spec('tooltip', (a: TestApi) => {
 		a.ok(rect.bottom <= innerHeight);
 	});
 
-	a.test('supports accessible descriptions on a focused Button', async (a: TestApi) => {
+	a.testElement('supports accessible descriptions on a focused Button', async (a: TestApi) => {
 		const parent = new Button();
 		const tooltip = new Tooltip();
 		tooltip.delayin = 0;
@@ -237,6 +237,9 @@ export default spec('tooltip', (a: TestApi) => {
 		a.equal(popup(parent), null);
 		a.equal(document.activeElement, parent);
 		parent.blur();
+		const outside = a.element('div');
+		outside.style.height = '16px';
+		await a.hover(outside);
 		await a.hover(parent);
 		a.assert(popup(parent));
 	});
