@@ -49,7 +49,8 @@ function isImplicitSubmit(event: KeyboardEvent, form: Form) {
  *
  * Enter in a single-line text or number input submits the form unless the
  * keydown was canceled or is part of composition. Multiline editors retain
- * Enter for inserting newlines without triggering validation.
+ * Enter for inserting newlines without triggering validation. Enter on a button
+ * activates the button without an additional implicit submission.
  *
  * Emits a `submit` event when form submission is triggered.
  *

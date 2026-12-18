@@ -43,6 +43,7 @@ export default spec('core', async a => {
 			import('./test-badge.js'),
 			import('./test-form.js'),
 			import('./test-form-reset.js'),
+			import('./test-form-submit.js'),
 			import('./test-input-currency.js'),
 			import('./test-input-date.js'),
 			import('./test-datepicker.js'),
