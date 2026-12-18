@@ -27,9 +27,6 @@ export function findForm(host: HTMLElement) {
  * Handles propagation of "touched" state on custom input components, facilitates programmatic
  * submission with form validation, and ensures first invalid input is focused for accessibility.
  *
- * If nested within a form, captures "Enter" keypresses across the form as a submit action,
- * enabling keyboard-based form submission from any input.
- *
  * Automatically updates custom form elements' validation state when submitting.
  *
  * Designed as a composition wrapper: does not render visible elements or apply button styles,

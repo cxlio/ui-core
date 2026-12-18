@@ -21,6 +21,18 @@ declare module './component.js' {
 
 export type FormValue = { [k: string]: unknown };
 
+function isImplicitSubmit(event: KeyboardEvent, form: Form) {
+	if (event.defaultPrevented || event.isComposing) return false;
+	const path = event.composedPath();
+	const input = path[0];
+	return (
+		input instanceof HTMLInputElement &&
+		!input.form &&
+		['text', 'search', 'url', 'tel', 'email', 'password', 'number'].includes(input.type) &&
+		path.find(el => el instanceof Form || el instanceof HTMLFormElement) === form
+	);
+}
+
 /**
  * The Form component serves as a container for managing user input and form submission within
  * your application. It provides a structured way to group input elements, handle form validation,
@@ -34,6 +46,10 @@ export type FormValue = { [k: string]: unknown };
  * The Form component acts as a central hub for its child input elements.
  * If an invalid input exists,
  * it sets the focus to the first invalid element and prevents further form submission propagation.
+ *
+ * Enter in a single-line text or number input submits the form unless the
+ * keydown was canceled or is part of composition. Multiline editors retain
+ * Enter for inserting newlines without triggering validation.
  *
  * Emits a `submit` event when form submission is triggered.
  *
@@ -75,6 +91,7 @@ export class Form extends Component {
 				displayContents,
 				host =>
 					on(host, 'submit', { capture: true }).tap(ev => {
+						if (ev.target !== host) return;
 						ev.preventDefault();
 						let focus: Input | undefined;
 						for (const el of host.elements) {
@@ -99,7 +116,10 @@ export class Form extends Component {
 							target.value = value[name];
 						}
 					}),
-				$ => onKeypress($, 'enter').tap(() => $.submit()),
+				host =>
+					onKeypress(host, 'enter').tap(ev => {
+						if (isImplicitSubmit(ev, host)) host.submit();
+					}),
 				Slot,
 			],
 		});

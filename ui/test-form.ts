@@ -1,0 +1,113 @@
+import { spec } from '@cxl/spec';
+import { Button, Form, FormSubmit, InputText, TextArea, create } from './index.js';
+
+export default spec('form-enter', a => {
+	for (const valid of [true, false]) {
+		const state = valid ? 'valid' : 'invalid';
+		for (const custom of [true, false]) {
+			const editor = custom ? 'c-textarea' : 'div > textarea';
+			a.testElement(`Enter edits ${editor} with ${state} sibling`, async a => {
+				const form = new Form();
+				const sibling = create(InputText, {
+					rules: 'required',
+					value: valid ? 'ok' : '',
+				});
+				const wrapper = custom ? new TextArea() : document.createElement('div');
+				const element = wrapper instanceof TextArea
+					? wrapper.inputEl
+					: wrapper.appendChild(document.createElement('textarea'));
+				form.append(sibling, wrapper);
+				a.dom.append(form);
+				let submits = 0;
+				form.addEventListener('submit', () => submits++);
+				await a.action({ type: 'type', element, value: 'abc' });
+				await a.action({ type: 'press', element, value: 'Enter' });
+				a.equal(element.value, 'abc\n');
+				a.equal(document.activeElement, element);
+				a.equal(submits, 0);
+				a.equal(sibling.touched, false);
+				if (wrapper instanceof TextArea) a.equal(wrapper.touched, false);
+			});
+		}
+
+		a.testElement(`Enter in c-input-text with ${state} sibling`, async a => {
+			const form = new Form();
+			const sibling = create(InputText, {
+				rules: 'required',
+				value: valid ? 'ok' : '',
+			});
+			const input = new InputText();
+			const element = input.inputEl;
+			form.append(sibling, input);
+			a.dom.append(form);
+			let submits = 0;
+			form.addEventListener('submit', () => submits++);
+			element.focus();
+			element.dispatchEvent(new KeyboardEvent('keydown', {
+				key: 'Enter', bubbles: true, composed: true, isComposing: true,
+			}));
+			a.equal(document.activeElement, element);
+			a.equal(submits, 0);
+			a.equal(sibling.touched, false);
+			a.equal(input.touched, false);
+
+			element.addEventListener('keydown', ev => ev.preventDefault(), { once: true });
+			await a.action({ type: 'press', element, value: 'Enter' });
+			a.equal(document.activeElement, element);
+			a.equal(submits, 0);
+			a.equal(sibling.touched, false);
+			a.equal(input.touched, false);
+
+			await a.action({ type: 'press', element, value: 'Enter' });
+			a.equal(submits, valid ? 1 : 0);
+			a.equal(sibling.touched, true);
+			a.equal(document.activeElement, valid ? element : sibling.inputEl);
+		});
+	}
+
+	a.testElement('Enter validates only the nearest form', async a => {
+		const outer = new Form();
+		const required = create(InputText, { rules: 'required' });
+		const inner = new Form();
+		const input = new InputText();
+		inner.append(input);
+		outer.append(required, inner);
+		a.dom.append(outer);
+		let submits = 0;
+		inner.addEventListener('submit', () => submits++);
+		const element = input.inputEl;
+		for (let i = 1; i <= 2; i++) {
+			await a.action({ type: 'press', element, value: 'Enter' });
+			a.equal(submits, i);
+			a.equal(document.activeElement, element);
+			a.equal(required.touched, false);
+		}
+	});
+
+	a.testElement('explicit Enter submits the edited value once', async a => {
+		const form = new Form();
+		const editor = create(TextArea, { name: 'message', value: 'abc\n' });
+		const submit = new FormSubmit();
+		const button = new Button();
+		button.textContent = 'Send';
+		submit.append(button);
+		form.append(editor, submit);
+		a.dom.append(form);
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		await a.action({ type: 'press', element: button, value: 'Enter' });
+		a.equal(submits, 1);
+		a.equalValues(form.getFormData(), { message: 'abc\n' });
+	});
+
+	a.testElement('Enter on a checkbox does not submit', async a => {
+		const form = new Form();
+		const element = create('input', { type: 'checkbox' });
+		form.append(element);
+		a.dom.append(form);
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		await a.action({ type: 'press', element, value: 'Enter' });
+		a.equal(submits, 0);
+	});
+});
