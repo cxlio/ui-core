@@ -37,6 +37,7 @@ export default spec('core', async a => {
 			import('./test-radio.js'),
 			import('./test-a11y.js'),
 			import('./test-alert-error.js'),
+			import('./test-dialog-alert.js'),
 			import('./test-aria.js'),
 			import('./test-button.js'),
 			import('./test-icon-button-toggle.js'),

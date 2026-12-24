@@ -1,9 +1,8 @@
 import { type Child, create } from './component.js';
-import { dialog } from './dialog.js';
+import { dialog, dialogClose } from './dialog.js';
 import { DialogBasic } from './dialog-basic.js';
 import { Button } from './button.js';
 import { content } from './locale.js';
-import { toggleClose } from './toggle.js';
 import { Span } from './span.js';
 
 /**
@@ -31,7 +30,7 @@ export function alert(
 		create(Span, undefined, message),
 		create(
 			Button,
-			{ $: toggleClose, variant: 'text', slot: 'actions' },
+			{ $: dialogClose, variant: 'text', slot: 'actions' },
 			action ?? content.get('dialog.ok'),
 		),
 	);
