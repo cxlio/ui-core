@@ -139,6 +139,8 @@ component(DialogBase, {
 				} else if (active) {
 					active = false;
 					if ($.dialog.open) $.dialog.close();
+					if (popupManager.currentModal?.element === $.dialog)
+						popupManager.modalClosed();
 					trigger($, 'close');
 				}
 			});

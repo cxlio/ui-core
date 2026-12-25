@@ -2,10 +2,11 @@ import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
 import { DialogBasic } from './dialog-basic.js';
 import { confirm } from './dialog-confirm.js';
 import { on } from './dom.js';
+import { popupManager } from './popup-manager.js';
 import { firstValueFrom } from './rx.js';
 
 export default spec('dialog-confirm', a => {
-	a.test('settles each confirmation once', async (a: TestApi) => {
+	a.test('releases only the dismissed modal', async (a: TestApi) => {
 		const dismissals = ['Cancel', 'Ok', 'Escape', 'close'];
 		if ('requestClose' in HTMLDialogElement.prototype)
 			dismissals.push('requestClose', 'retry after veto');
@@ -27,6 +28,7 @@ export default spec('dialog-confirm', a => {
 					dialog.requestClose();
 					await Promise.resolve();
 					a.assert(host.open && dialog.open && host.isConnected);
+					a.equal(popupManager.currentModal?.element, dialog);
 					a.equal(closes, 0);
 					a.equal(await Promise.race([result, 'pending']), 'pending');
 				}
@@ -54,9 +56,37 @@ export default spec('dialog-confirm', a => {
 				a.equal(dialog.open, false);
 				a.equal(closes, 1);
 				a.equal(host.isConnected, false);
+				a.equal(popupManager.currentModal, undefined);
 				const value = await result;
 				a.assert(value === (dismissal === 'Ok'), dismissal);
 			} finally {
+				host.open = false;
+				host.remove();
+			}
+		}
+
+		const first = new DialogBasic();
+		const next = new DialogBasic();
+		document.body.append(first, next);
+		try {
+			first.open = true;
+			next.open = true;
+			a.equal(first.open, false);
+			first.dialog.dispatchEvent(new Event('close'));
+			a.equal(popupManager.currentModal?.element, next.dialog);
+			first.static = true;
+			first.open = true;
+			first.open = false;
+			a.equal(popupManager.currentModal?.element, next.dialog);
+			next.open = false;
+			next.open = true;
+			next.dialog.dispatchEvent(new Event('close'));
+			a.equal(next.open, true);
+			a.equal(popupManager.currentModal?.element, next.dialog);
+			next.open = false;
+			a.equal(popupManager.currentModal, undefined);
+		} finally {
+			for (const host of [first, next]) {
 				host.open = false;
 				host.remove();
 			}
