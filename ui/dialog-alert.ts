@@ -4,8 +4,7 @@ import { DialogBasic } from './dialog-basic.js';
 import { Button } from './button.js';
 import { content, registerText } from './locale.js';
 import { Span } from './span.js';
-import { EMPTY } from './rx.js';
-import { ariaLabel } from './a11y.js';
+import { dialogNaming } from './dialog-naming.js';
 
 const alertLabel = 'Alert';
 registerText({ 'dialog.alert': alertLabel });
@@ -42,21 +41,7 @@ export function alert(
 
 	return dialog(
 		DialogBasic,
-		{
-			$: ({ dialog: modal }) => {
-				modal.setAttribute('aria-describedby', 'message');
-				if (title?.trim()) {
-					modal.setAttribute('aria-labelledby', 'title');
-					return EMPTY;
-				}
-				return ariaLabel(
-					modal,
-					content.get('dialog.alert').map(
-						label => label.trim() || alertLabel,
-					),
-				);
-			},
-		},
+		{ $: dialogNaming(title, 'dialog.alert', alertLabel) },
 		...nodes,
 	);
 }
