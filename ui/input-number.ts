@@ -39,13 +39,12 @@ export abstract class InputNumberBase extends InputTextBase {
 						if ($.validMap.number?.valid !== false) return;
 						if (value !== undefined && isNaN(value)) return;
 						$.setValidity({ key: 'number', valid: true });
-						if ($.inputEl.matches(':focus'))
-							$.setInputValue($.formatter(value));
 					}),
 				$ =>
 					$valueProxy({
 						host: $,
 						input: $.inputEl,
+						formatFocusedUpdates: true,
 						toText: (val: number | undefined, old: string) => {
 							if (val !== undefined && isNaN(val)) return old;
 							return $.formatter(val);

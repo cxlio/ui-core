@@ -26,6 +26,7 @@ export interface ValueProxyOptions<T extends InputProxy> {
 	host: T;
 	input: HTMLInputElement | HTMLTextAreaElement;
 	update?: Observable<unknown>;
+	formatFocusedUpdates?: boolean;
 	toText?(value: T['value'], old: string): string;
 	toValue?(value: string): T['value'];
 }
@@ -37,6 +38,7 @@ export function $valueProxy<T extends InputProxy>({
 	input: el,
 	toText,
 	toValue,
+	formatFocusedUpdates = false,
 	update,
 }: ValueProxyOptions<T>) {
 	el.className = 'cxl-native-input';
@@ -44,8 +46,22 @@ export function $valueProxy<T extends InputProxy>({
 	// Set value attribute so the form reset action works
 	el.setAttribute('form', '__cxl_ignore__');
 
+	const idle = Symbol();
+	let nativeValue: unknown = idle;
+	let formattedText: string | undefined;
+
 	function updateValue(ev: Event) {
-		host.value = toValue ? toValue(el.value || '') : el.value;
+		if (ev.type !== 'change' || el.value !== formattedText) {
+			formattedText = undefined;
+			const value = toValue ? toValue(el.value || '') : el.value;
+			const previous = nativeValue;
+			nativeValue = value;
+			try {
+				host.value = value;
+			} finally {
+				nativeValue = previous;
+			}
+		}
 		ev.stopPropagation();
 		host.dispatchEvent(new Event(ev.type, { bubbles: true }));
 	}
@@ -56,6 +72,7 @@ export function $valueProxy<T extends InputProxy>({
 			: val === null || val === undefined
 				? ''
 				: String(val);
+		if (formatFocusedUpdates) formattedText = newVal;
 		if (el.value !== newVal) host.setInputValue(newVal);
 	}
 	function updateLabel() {
@@ -72,8 +89,10 @@ export function $valueProxy<T extends InputProxy>({
 			return el.form ? on(el.form, 'reset').tap(updateValue) : EMPTY;
 		}),
 		get(host, 'value').tap(() => {
-			// Prevent formatting to reset cursor
-			if (toText && el.matches(':focus')) return;
+			if (toText && el.matches(':focus')) {
+				if (!formatFocusedUpdates || Object.is(nativeValue, host.value))
+					return;
+			}
 			apply();
 		}),
 		on(el, 'blur').tap(apply),

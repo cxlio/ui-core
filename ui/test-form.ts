@@ -44,7 +44,67 @@ export default spec('form-enter', a => {
 		}
 	}
 
+	a.test('a synchronous number replacement keeps its precision through change', a => {
+		const form = new Form();
+		const input = create(InputNumber, { name: 'qty', value: 5 });
+		input.formatter = value => value?.toFixed(2) ?? '';
+		const el = input.inputEl;
+		form.append(input);
+		a.dom.append(form);
+		input.addEventListener('update', () => {
+			if (input.value === 12) form.setFormData({ qty: 8.125 });
+		});
+
+		el.focus();
+		el.value = '12';
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		a.equal(el.value, '8.13');
+		el.dispatchEvent(new Event('change', { bubbles: true }));
+		el.blur();
+		a.equal(form.getFormData().qty, 8.125);
+
+		el.focus();
+		el.value = '7';
+		el.dispatchEvent(new Event('change', { bubbles: true }));
+		a.equal(input.value, 7);
+	});
+
 	for (const method of ['reset', 'setFormData']) {
+		a.test(`${method} replaces a focused number edit`, a => {
+			const form = new Form();
+			const input = create(InputNumber, { name: 'qty', value: 5 });
+			const el = input.inputEl;
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+			form.append(input);
+			a.dom.append(form);
+
+			el.focus();
+			el.value = '12.';
+			el.setSelectionRange(1, 1);
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+			a.equal(input.value, 12);
+			a.equal(el.value, '12.');
+			a.equal(el.selectionStart, 1);
+
+			const expected = method === 'reset' ? 5 : 8;
+			if (method === 'reset') form.reset();
+			else form.setFormData({ qty: expected });
+
+			function check() {
+				a.equal(el.value, String(expected));
+				a.equal(input.value, expected);
+				a.equal(form.getFormData().qty, expected);
+				form.requestSubmit();
+			}
+			a.ok(el.matches(':focus'));
+			check();
+			el.dispatchEvent(new Event('change', { bubbles: true }));
+			el.blur();
+			check();
+			a.equalValues(submitted, [expected, expected]);
+		});
+
 		a.test(`${method} clears a stale number error`, a => {
 			const form = new Form();
 			const input = create(InputNumber, { name: 'qty', value: 5 });
