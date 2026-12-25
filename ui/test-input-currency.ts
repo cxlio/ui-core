@@ -1,3 +1,4 @@
+import type { LocaleName } from './locale.js';
 import { spec, type TestApi } from '@cxl/spec';
 import {
 	InputCurrency,
@@ -32,6 +33,43 @@ export default spec('input-currency', a => {
 		if (previous) content.register(previous);
 		else delete content.registeredLocales.fr;
 	});
+
+	for (const native of [true, false]) {
+		a.test(`round-trips Swedish currency in ${native ? 'native' : 'custom'} forms`, async a => {
+			const previous = content.registeredLocales.sv;
+			content.register({
+				...content.locale.value,
+				name: 'sv' as LocaleName,
+				localeName: 'sv-SE',
+				decimalSeparator: ',',
+				currencyCode: 'SEK',
+			});
+			try {
+				const formatter = new Intl.NumberFormat('sv-SE', {
+					style: 'currency',
+					currency: 'SEK',
+				});
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'sv', name: 'amount' });
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				for (const amount of [-1234.56, 1234.56]) {
+					const text = formatter.format(amount);
+					enter(input, text);
+					a.equal(input.value, amount);
+					input.inputEl.dispatchEvent(new Event('blur'));
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, text);
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+				}
+			} finally {
+				if (previous) content.register(previous);
+				else delete content.registeredLocales.sv;
+			}
+		});
+	}
 
 	a.test('preserves typed zero as a numeric value', async a => {
 		const input = create(InputCurrency, { locale: 'en' });

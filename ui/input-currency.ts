@@ -17,8 +17,8 @@ declare module './component.js' {
 	}
 }
 
-function normalizeNumber(value: string, decimalSeparator: string) {
-	const text = value.trim();
+function normalizeNumber(value: string, decimalSeparator: string, minusSign: string) {
+	const text = value.trim().replaceAll(minusSign, '-');
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')
@@ -90,6 +90,7 @@ component(InputCurrency, {
 		$ => $.append($.inputEl),
 		$ => {
 			let locale = content.locale.value;
+			let minusSign = '-';
 			const format = (number: number) =>
 				new Intl.NumberFormat(locale.localeName, {
 					currency: locale.currencyCode,
@@ -108,7 +109,7 @@ component(InputCurrency, {
 								.map(part => part.value)
 								.join(''),
 				toValue: value => {
-					const number = normalizeNumber(value, locale.decimalSeparator);
+					const number = normalizeNumber(value, locale.decimalSeparator, minusSign);
 					if (number === undefined) return undefined;
 
 					const result = format(number)
@@ -120,7 +121,12 @@ component(InputCurrency, {
 					return Math.sign(number) * parseFloat(result);
 				},
 				update: merge(
-					getLocale($).tap(value => (locale = value)),
+					getLocale($).tap(value => {
+						locale = value;
+						minusSign = new Intl.NumberFormat(locale.localeName)
+							.formatToParts(-1)
+							.find(part => part.type === 'minusSign')?.value ?? '-';
+					}),
 					get($, 'format'),
 					get($, 'hidesymbol'),
 				).raf(),
