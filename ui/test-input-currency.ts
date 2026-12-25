@@ -35,6 +35,44 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
+		a.test(`round-trips Egyptian Arabic currency in ${native ? 'native' : 'custom'} forms`, async a => {
+			const previous = content.registeredLocales.ar;
+			content.register({
+				...content.locale.value,
+				name: 'ar' as LocaleName,
+				localeName: 'ar-EG-u-nu-arab',
+				decimalSeparator: '٫',
+				currencyCode: 'EGP',
+			});
+			try {
+				const formatter = new Intl.NumberFormat('ar-EG-u-nu-arab', {
+					style: 'currency',
+					currency: 'EGP',
+				});
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'ar', name: 'amount' });
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				for (const [text, amount] of [
+					[formatter.format(-1234.56), -1234.56],
+					[formatter.format(1234.56), 1234.56],
+					['1234٫56', 1234.56],
+				] as const) {
+					enter(input, text);
+					a.equal(input.value, amount);
+					input.inputEl.dispatchEvent(new Event('blur'));
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, formatter.format(amount));
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+				}
+			} finally {
+				if (previous) content.register(previous);
+				else delete content.registeredLocales.ar;
+			}
+		});
+
 		a.test(`round-trips Swedish currency in ${native ? 'native' : 'custom'} forms`, async a => {
 			const previous = content.registeredLocales.sv;
 			content.register({

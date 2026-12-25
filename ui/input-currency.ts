@@ -91,6 +91,23 @@ component(InputCurrency, {
 		$ => {
 			let locale = content.locale.value;
 			let minusSign = '-';
+			const digits = new Map<string, string>();
+			const asciiDigits = (text: string) =>
+				digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
+			function updateSymbols() {
+				const parts = new Intl.NumberFormat(locale.localeName, {
+					numberingSystem: $.format?.numberingSystem,
+					useGrouping: false,
+				}).formatToParts(-9876543210);
+				minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
+				const integer = parts.find(part => part.type === 'integer')?.value;
+				digits.clear();
+				if (integer && integer !== '9876543210') {
+					let digit = 9;
+					for (const ch of integer) digits.set(ch, String(digit--));
+				}
+			}
+
 			const format = (number: number) =>
 				new Intl.NumberFormat(locale.localeName, {
 					currency: locale.currencyCode,
@@ -109,7 +126,11 @@ component(InputCurrency, {
 								.map(part => part.value)
 								.join(''),
 				toValue: value => {
-					const number = normalizeNumber(value, locale.decimalSeparator, minusSign);
+					const number = normalizeNumber(
+						asciiDigits(value),
+						locale.decimalSeparator,
+						minusSign,
+					);
 					if (number === undefined) return undefined;
 
 					const result = format(number)
@@ -118,16 +139,14 @@ component(InputCurrency, {
 						)
 						.map(part => (part.type === 'decimal' ? '.' : part.value))
 						.join('');
-					return Math.sign(number) * parseFloat(result);
+					return Math.sign(number) * parseFloat(asciiDigits(result));
 				},
 				update: merge(
 					getLocale($).tap(value => {
 						locale = value;
-						minusSign = new Intl.NumberFormat(locale.localeName)
-							.formatToParts(-1)
-							.find(part => part.type === 'minusSign')?.value ?? '-';
+						updateSymbols();
 					}),
-					get($, 'format'),
+					get($, 'format').tap(updateSymbols),
 					get($, 'hidesymbol'),
 				).raf(),
 			});
