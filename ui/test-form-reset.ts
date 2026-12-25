@@ -42,7 +42,8 @@ export default spec('form-reset', a => {
 		);
 	}
 
-	for (const target of ['wrapper', 'button', 'span', 'input'] as const) {
+	const targets = ['wrapper', 'button', 'span', 'input', 'implicit', 'explicit'] as const;
+	for (const target of targets) {
 		a.test(`honors reset cancellation via ${target} in a native form`, async a => {
 			const form = document.createElement('form');
 			const input = document.createElement('input');
@@ -55,7 +56,16 @@ export default spec('form-reset', a => {
 			button.type = control.type = 'reset';
 			button.append(span);
 			reset.append(button, control);
-			const trigger = { wrapper: reset, button, span, input: control }[target];
+			let trigger: HTMLElement;
+			if (target === 'implicit' || target === 'explicit') {
+				const label = document.createElement('label');
+				trigger = document.createElement('span');
+				trigger.textContent = 'Reset';
+				label.append(trigger);
+				if (target === 'implicit') label.append(control);
+				else label.htmlFor = control.id = 'reset-action';
+				reset.append(label);
+			} else trigger = { wrapper: reset, button, span, input: control }[target];
 			form.append(input, custom, reset);
 			a.dom.append(form);
 			input.value = custom.value = 'changed';

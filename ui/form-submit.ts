@@ -1,5 +1,6 @@
 import { Component, Slot, component } from './component.js';
 import { displayContents } from './theme.js';
+import { isNativeFormAction } from './form-action.js';
 import { onAction } from './dom.js';
 import { Input } from './input.js';
 import { EMPTY, defer, merge } from './rx.js';
@@ -68,15 +69,7 @@ component(FormSubmit, {
 										}
 									focus?.focus();
 
-									const control =
-										target instanceof Element && target.closest('button,input');
-									if (
-										(control instanceof HTMLButtonElement ||
-											control instanceof HTMLInputElement) &&
-										control.form === form &&
-										(control.type === 'submit' || control.type === 'image')
-									)
-										return;
+									if (isNativeFormAction(target, form, 'submit')) return;
 								}
 
 								form.requestSubmit();

@@ -1,5 +1,6 @@
 import { Component, Slot, component } from './component.js';
 import { displayContents } from './theme.js';
+import { isNativeFormAction } from './form-action.js';
 import { onAction } from './dom.js';
 import { findForm } from './form-submit.js';
 
@@ -38,16 +39,11 @@ component(FormReset, {
 		$ =>
 			onAction($).tap(({ target }) => {
 				const form = findForm($);
-				if (form instanceof HTMLFormElement && target instanceof Element) {
-					const control = target.closest('button,input');
-					if (
-						(control instanceof HTMLButtonElement ||
-							control instanceof HTMLInputElement) &&
-						control.form === form &&
-						control.type === 'reset'
-					)
-						return;
-				}
+				if (
+					form instanceof HTMLFormElement &&
+					isNativeFormAction(target, form, 'reset')
+				)
+					return;
 				form?.reset();
 			}),
 	],

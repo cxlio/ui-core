@@ -88,6 +88,38 @@ export default spec('form-submit', a => {
 		});
 	}
 
+	for (const association of ['implicit', 'explicit']) {
+		a.testElement(`native submit via ${association} label`, a => {
+			const form = document.createElement('form');
+			const submit = new FormSubmit();
+			const input = document.createElement('input');
+			input.type = 'submit';
+			const label = document.createElement('label');
+			const text = document.createElement('span');
+			text.textContent = 'Submit';
+			label.append(text);
+			submit.append(label);
+			if (association === 'implicit') label.append(input);
+			else {
+				label.htmlFor = input.id = 'submit-action';
+				submit.append(input);
+			}
+			form.append(submit);
+			a.dom.append(form);
+
+			const deliveries: (HTMLElement | null)[] = [];
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				deliveries.push(ev.submitter);
+			});
+			for (const target of [label, text]) {
+				target.click();
+				a.equal(deliveries.length, 1);
+				a.equal(deliveries.pop(), input);
+			}
+		});
+	}
+
 	a.testElement('native validation and canceled activation allow retry', a => {
 		const form = document.createElement('form');
 		const field = new InputText();
