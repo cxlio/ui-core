@@ -3,6 +3,34 @@ import { Button, Checkbox, Form, FormSubmit, InputText, TextArea, create } from 
 
 export default spec('form-enter', a => {
 	for (const timing of ['before', 'after']) {
+		for (const order of ['ab', 'ba']) {
+			a.test(`restore same-name checkboxes ${order} ${timing} registration`, a => {
+				const form = new Form();
+				a.dom.append(form);
+				const boxes = [...order].map(value =>
+					create(Checkbox, { name: 'x', value, checked: value === 'a' }),
+				);
+				if (timing === 'after') form.append(...boxes);
+
+				function restore(data: { x?: string }, expected?: string) {
+					if (timing === 'before') for (const box of boxes) box.remove();
+					form.setFormData(data);
+					if (timing === 'before') form.append(...boxes);
+					boxes.forEach((box, i) => {
+						a.equal(box.value, order[i]);
+						a.equal(box.checked, order[i] === expected);
+					});
+					a.equal(form.getFormData().x, expected);
+				}
+
+				restore({ x: 'b' }, 'b');
+				restore({}, 'b');
+				restore({ x: 'a' }, 'a');
+				restore({ x: undefined });
+				restore({ x: 'b' }, 'b');
+			});
+		}
+
 		for (const value of ['yes', 'on']) {
 			a.test(`restore checkbox ${value} ${timing} registration`, a => {
 				const form = new Form();

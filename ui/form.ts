@@ -24,7 +24,7 @@ export type FormValue = { [k: string]: unknown };
 function populate(input: Input, value: Input['value'], first = true) {
 	if (input.localName === 'c-radio') {
 		if (input.name) input.checked = input.value === value;
-	} else if (first && input.localName === 'c-checkbox') {
+	} else if (input.localName === 'c-checkbox') {
 		if (input.name) input.checked = value !== undefined && input.value === value;
 	} else if (first) input.value = value;
 }
