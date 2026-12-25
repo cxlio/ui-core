@@ -21,6 +21,12 @@ declare module './component.js' {
 
 export type FormValue = { [k: string]: unknown };
 
+function populate(input: Input, value: Input['value'], first = true) {
+	if (input.localName === 'c-radio') {
+		if (input.name) input.checked = input.value === value;
+	} else if (first) input.value = value;
+}
+
 function isImplicitSubmit(event: KeyboardEvent, form: Form) {
 	if (event.defaultPrevented || event.isComposing) return false;
 	const path = event.composedPath();
@@ -113,8 +119,8 @@ export class Form extends Component {
 						const target = ev.target;
 						const name = target.name;
 						const value = host.initialValue;
-						if (value && name && name in value) {
-							target.value = value[name];
+						if (ev.type === 'connect' && value && name && name in value) {
+							populate(target, value[name]);
 						}
 					}),
 				host =>
@@ -185,8 +191,12 @@ export class Form extends Component {
 	setFormData(data: FormValue) {
 		this.initialValue = data;
 		for (const key in data) {
-			const el = this.getElementByName(key);
-			if (el) el.value = data[key];
+			let first = true;
+			for (const el of this.elements) {
+				if (el.name !== key) continue;
+				populate(el, data[key], first);
+				first = false;
+			}
 		}
 	}
 

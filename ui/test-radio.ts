@@ -1,7 +1,56 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
-import { Radio, Form, Fieldset, Label, FormReset, Button, create } from './index.js';
+import { Radio, InputText, Form, Fieldset, Label, FormReset, Button, create } from './index.js';
 
 export default spec('radio', a => {
+	for (const timing of ['before', 'after']) {
+		for (const first of ['standard', 'express']) {
+			a.test(`setFormData ${timing} registration with ${first} first`, a => {
+				const form = new Form();
+				const other = new Form();
+				const name = 'delivery';
+				const standard = create(Radio, { name, value: 'standard', checked: true });
+				const express = create(Radio, { name, value: 'express' });
+				const payment = create(Radio, { name: 'payment', value: 'card', checked: true });
+				const separate = create(Radio, { name, value: 'pickup', checked: true });
+				const note = create(InputText, { name: 'note' });
+				other.append(separate);
+				a.dom.append(form, other);
+				const data = { delivery: 'express', note: 'fragile' };
+				if (timing === 'before') form.setFormData(data);
+				if (first === 'standard') form.append(standard, express);
+				else form.append(express, standard);
+				form.append(payment, note);
+				if (timing === 'after') form.setFormData(data);
+
+				a.equal(standard.value, 'standard');
+				a.equal(express.value, 'express');
+				a.equal(standard.checked, false);
+				a.equal(express.checked, true);
+				a.equal(form.getFormData().delivery, 'express');
+				a.equal(note.value, 'fragile');
+				standard.click();
+				a.equal(form.getFormData().delivery, 'standard');
+				a.equal(form.getFormData().payment, 'card');
+				a.equal(other.getFormData().delivery, 'pickup');
+			});
+		}
+	}
+
+	a.test('restores radios after a disabled same-name text input', a => {
+		const form = new Form();
+		const name = 'delivery';
+		const alternate = create(InputText, { name, disabled: true });
+		const standard = create(Radio, { name, value: 'standard', checked: true });
+		const express = create(Radio, { name, value: 'express' });
+		form.append(alternate, standard, express);
+		a.dom.append(form);
+		form.setFormData({ delivery: 'express' });
+		a.equal(alternate.value, 'express');
+		a.equal(standard.checked, false);
+		a.equal(express.checked, true);
+		a.equal(form.getFormData().delivery, 'express');
+	});
+
 	for (const native of [true, false]) {
 		a.test(`isolates same-name groups in ${native ? 'native' : 'custom'} forms`, a => {
 			const first = native ? document.createElement('form') : new Form();
