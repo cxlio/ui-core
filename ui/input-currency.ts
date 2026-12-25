@@ -118,10 +118,11 @@ component(InputCurrency, {
 				}
 			}
 
-			const format = (number: number) =>
+			const format = (number: number, notation = $.format?.notation) =>
 				new Intl.NumberFormat(locale.localeName, {
 					currency: locale.currencyCode,
 					...$.format,
+					notation,
 					style: 'currency',
 				}).formatToParts(number);
 
@@ -145,7 +146,7 @@ component(InputCurrency, {
 					);
 					if (number === undefined) return undefined;
 
-					const result = format(number)
+					const result = format(number, 'standard')
 						.filter(part =>
 							['integer', 'fraction', 'decimal'].includes(part.type),
 						)

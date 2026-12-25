@@ -62,6 +62,35 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
+		for (const notation of ['compact', 'scientific', 'engineering'] as const) {
+			a.testElement(`preserves ${notation} amounts in ${native ? 'native' : 'custom'} forms`, async a => {
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+				form.append(input);
+				a.dom.append(form);
+				const format = { currency: 'USD', notation };
+				const display = new Intl.NumberFormat('en', { ...format, style: 'currency' });
+				for (const amount of [12345, -12345]) {
+					input.format = format;
+					await frame();
+					input.focus();
+					enter(input, String(amount));
+					a.equal(input.value, amount);
+					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+					a.equal(input.value, amount);
+					input.inputEl.blur();
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, display.format(amount));
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+
+					input.format = { currency: 'USD', notation: 'standard' };
+					await frame();
+					a.equal(input.inputEl.value, amount < 0 ? '-$12,345.00' : '$12,345.00');
+				}
+			});
+		}
+
 		a.test(`switches numbering systems in ${native ? 'native' : 'custom'} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
