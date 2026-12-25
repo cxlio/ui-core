@@ -129,6 +129,28 @@ export default spec('form-enter', a => {
 		a.equal(submits, 2);
 	});
 
+	for (const destination of ['unloaded', 'missing key']) {
+		a.test(`returning from another form (${destination}) reapplies loaded data`, a => {
+			const source = new Form();
+			const other = new Form();
+			const input = create(InputText, { name: 'x' });
+			a.dom.append(source, other);
+			source.setFormData({ x: 'Alice' });
+			if (destination === 'missing key') other.setFormData({ y: 'Bob' });
+
+			source.append(input);
+			other.append(input);
+			a.equal(input.value, 'Alice');
+			input.value = 'Bob edit';
+			a.equal(other.getFormData().x, 'Bob edit');
+
+			source.append(input);
+			a.equal(input.value, 'Alice');
+			a.equal(input.inputEl.value, 'Alice');
+			a.equal(source.getFormData().x, 'Alice');
+		});
+	}
+
 	a.test('same-form moves preserve edits until the next load', a => {
 		const form = new Form();
 		const input = create(InputText, { name: 'x' });

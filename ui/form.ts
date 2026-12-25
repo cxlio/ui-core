@@ -139,14 +139,16 @@ export class Form extends Component {
 					registableHost('form', host, host.elements, input =>
 						findForm(input) === host,
 					).tap(ev => {
+						if (ev.type !== 'connect') return;
 						const target = ev.target;
 						const name = target.name;
 						const value = host.initialValue;
-						if (ev.type === 'connect' && value && name && name in value) {
-							const applied = appliedLoads.get(target);
-							if (applied?.load !== host.#load || applied.name !== name)
-								populate(target, value[name], host.#load);
-						}
+						const applied = appliedLoads.get(target);
+						if (applied?.load === host.#load && applied.name === name) return;
+						if (value && name && name in value)
+							populate(target, value[name], host.#load);
+						else if (applied && applied.load !== host.#load)
+							appliedLoads.delete(target);
 					}),
 				host =>
 					onKeypress(host, 'enter').tap(ev => {
