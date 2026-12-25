@@ -1,7 +1,58 @@
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputText, Radio, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputNumber, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	for (const method of ['reset', 'setFormData']) {
+		a.test(`${method} clears a stale number error`, a => {
+			const form = new Form();
+			const input = create(InputNumber, { name: 'qty', value: 5 });
+			let submits = 0;
+			form.addEventListener('submit', () => submits++);
+			form.append(input);
+			a.dom.append(form);
+
+			input.inputEl.value = 'abc';
+			input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			a.ok(input.invalid);
+			form.requestSubmit();
+			a.equal(submits, 0);
+			a.ok(input.touched);
+
+			const expected = method === 'reset' ? 5 : 8;
+			if (method === 'reset') {
+				form.reset();
+				a.equal(input.touched, false);
+			} else form.setFormData({ qty: expected });
+
+			a.equal(input.value, expected);
+			a.equal(input.inputEl.value, String(expected));
+			a.equal(form.getFormData().qty, expected);
+			a.equal(input.invalid, false);
+			a.equal(input.validationMessage, '');
+			a.ok(form.checkValidity());
+			form.requestSubmit();
+			a.equal(submits, 1);
+		});
+	}
+
+	a.test('restoring a number still enforces min', a => {
+		const form = new Form();
+		const input = create(InputNumber, { name: 'qty', value: 5, rules: 'min(4)' });
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		form.append(input);
+		a.dom.append(form);
+		input.inputEl.value = 'abc';
+		input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		form.setFormData({ qty: 2 });
+		a.ok(input.invalid);
+		a.equal(form.checkValidity(), false);
+		form.requestSubmit();
+		a.equal(submits, 0);
+		form.setFormData({ qty: 6 });
+		a.ok(form.checkValidity());
+	});
+
 	a.test('invalid submissions focus the first enabled error in current DOM order', a => {
 		const form = new Form();
 		const first = create(InputText, { rules: 'required' });

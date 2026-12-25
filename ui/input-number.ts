@@ -1,4 +1,4 @@
-import { Slot, component, create, attribute } from './component.js';
+import { Slot, component, create, attribute, get } from './component.js';
 import { $valueProxy } from './input-proxy.js';
 import { InputTextBase, inputTextStyles } from './input-text.js';
 
@@ -34,6 +34,14 @@ export abstract class InputNumberBase extends InputTextBase {
 			augment: [
 				Slot,
 				$ => $.append($.inputEl),
+				$ =>
+					get($, 'value').tap(value => {
+						if ($.validMap.number?.valid !== false) return;
+						if (value !== undefined && isNaN(value)) return;
+						$.setValidity({ key: 'number', valid: true });
+						if ($.inputEl.matches(':focus'))
+							$.setInputValue($.formatter(value));
+					}),
 				$ =>
 					$valueProxy({
 						host: $,
