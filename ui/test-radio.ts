@@ -160,6 +160,43 @@ export default spec('radio', a => {
 		a.equal(one.validationMessage, 'Unavailable');
 	});
 
+	for (const initiallyDisabled of [true, false])
+		a.test(`rejects a required selection disabled ${initiallyDisabled ? 'initially' : 'after registration'}`, a => {
+			const form = new Form();
+			const required = create(Radio, { name: 'choice', value: 'a', rules: 'required' });
+			const selected = create(Radio, {
+				name: 'choice', value: 'b', checked: true, disabled: initiallyDisabled,
+			});
+			form.append(required, selected);
+			a.dom.append(form);
+			const submissions: unknown[] = [];
+			form.addEventListener('submit', () => submissions.push(form.getFormData().choice));
+			if (!initiallyDisabled) {
+				a.equal(form.checkValidity(), true);
+				selected.disabled = true;
+			}
+			a.equal(required.invalid, true);
+			a.equal(form.checkValidity(), false);
+			a.equal(form.getFormData().choice, undefined);
+			form.submit();
+			a.equal(document.activeElement, required);
+			a.equal(submissions.length, 0);
+
+			selected.disabled = false;
+			a.equal(selected.checked, true);
+			a.equal(form.checkValidity(), true);
+			form.submit();
+			a.equal(submissions.length, 1);
+			a.equal(submissions[0], 'b');
+
+			selected.disabled = true;
+			required.click();
+			a.equal(form.checkValidity(), true);
+			form.submit();
+			a.equal(submissions.length, 2);
+			a.equal(submissions[1], 'a');
+		});
+
 	a.test('omits disabled radios from custom-form submission and validation', a => {
 		const form = new Form();
 		const radio = create(Radio, { name: 'choice', disabled: true, checked: true });

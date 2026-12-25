@@ -256,7 +256,7 @@ ${buildMask('.box::before')}
 		if (result.key === 'required')
 			result = {
 				...result,
-				valid: group.some(radio => radio.checked && hasValue(radio.value)),
+				valid: group.some(radio => radio.checked && !radio.isDisabled() && hasValue(radio.value)),
 			};
 		return super.setValidity(result);
 	}
