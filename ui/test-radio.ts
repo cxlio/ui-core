@@ -2,7 +2,51 @@ import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
 import { Radio, InputText, Form, Fieldset, Label, FormReset, Button, create } from './index.js';
 
 export default spec('radio', a => {
+	a.test('restoring an empty selection leaves an undefined-valued radio unchecked', a => {
+		const form = new Form();
+		const radio = new Radio();
+		radio.name = 'choice';
+		radio.value = undefined;
+		a.dom.append(form);
+		form.append(radio);
+
+		const data = form.getFormData();
+		a.equal(Object.hasOwn(data, 'choice'), true);
+		a.equal(data.choice, undefined);
+		form.setFormData(data);
+		a.equal(radio.checked, false);
+	});
+
 	for (const timing of ['before', 'after']) {
+		a.test(`undefined clears the radio group ${timing} registration`, a => {
+			const form = new Form();
+			const name = 'choice';
+			const empty = create(Radio, { name });
+			empty.value = undefined;
+			const zero = create(Radio, { name, value: 0, checked: true });
+			const off = create(Radio, { name, value: false });
+			a.dom.append(form);
+			if (timing === 'before') form.setFormData({ choice: undefined });
+			form.append(zero, empty, off);
+			if (timing === 'after') form.setFormData({ choice: undefined });
+
+			a.equal(empty.checked, false);
+			a.equal(zero.checked, false);
+			a.equal(off.checked, false);
+			a.equal(empty.value, undefined);
+			a.equal(zero.value, 0);
+			a.equal(off.value, false);
+
+			form.setFormData({ choice: 0 });
+			a.equal(zero.checked, true);
+			form.setFormData({ choice: false });
+			a.equal(zero.checked, false);
+			a.equal(off.checked, true);
+			form.setFormData({});
+			a.equal(off.checked, true);
+		});
+
+
 		for (const first of ['standard', 'express']) {
 			a.test(`setFormData ${timing} registration with ${first} first`, a => {
 				const form = new Form();
