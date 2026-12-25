@@ -119,7 +119,12 @@ export class Form extends Component {
 						let focus: Input | undefined;
 						for (const el of host.elements) {
 							if (el.disabled || el.matches(':disabled')) continue;
-							if (el.invalid) focus ??= el;
+							if (
+								el.invalid &&
+								(!focus ||
+									focus.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)
+							)
+								focus = el;
 							el.touched = true;
 						}
 

@@ -2,6 +2,40 @@ import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	a.test('invalid submissions focus the first enabled error in current DOM order', a => {
+		const form = new Form();
+		const first = create(InputText, { rules: 'required' });
+		const second = create(InputText, { rules: 'required' });
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		form.append(first);
+		a.dom.append(form);
+		form.prepend(second);
+
+		form.submit();
+		a.equal(document.activeElement, second.inputEl);
+		a.ok(first.touched && second.touched);
+		a.equal(submits, 0);
+
+		form.setTouched(false);
+		form.prepend(first);
+		form.requestSubmit();
+		a.equal(document.activeElement, first.inputEl);
+		a.ok(first.touched && second.touched);
+		a.equal(submits, 0);
+
+		first.disabled = true;
+		form.submit();
+		a.equal(document.activeElement, second.inputEl);
+		a.equal(submits, 0);
+
+		second.value = 'valid';
+		form.submit();
+		a.equal(submits, 1);
+		form.requestSubmit();
+		a.equal(submits, 2);
+	});
+
 	a.test('same-form moves preserve edits until the next load', a => {
 		const form = new Form();
 		const input = create(InputText, { name: 'x' });
