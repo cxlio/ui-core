@@ -48,6 +48,7 @@ export default spec('core', async a => {
 			import('./test-input-currency.js'),
 			import('./test-input-date.js'),
 			import('./test-datepicker.js'),
+			import('./test-dialog-confirm.js'),
 			import('./test-kbd.js'),
 			import('./test-navigation.js'),
 			import('./test-router-tab.js'),

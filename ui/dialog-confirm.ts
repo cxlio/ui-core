@@ -54,7 +54,7 @@ export function confirm(
 			action ?? content.get('dialog.ok'),
 		),
 	);
-	return dialog<DialogBasic, boolean>(
+	return dialog(
 		DialogBasic,
 		{
 			$: ({ dialog: modal }) => {
@@ -72,5 +72,5 @@ export function confirm(
 			},
 		},
 		...nodes,
-	);
+	).then(value => value === true);
 }
