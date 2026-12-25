@@ -1,4 +1,5 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
+import { Dialog } from './dialog.js';
 import { DialogBasic } from './dialog-basic.js';
 import { confirm } from './dialog-confirm.js';
 import { on } from './dom.js';
@@ -6,6 +7,52 @@ import { popupManager } from './popup-manager.js';
 import { firstValueFrom } from './rx.js';
 
 export default spec('dialog-confirm', a => {
+	a.test('releases a removed modal and restores it on reconnect', async (a: TestApi) => {
+		const host = new Dialog();
+		const other = new Dialog();
+		let closes = 0;
+		host.addEventListener('close', () => closes++);
+		document.body.append(host, other);
+		try {
+			other.open = true;
+			host.open = true;
+			other.remove();
+			a.equal(popupManager.currentModal?.element, host.dialog);
+			other.static = true;
+			document.body.append(other);
+			other.open = true;
+			other.remove();
+			a.equal(popupManager.currentModal?.element, host.dialog);
+
+			const closed = firstValueFrom(on(host.dialog, 'close'));
+			host.remove();
+			a.equal(popupManager.currentModal, undefined);
+			a.equal(host.open, true);
+			a.equal(host.dialog.open, false);
+			document.body.append(host);
+			await closed;
+			a.assert(host.dialog.matches(':modal'));
+			a.equal(popupManager.currentModal?.element, host.dialog);
+			host.remove();
+			host.open = false;
+			document.body.append(host);
+			a.assert(!host.dialog.open);
+			a.equal(popupManager.currentModal, undefined);
+			a.equal(closes, 0);
+
+			host.open = true;
+			a.assert(host.dialog.matches(':modal'));
+			host.open = false;
+			a.equal(closes, 1);
+			a.equal(popupManager.currentModal, undefined);
+		} finally {
+			for (const el of [host, other]) {
+				el.open = false;
+				el.remove();
+			}
+		}
+	});
+
 	a.test('releases only the dismissed modal', async (a: TestApi) => {
 		const dismissals = ['Cancel', 'Ok', 'Escape', 'close'];
 		if ('requestClose' in HTMLDialogElement.prototype)

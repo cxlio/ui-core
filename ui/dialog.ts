@@ -126,24 +126,31 @@ component(DialogBase, {
 		$ => $.dialog,
 		$ => {
 			let active = false;
-			return get($, 'open').tap(visible => {
-				if (visible) {
-					active = true;
-					if ($.static) $.dialog.show();
-					else {
-						popupManager.openModal({
-							element: $.dialog,
-							close: () => ($.open = false),
-						});
+			const close = () => {
+				active = false;
+				if ($.dialog.open) $.dialog.close();
+				if (popupManager.currentModal?.element === $.dialog)
+					popupManager.modalClosed();
+			};
+			return get($, 'open')
+				.tap(visible => {
+					if (visible) {
+						active = true;
+						if ($.static) $.dialog.show();
+						else {
+							popupManager.openModal({
+								element: $.dialog,
+								close: () => ($.open = false),
+							});
+						}
+					} else if (active) {
+						close();
+						trigger($, 'close');
 					}
-				} else if (active) {
-					active = false;
-					if ($.dialog.open) $.dialog.close();
-					if (popupManager.currentModal?.element === $.dialog)
-						popupManager.modalClosed();
-					trigger($, 'close');
-				}
-			});
+				})
+				.finalize(() => {
+					if (popupManager.currentModal?.element === $.dialog) close();
+				});
 		},
 		$ =>
 			onMessage($, 'dialog.close').tap(v => {
