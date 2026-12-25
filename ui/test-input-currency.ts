@@ -34,7 +34,62 @@ export default spec('input-currency', a => {
 		else delete content.registeredLocales.fr;
 	});
 
+	a.test('accepts a registered decimal only when it is not active grouping', async a => {
+		const previous = content.registeredLocales.de;
+		content.register({
+			...content.locale.value,
+			name: 'de' as LocaleName,
+			localeName: 'de-DE',
+			decimalSeparator: '.',
+			currencyCode: 'EUR',
+		});
+		try {
+			const input = create(InputCurrency, { locale: 'de' });
+			a.dom.append(input);
+			await frame();
+			enter(input, '1.234');
+			a.equal(input.value, 1234);
+			input.format = { useGrouping: false };
+			await frame();
+			enter(input, '12.34');
+			a.equal(input.value, 12.34);
+			enter(input, '12,34');
+			a.equal(input.value, 12.34);
+		} finally {
+			if (previous) content.register(previous);
+			else delete content.registeredLocales.de;
+		}
+	});
+
 	for (const native of [true, false]) {
+		a.test(`switches numbering systems in ${native ? 'native' : 'custom'} forms`, async a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			form.append(input);
+			a.dom.append(form);
+			for (const numberingSystem of ['latn', 'arab', 'latn']) {
+				input.format = { numberingSystem, currency: 'USD' };
+				const formatter = new Intl.NumberFormat('en', {
+					...input.format,
+					style: 'currency',
+				});
+				await frame();
+				for (const [text, amount] of [
+					[formatter.format(12.34), 12.34],
+					[formatter.format(-1234.56), -1234.56],
+					['12.34', 12.34],
+				] as const) {
+					enter(input, text);
+					a.equal(input.value, amount);
+					input.inputEl.dispatchEvent(new Event('blur'));
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, formatter.format(amount));
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+				}
+			}
+		});
+
 		a.test(`round-trips Egyptian Arabic currency in ${native ? 'native' : 'custom'} forms`, async a => {
 			const previous = content.registeredLocales.ar;
 			content.register({

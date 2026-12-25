@@ -91,16 +91,26 @@ component(InputCurrency, {
 		$ => {
 			let locale = content.locale.value;
 			let minusSign = '-';
+			let decimal = locale.decimalSeparator;
+			let group: string | undefined;
 			const digits = new Map<string, string>();
 			const asciiDigits = (text: string) =>
 				digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
 			function updateSymbols() {
 				const parts = new Intl.NumberFormat(locale.localeName, {
 					numberingSystem: $.format?.numberingSystem,
-					useGrouping: false,
-				}).formatToParts(-9876543210);
+					useGrouping: $.format?.useGrouping,
+					style: 'currency',
+					currency: $.format?.currency ?? locale.currencyCode,
+					minimumFractionDigits: 1,
+				}).formatToParts(-9876543210.5);
+				decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
+				group = parts.find(part => part.type === 'group')?.value;
 				minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
-				const integer = parts.find(part => part.type === 'integer')?.value;
+				const integer = parts
+					.filter(part => part.type === 'integer')
+					.map(part => part.value)
+					.join('');
 				digits.clear();
 				if (integer && integer !== '9876543210') {
 					let digit = 9;
@@ -128,7 +138,9 @@ component(InputCurrency, {
 				toValue: value => {
 					const number = normalizeNumber(
 						asciiDigits(value),
-						locale.decimalSeparator,
+						value.includes(decimal) || locale.decimalSeparator === group
+							? decimal
+							: locale.decimalSeparator,
 						minusSign,
 					);
 					if (number === undefined) return undefined;
