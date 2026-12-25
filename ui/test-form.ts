@@ -1,7 +1,40 @@
 import { spec } from '@cxl/spec';
-import { Button, Form, FormSubmit, InputText, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputText, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	for (const timing of ['before', 'after']) {
+		for (const value of ['yes', 'on']) {
+			a.test(`restore checkbox ${value} ${timing} registration`, a => {
+				const form = new Form();
+				const box = create(Checkbox, { name: 'news', rules: 'required' });
+				if (value !== 'on') box.value = value;
+				form.append(box);
+				a.dom.append(form);
+				const off = form.getFormData();
+				a.ok(Object.hasOwn(off, 'news'));
+				a.equal(off.news, undefined);
+				box.checked = true;
+				const on = form.getFormData();
+				a.equal(on.news, value);
+
+				for (const checked of [true, false]) {
+					if (timing === 'before') box.remove();
+					box.checked = !checked;
+					form.setFormData(checked ? on : off);
+					if (timing === 'before') form.append(box);
+					a.equal(box.checked, checked);
+					a.equal(box.value, value);
+					a.equal(form.checkValidity(), checked);
+					a.equal(form.getFormData().news, checked ? value : undefined);
+				}
+				box.checked = true;
+				form.setFormData({});
+				a.equal(box.checked, true);
+				a.equal(form.getFormData().news, value);
+			});
+		}
+	}
+
 	for (const valid of [true, false]) {
 		const state = valid ? 'valid' : 'invalid';
 		for (const custom of [true, false]) {
