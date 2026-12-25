@@ -140,11 +140,17 @@ export function registableHost<K extends keyof RegistableMap>(
 	id: K,
 	host: Component,
 	elements = new Set<RegistableMap[K]>(),
+	accept?: (target: RegistableMap[K]) => boolean,
 ): Observable<RegistableEvent<RegistableMap[K]>> {
 	const unsub = subject<RegistableEvent<RegistableMap[K]>>();
 
+	const messages = onMessage(host, `registable.${id}`);
+	const registrations = accept
+		? messages.filter(ev => accept(registableTarget(id, ev)))
+		: messages;
+
 	return merge(
-		onMessage(host, `registable.${id}`).map(ev => {
+		registrations.map(ev => {
 			const element = ev.target;
 			const target = registableTarget(id, ev);
 			ev.unsubscribe = () => {

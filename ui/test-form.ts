@@ -1,7 +1,69 @@
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputText, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	a.test('nested native radios keep their own submission value', a => {
+		const outer = new Form();
+		const inner = document.createElement('form');
+		const first = create(Radio, { name: 'x', value: 'one', checked: true });
+		const second = create(Radio, { name: 'x', value: 'two' });
+		const sibling = create(InputText, { name: 'x' });
+		inner.append(first, second);
+		outer.setFormData({ x: 'two' });
+		outer.append(inner, sibling);
+		a.dom.append(outer);
+		a.equal(new FormData(inner).get('x'), 'one');
+		a.equal(outer.elements.size, 1);
+		a.equal(outer.getElementByName('x'), sibling);
+		a.equal(sibling.value, 'two');
+
+		second.click();
+		outer.setFormData({ x: 'one' });
+		a.equal(outer.getFormData().x, 'one');
+		let submits = 0;
+		inner.addEventListener('submit', ev => {
+			ev.preventDefault();
+			submits++;
+			a.equal(new FormData(inner).get('x'), 'two');
+		});
+		inner.requestSubmit();
+		a.equal(submits, 1);
+	});
+
+	a.test('moving an input transfers registration to the nearest form', a => {
+		const outer = new Form();
+		const native = document.createElement('form');
+		const inner = new Form();
+		const input = create(InputText, { name: 'note' });
+		const required = create(InputText, { name: 'private', rules: 'required' });
+		native.append(required);
+		outer.append(input, native, inner);
+		a.dom.append(outer);
+		a.equal(outer.getElementByName('note'), input);
+		native.append(input);
+		a.equal(outer.getElementByName('note'), undefined);
+		a.equalValues(outer.getFormData(), {});
+		a.ok(outer.checkValidity());
+		let submits = 0;
+		outer.addEventListener('submit', () => submits++);
+		outer.submit();
+		a.equal(submits, 1);
+		outer.setTouched(true);
+		a.equal(required.touched, false);
+		input.value = 'native';
+		outer.reset();
+		outer.setFormData({ note: 'outer' });
+		a.equal(new FormData(native).get('note'), 'native');
+
+		inner.setFormData({ note: 'inner' });
+		inner.append(input);
+		a.equal(inner.getFormData().note, 'inner');
+		a.equal(outer.elements.size, 0);
+		outer.append(input);
+		a.equal(inner.elements.size, 0);
+		a.equal(outer.getFormData().note, 'outer');
+	});
+
 	for (const timing of ['before', 'after']) {
 		for (const order of ['ab', 'ba']) {
 			a.test(`restore same-name checkboxes ${order} ${timing} registration`, a => {

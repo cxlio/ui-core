@@ -21,6 +21,15 @@ declare module './component.js' {
 
 export type FormValue = { [k: string]: unknown };
 
+export function findForm(host: HTMLElement) {
+	let parent = host.parentElement;
+	while (parent) {
+		if (parent instanceof HTMLFormElement || parent instanceof Form)
+			return parent;
+		parent = parent.parentElement;
+	}
+}
+
 function populate(input: Input, value: Input['value'], first = true) {
 	if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
 		if (input.name) input.checked = value !== undefined && input.value === value;
@@ -115,7 +124,9 @@ export class Form extends Component {
 						}
 					}),
 				host =>
-					registableHost('form', host, host.elements).tap(ev => {
+					registableHost('form', host, host.elements, input =>
+						findForm(input) === host,
+					).tap(ev => {
 						const target = ev.target;
 						const name = target.name;
 						const value = host.initialValue;

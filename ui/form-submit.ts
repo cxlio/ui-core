@@ -3,7 +3,7 @@ import { displayContents } from './theme.js';
 import { onAction } from './dom.js';
 import { Input } from './input.js';
 import { EMPTY, defer, merge } from './rx.js';
-import { Form } from './form.js';
+import { findForm } from './form.js';
 
 declare module './component.js' {
 	interface Components {
@@ -11,14 +11,7 @@ declare module './component.js' {
 	}
 }
 
-export function findForm(host: HTMLElement) {
-	let parent = host.parentElement;
-	while (parent) {
-		if (parent instanceof HTMLFormElement || parent instanceof Form)
-			return parent;
-		parent = parent.parentElement;
-	}
-}
+export { findForm };
 
 /**
  * Calls `requestSubmit()` on the containing form when the slotted control is clicked,
