@@ -202,6 +202,7 @@ export default spec('input-currency', a => {
 	a.testElement('accepts keyboard entry and commits on Tab', async a => {
 		const input = create(InputCurrency, { locale: 'en' });
 		a.dom.append(input);
+		const next = a.element('button');
 		await frame();
 		let changes = 0;
 		input.onchange = ev => {
@@ -212,6 +213,7 @@ export default spec('input-currency', a => {
 		a.equal(input.value, -1234.5);
 		a.equal(input.inputEl.value, '-1234.50');
 		await a.action({ type: 'press', element: input.inputEl, value: 'Tab' });
+		a.equal(document.activeElement, next);
 		a.equal(input.inputValue, '-$1,234.50');
 		a.equal(changes, 1);
 	});

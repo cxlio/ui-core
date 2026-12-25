@@ -1899,7 +1899,7 @@ export default spec('scroll-virtual', a => {
 					offsetWidth: 20,
 				};
 			},
-		}).subscribe();
+		}).subscribe(() => rendered.next());
 
 		try {
 			refresh.next();
@@ -2122,7 +2122,7 @@ export default spec('scroll-virtual', a => {
 					},
 				};
 			},
-		}).subscribe();
+		}).subscribe(() => rendered.next());
 
 		try {
 			await waitFor(() => operations.some(value => value.startsWith('read:')));

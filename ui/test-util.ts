@@ -454,6 +454,7 @@ function testProxiedInput(
 	if (el.tagName !== 'C-INPUT-FILE')
 		a.testElement('onchange', async a => {
 			const element = a.element(def);
+			const next = a.element('button');
 			const [, value] = getTestValues(element);
 
 			const promise = new Promise<void>(
@@ -470,6 +471,7 @@ function testProxiedInput(
 			for (const ch of String(value))
 				await a.action({ type: 'press', value: ch, element });
 			await a.action({ type: 'press', value: 'Tab', element });
+			a.equal(document.activeElement, next);
 
 			await promise;
 		});
