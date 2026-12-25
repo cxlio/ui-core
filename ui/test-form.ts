@@ -2,6 +2,58 @@ import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	a.test('same-form moves preserve edits until the next load', a => {
+		const form = new Form();
+		const input = create(InputText, { name: 'x' });
+		const group = document.createElement('div');
+		form.append(input, group);
+		a.dom.append(form);
+		const data = { x: 'Alice' };
+		form.setFormData(data);
+		input.inputEl.value = 'Grace';
+		input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+
+		function check(expected: string) {
+			a.equal(form.elements.size, 1);
+			a.equal(form.getElementByName('x'), input);
+			a.equal(input.value, expected);
+			a.equal(input.inputEl.value, expected);
+			a.equal(form.getFormData().x, expected);
+		}
+
+		check('Grace');
+		for (const parent of [group, form, group]) {
+			parent.append(input);
+			check('Grace');
+		}
+		form.setFormData(data);
+		check('Alice');
+		input.remove();
+		form.setFormData({ x: 'Ada', y: 'Eve' });
+		form.append(input);
+		check('Ada');
+		const late = create(InputText, { name: 'y' });
+		form.append(late);
+		a.equal(late.value, 'Eve');
+	});
+
+	a.test('moving between populated forms applies the destination load', a => {
+		const first = new Form();
+		const second = new Form();
+		a.dom.append(first, second);
+		first.setFormData({ x: 'Alice' });
+		second.setFormData({ x: 'Grace' });
+		const input = create(InputText, { name: 'x' });
+		first.append(input);
+		a.equal(input.value, 'Alice');
+		second.append(input);
+		a.equal(first.elements.size, 0);
+		a.equal(second.getFormData().x, 'Grace');
+		first.append(input);
+		a.equal(second.elements.size, 0);
+		a.equal(first.getFormData().x, 'Alice');
+	});
+
 	a.test('nested native radios keep their own submission value', a => {
 		const outer = new Form();
 		const inner = document.createElement('form');

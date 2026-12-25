@@ -30,10 +30,16 @@ export function findForm(host: HTMLElement) {
 	}
 }
 
-function populate(input: Input, value: Input['value'], first = true) {
+const appliedLoads = new WeakMap<Input, { load: symbol; name: string }>();
+
+function populate(input: Input, value: Input['value'], load: symbol, first = true) {
+	const name = input.name;
+	if (name === undefined) return;
 	if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
-		if (input.name) input.checked = value !== undefined && input.value === value;
+		if (name) input.checked = value !== undefined && input.value === value;
 	} else if (first) input.value = value;
+	else return;
+	appliedLoads.set(input, { load, name });
 }
 
 function isImplicitSubmit(event: KeyboardEvent, form: Form) {
@@ -98,6 +104,7 @@ export class Form extends Component {
 	readonly elements = new Set<Input>();
 
 	protected initialValue?: FormValue;
+	#load = Symbol();
 
 	static {
 		component(Form, {
@@ -131,7 +138,9 @@ export class Form extends Component {
 						const name = target.name;
 						const value = host.initialValue;
 						if (ev.type === 'connect' && value && name && name in value) {
-							populate(target, value[name]);
+							const applied = appliedLoads.get(target);
+							if (applied?.load !== host.#load || applied.name !== name)
+								populate(target, value[name], host.#load);
 						}
 					}),
 				host =>
@@ -201,11 +210,12 @@ export class Form extends Component {
 	 */
 	setFormData(data: FormValue) {
 		this.initialValue = data;
+		this.#load = Symbol();
 		for (const key in data) {
 			let first = true;
 			for (const el of this.elements) {
 				if (el.name !== key) continue;
-				populate(el, data[key], first);
+				populate(el, data[key], this.#load, first);
 				first = false;
 			}
 		}
