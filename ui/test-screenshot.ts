@@ -202,6 +202,19 @@ export default spec('ui', async a => {
 		}
 	});
 
+	const filledPersonUrl =
+		'https://cdn.jsdelivr.net/gh/google/material-design-icons@941fa95/symbols/web/person/materialsymbolsoutlined/person_fill1_24px.svg';
+	const filledPersonSvg =
+		'<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z"/></svg>';
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = async (input, init) => {
+		if (input === filledPersonUrl) return new Response(filledPersonSvg);
+		return originalFetch.call(globalThis, input, init);
+	};
+	a.afterAll(() => {
+		globalThis.fetch = originalFetch;
+	});
+
 	// Register icons to avoid network requests.
 	registerIcon({
 		id: 'search',
