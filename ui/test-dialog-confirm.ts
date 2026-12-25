@@ -1,27 +1,89 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
+import { DialogBasic } from './dialog-basic.js';
 import { confirm } from './dialog-confirm.js';
+import { on } from './dom.js';
+import { firstValueFrom } from './rx.js';
 
 export default spec('dialog-confirm', a => {
-	a.test('Escape cancels a focused confirmation', async (a: TestApi) => {
-		const result = confirm('Continue?');
-		const button = document.querySelector('c-dialog-basic c-button');
-		a.assert(button);
-		a.equal(document.activeElement, button);
-		triggerKeydown(button, 'Escape');
-		a.equal(await result, false);
-		a.equal(document.querySelector('c-dialog-basic'), null);
+	a.test('settles each confirmation once', async (a: TestApi) => {
+		const dismissals = ['Cancel', 'Ok', 'Escape', 'close'];
+		if ('requestClose' in HTMLDialogElement.prototype)
+			dismissals.push('requestClose', 'retry after veto');
+
+		for (const dismissal of dismissals) {
+			const result = confirm(
+				dismissal === 'Escape' ? 'Continue?' : { message: 'Continue?' },
+			);
+			const host = document.body.lastElementChild;
+			a.assert(host instanceof DialogBasic);
+			const { dialog } = host;
+			let closes = 0;
+			host.addEventListener('close', () => closes++);
+			try {
+				if (dismissal === 'retry after veto') {
+					dialog.addEventListener('cancel', ev => ev.preventDefault(), {
+						once: true,
+					});
+					dialog.requestClose();
+					await Promise.resolve();
+					a.assert(host.open && dialog.open && host.isConnected);
+					a.equal(closes, 0);
+					a.equal(await Promise.race([result, 'pending']), 'pending');
+				}
+
+				const closed = firstValueFrom(on(dialog, 'close'));
+				if (dismissal === 'close') dialog.close();
+				else if (
+					dismissal === 'requestClose' ||
+					dismissal === 'retry after veto'
+				)
+					dialog.requestClose();
+				else {
+					const [cancel, ok] = host.querySelectorAll<HTMLElement>('c-button');
+					a.assert(cancel && ok);
+					a.equal(cancel.textContent, 'Cancel');
+					a.equal(ok.textContent, 'Ok');
+					if (dismissal === 'Escape') {
+						a.equal(document.activeElement, cancel);
+						triggerKeydown(cancel, 'Escape');
+					} else (dismissal === 'Ok' ? ok : cancel).click();
+				}
+
+				await closed;
+				a.equal(host.open, false);
+				a.equal(dialog.open, false);
+				a.equal(closes, 1);
+				a.equal(host.isConnected, false);
+				const value = await result;
+				a.assert(value === (dismissal === 'Ok'), dismissal);
+			} finally {
+				host.open = false;
+				host.remove();
+			}
+		}
 	});
 
-	for (const label of ['Cancel', 'Ok']) {
-		a.test(`resolves and closes on ${label}`, async (a: TestApi) => {
-			const result = confirm({ message: 'Continue?' });
-			const button = [
-				...document.querySelectorAll<HTMLElement>('c-dialog-basic c-button'),
-			].find(el => el.textContent === label);
-			a.assert(button);
-			button.click();
-			a.equal(await result, label === 'Ok');
-			a.equal(document.querySelector('c-dialog-basic'), null);
-		});
-	}
+	a.test('ignores stale close after reopening', async (a: TestApi) => {
+		const host = new DialogBasic();
+		host.static = true;
+		let closes = 0;
+		host.addEventListener('close', () => closes++);
+		document.body.append(host);
+		try {
+			a.equal(closes, 0);
+			host.open = true;
+			const closed = firstValueFrom(on(host.dialog, 'close'));
+			host.open = false;
+			host.open = true;
+			await closed;
+			a.equal(host.open, true);
+			a.equal(host.dialog.open, true);
+			a.equal(closes, 1);
+			host.open = false;
+			a.equal(closes, 2);
+		} finally {
+			host.open = false;
+			host.remove();
+		}
+	});
 });

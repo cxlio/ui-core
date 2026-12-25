@@ -119,11 +119,16 @@ component(DialogBase, {
 					$.open = false;
 				}
 			}),
-		$ => on($.dialog, 'close').tap(() => ($.open = false)),
-		$ => $.dialog,
 		$ =>
-			get($, 'open').tap(visible => {
+			on($.dialog, 'close').tap(() => {
+				if (!$.dialog.open) $.open = false;
+			}),
+		$ => $.dialog,
+		$ => {
+			let active = false;
+			return get($, 'open').tap(visible => {
 				if (visible) {
+					active = true;
 					if ($.static) $.dialog.show();
 					else {
 						popupManager.openModal({
@@ -131,11 +136,13 @@ component(DialogBase, {
 							close: () => ($.open = false),
 						});
 					}
-				} else if ($.dialog.open) {
-					$.dialog.close();
+				} else if (active) {
+					active = false;
+					if ($.dialog.open) $.dialog.close();
 					trigger($, 'close');
 				}
-			}),
+			});
+		},
 		$ =>
 			onMessage($, 'dialog.close').tap(v => {
 				$.returnValue = v;
