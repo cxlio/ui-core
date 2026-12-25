@@ -65,7 +65,7 @@ component(FormSubmit, {
 				const form = findForm($);
 				return form
 					? merge(
-							onAction($).tap(() => {
+							onAction($).tap(({ target }) => {
 								if (form instanceof HTMLFormElement) {
 									let focus: Input | undefined;
 									for (const el of form.elements)
@@ -74,6 +74,16 @@ component(FormSubmit, {
 											el.touched = true;
 										}
 									focus?.focus();
+
+									const control =
+										target instanceof Element && target.closest('button,input');
+									if (
+										(control instanceof HTMLButtonElement ||
+											control instanceof HTMLInputElement) &&
+										control.form === form &&
+										(control.type === 'submit' || control.type === 'image')
+									)
+										return;
 								}
 
 								form.requestSubmit();

@@ -60,6 +60,62 @@ export default spec('form-submit', a => {
 		});
 	}
 
+	for (const type of ['default', 'submit', 'button'] as const) {
+		a.testElement(`native form with ${type} button`, async a => {
+			const form = document.createElement('form');
+			const submit = new FormSubmit();
+			const button = document.createElement('button');
+			if (type !== 'default') button.type = type;
+			const label = document.createElement('span');
+			label.textContent = 'Submit';
+			button.append(label);
+			submit.append(button);
+			form.append(submit);
+			a.dom.append(form);
+
+			const deliveries: (HTMLElement | null)[] = [];
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				deliveries.push(ev.submitter);
+			});
+			for (const value of ['Enter', 'Space', 'click']) {
+				if (value === 'click')
+					await a.action({ type: 'click', element: label });
+				else await a.action({ type: 'press', element: button, value });
+				a.equal(deliveries.length, 1, value);
+				a.equal(deliveries.pop(), type === 'button' ? null : button, value);
+			}
+		});
+	}
+
+	a.testElement('native validation and canceled activation allow retry', a => {
+		const form = document.createElement('form');
+		const field = new InputText();
+		const required = document.createElement('input');
+		required.required = true;
+		const submit = new FormSubmit();
+		const button = document.createElement('input');
+		button.type = 'submit';
+		submit.append(button);
+		form.append(field, required, submit);
+		a.dom.append(form);
+		let deliveries = 0;
+		form.addEventListener('submit', ev => {
+			ev.preventDefault();
+			a.equal(ev.submitter, button);
+			deliveries++;
+		});
+		button.click();
+		a.equal(field.touched, true);
+		a.equal(deliveries, 0);
+		required.value = 'ok';
+		button.addEventListener('click', ev => ev.preventDefault(), { once: true });
+		button.click();
+		a.equal(deliveries, 0);
+		button.click();
+		a.equal(deliveries, 1);
+	});
+
 	for (const native of [false, true]) {
 		const kind = native ? 'native' : 'custom';
 		a.testElement(`slotted c-button in ${kind} form`, async a => {
