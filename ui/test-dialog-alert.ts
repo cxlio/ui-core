@@ -1,8 +1,58 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
 import { alert } from './dialog-alert.js';
 import { DialogBasic } from './dialog-basic.js';
+import { content } from './locale.js';
 
 export default spec('dialog-alert', a => {
+	for (const [kind, title] of [
+		['titled', 'Danger'],
+		['string-only', undefined],
+		['blank-title', '   '],
+	] as const) {
+		a.test(`names and describes a ${kind} alert`, async (a: TestApi) => {
+			const active = content.locale.value;
+			const result = alert(
+				title === undefined
+					? 'Warning'
+					: { title, message: 'Warning', action: 'Continue' },
+			);
+			const modal = document.body.lastElementChild;
+			a.assert(modal instanceof DialogBasic, 'Missing alert');
+			const { dialog } = modal;
+			try {
+				const slotText = (id: string) => {
+					const slot = dialog.querySelector('#' + id);
+					a.assert(slot instanceof HTMLSlotElement, 'Missing slot ' + id);
+					return slot.assignedNodes().map(node => node.textContent).join('');
+				};
+				a.equal(dialog.getAttribute('aria-describedby'), 'message');
+				a.equal(slotText('message'), 'Warning');
+				if (title?.trim()) {
+					a.equal(dialog.getAttribute('aria-labelledby'), 'title');
+					a.equal(slotText('title'), title);
+					a.equal(dialog.getAttribute('aria-label'), null);
+				} else {
+					a.equal(dialog.getAttribute('aria-labelledby'), null);
+					a.equal(dialog.getAttribute('aria-label'), 'Alert');
+					for (const [label, expected] of [
+						['Alerta', 'Alerta'],
+						['   ', 'Alert'],
+					] as const) {
+						content.locale.next({
+							...active,
+							content: { ...active.content, 'dialog.alert': label },
+						});
+						a.equal(dialog.getAttribute('aria-label'), expected);
+					}
+				}
+			} finally {
+				modal.open = false;
+				content.locale.next(active);
+			}
+			await result;
+		});
+	}
+
 	for (const dismissal of ['default action', 'custom action', 'Escape']) {
 		a.test(`closes and resolves on ${dismissal}`, async (a: TestApi) => {
 			const custom = dismissal === 'custom action';

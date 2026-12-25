@@ -2,8 +2,13 @@ import { type Child, create } from './component.js';
 import { dialog, dialogClose } from './dialog.js';
 import { DialogBasic } from './dialog-basic.js';
 import { Button } from './button.js';
-import { content } from './locale.js';
+import { content, registerText } from './locale.js';
 import { Span } from './span.js';
+import { EMPTY } from './rx.js';
+import { ariaLabel } from './a11y.js';
+
+const alertLabel = 'Alert';
+registerText({ 'dialog.alert': alertLabel });
 
 /**
  * Presents an alert dialog to the user with a simple message and an "OK" button for dismissal.
@@ -35,5 +40,23 @@ export function alert(
 		),
 	);
 
-	return dialog(DialogBasic, {}, ...nodes);
+	return dialog(
+		DialogBasic,
+		{
+			$: ({ dialog: modal }) => {
+				modal.setAttribute('aria-describedby', 'message');
+				if (title?.trim()) {
+					modal.setAttribute('aria-labelledby', 'title');
+					return EMPTY;
+				}
+				return ariaLabel(
+					modal,
+					content.get('dialog.alert').map(
+						label => label.trim() || alertLabel,
+					),
+				);
+			},
+		},
+		...nodes,
+	);
 }

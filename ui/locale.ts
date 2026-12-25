@@ -84,6 +84,7 @@ export type ContentKey =
 	| 'datatable.selectRow'
 	| 'datatable.rpp'
 	| 'datatable.columnSort'
+	| 'dialog.alert'
 	| 'dialog.close'
 	| 'dialog.cancel'
 	| 'dialog.confirmation'
