@@ -184,6 +184,7 @@ export class Bindings {
 	wasInitialized = false;
 
 	private subscriptions?: Subscription[];
+	private reconnectAfterDisconnect?: boolean;
 	private prebind?: BindingObservable[];
 
 	addMessageHandler(handler: MessageHandler) {
@@ -216,6 +217,10 @@ export class Bindings {
 
 	connect() {
 		this.wasConnected = true;
+		if (this.reconnectAfterDisconnect !== undefined) {
+			this.reconnectAfterDisconnect = true;
+			return;
+		}
 		if (!this.subscriptions && (this.prebind || this.bindings)) {
 			const subs: Subscription[] = (this.subscriptions = []);
 			if (this.bindings)
@@ -225,8 +230,23 @@ export class Bindings {
 		}
 	}
 	disconnect() {
-		this.subscriptions?.forEach(s => s.unsubscribe());
+		if (this.reconnectAfterDisconnect !== undefined) {
+			this.reconnectAfterDisconnect = false;
+			return;
+		}
+		this.reconnectAfterDisconnect = false;
+		try {
+			this.subscriptions?.forEach(s => s.unsubscribe());
+		} finally {
+			this.finishDisconnect();
+		}
+	}
+
+	private finishDisconnect() {
 		this.subscriptions = undefined;
+		const reconnect = this.reconnectAfterDisconnect;
+		this.reconnectAfterDisconnect = undefined;
+		if (reconnect) this.connect();
 	}
 }
 

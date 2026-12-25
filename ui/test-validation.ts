@@ -205,6 +205,46 @@ export default spec('validation', a => {
 		input1.checked = false;
 		t.ok(input1.invalid);
 	});
+	for (const required of [true, false]) {
+		a.test(`InputText reparenting with required=${required}`, t => {
+			const input = new InputText();
+			input.name = 'x';
+			if (required) input.rules = 'required';
+			const div = document.createElement('div');
+			const form = document.createElement('form');
+			t.dom.append(input, div, form);
+
+			for (const parent of [div, form, div, form]) {
+				parent.append(input);
+				t.equal(input.invalid, required);
+				let updates = 0;
+				const count = () => updates++;
+				input.addEventListener('update', count);
+				input.value = 'native';
+				input.removeEventListener('update', count);
+				t.equal(input.value, 'native');
+				t.equal(input.inputEl.value, 'native');
+				t.equal(updates, 1);
+				t.equal(input.invalid, false);
+				if (parent === form)
+					t.equal(new FormData(form).get('x'), 'native');
+
+				input.inputEl.value = '';
+				input.inputEl.dispatchEvent(new Event('input'));
+				t.equal(input.value, '');
+				t.equal(input.invalid, required);
+			}
+
+			input.remove();
+			input.value = 'detached';
+			t.equal(input.inputEl.value, '');
+			form.append(input);
+			t.equal(input.inputEl.value, 'detached');
+			t.equal(new FormData(form).get('x'), 'detached');
+			t.equal(input.invalid, false);
+		});
+	}
+
 	a.test('pattern validation for InputText element', t => {
 		const input = t.element(InputText);
 		// only digits, exactly 3 chars
