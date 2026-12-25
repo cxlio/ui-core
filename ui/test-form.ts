@@ -2,6 +2,48 @@ import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputNumber, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	for (const tag of ['form', 'c-form']) {
+		for (const rules of ['required', '']) {
+			a.test(`${tag} treats whitespace as an empty ${rules || 'optional'} number`, a => {
+				const form = tag === 'form' ? document.createElement('form') : new Form();
+				const input = create(InputNumber, { name: 'qty', rules, value: 5 });
+				const el = input.inputEl;
+				let submits = 0;
+				form.addEventListener('submit', event => {
+					event.preventDefault();
+					submits++;
+				});
+				form.append(input);
+				a.dom.append(form);
+
+				function edit(text: string, expected?: number) {
+					el.focus();
+					el.value = text;
+					for (const type of ['input', 'change']) {
+						el.dispatchEvent(new Event(type, { bubbles: true }));
+						a.equal(input.value, expected, type);
+					}
+					el.blur();
+					const display = expected === undefined ? '' : String(expected);
+					a.equal(el.value, display);
+					const valid = !rules || expected !== undefined;
+					a.equal(form.checkValidity(), valid);
+					submits = 0;
+					form.requestSubmit();
+					a.equal(submits, valid ? 1 : 0);
+					if (form instanceof Form)
+						a.equalValues(form.getFormData(), { qty: expected });
+					else a.equal(new FormData(form).get('qty'), display || null);
+				}
+
+				edit('   ');
+				edit('0', 0);
+				edit('');
+				edit(' 42 ', 42);
+			});
+		}
+	}
+
 	for (const method of ['reset', 'setFormData']) {
 		a.test(`${method} clears a stale number error`, a => {
 			const form = new Form();

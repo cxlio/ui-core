@@ -51,7 +51,7 @@ export abstract class InputNumberBase extends InputTextBase {
 							return $.formatter(val);
 						},
 						toValue: (str: string) => {
-							if (str === '') {
+							if (str.trim() === '') {
 								$.setValidity({ key: 'number', valid: true });
 								return undefined;
 							}
