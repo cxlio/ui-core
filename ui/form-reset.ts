@@ -35,6 +35,20 @@ component(FormReset, {
 	augment: [
 		displayContents,
 		Slot,
-		$ => onAction($).tap(() => findForm($)?.reset()),
+		$ =>
+			onAction($).tap(({ target }) => {
+				const form = findForm($);
+				if (form instanceof HTMLFormElement && target instanceof Element) {
+					const control = target.closest('button,input');
+					if (
+						(control instanceof HTMLButtonElement ||
+							control instanceof HTMLInputElement) &&
+						control.form === form &&
+						control.type === 'reset'
+					)
+						return;
+				}
+				form?.reset();
+			}),
 	],
 });

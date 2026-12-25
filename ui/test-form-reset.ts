@@ -42,35 +42,49 @@ export default spec('form-reset', a => {
 		);
 	}
 
-	a.test('resets native controls and honors canceled reset events', a => {
-		const form = document.createElement('form');
-		const input = document.createElement('input');
-		input.defaultValue = 'initial';
-		const custom = create(InputText, { value: 'initial' });
-		const reset = new FormReset();
-		form.append(input, custom, reset);
-		a.dom.append(form);
-		input.value = custom.value = 'changed';
-		custom.touched = true;
-		let events = 0;
-		form.addEventListener(
-			'reset',
-			ev => {
-				events++;
+	for (const target of ['wrapper', 'button', 'span', 'input'] as const) {
+		a.test(`honors reset cancellation via ${target} in a native form`, async a => {
+			const form = document.createElement('form');
+			const input = document.createElement('input');
+			input.defaultValue = 'initial';
+			const custom = create(InputText, { value: 'initial' });
+			const reset = new FormReset();
+			const button = document.createElement('button');
+			const span = document.createElement('span');
+			const control = document.createElement('input');
+			button.type = control.type = 'reset';
+			button.append(span);
+			reset.append(button, control);
+			const trigger = { wrapper: reset, button, span, input: control }[target];
+			form.append(input, custom, reset);
+			a.dom.append(form);
+			input.value = custom.value = 'changed';
+			custom.touched = true;
+			let resets = 0;
+			let submits = 0;
+			form.addEventListener('submit', ev => {
+				submits++;
 				ev.preventDefault();
-			},
-			{ once: true },
-		);
-		reset.click();
-		a.equal(events, 1);
-		a.equal(input.value, 'changed');
-		a.equal(custom.value, 'changed');
-		a.equal(custom.touched, true);
-		reset.click();
-		a.equal(input.value, 'initial');
-		a.equal(custom.value, 'initial');
-		a.equal(custom.touched, false);
-	});
+			});
+			form.addEventListener('reset', ev => {
+				if (++resets === 1) ev.preventDefault();
+			});
+			trigger.click();
+			await Promise.resolve();
+			a.equal(resets, 1);
+			a.equal(submits, 0);
+			a.equal(input.value, 'changed');
+			a.equal(custom.value, 'changed');
+			a.equal(custom.touched, true);
+			trigger.click();
+			await Promise.resolve();
+			a.equal(resets, 2);
+			a.equal(submits, 0);
+			a.equal(input.value, 'initial');
+			a.equal(custom.value, 'initial');
+			a.equal(custom.touched, false);
+		});
+	}
 
 	a.testElement('supports Enter and Space through a slotted button', async a => {
 		a.dom.style.cssText = 'position:fixed;top:400px;right:0;z-index:1';
