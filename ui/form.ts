@@ -1,3 +1,4 @@
+import { appliedLoads } from './form-load.js';
 import { component, Component, Slot } from './component.js';
 import { on, onKeypress, trigger } from './dom.js';
 
@@ -29,8 +30,6 @@ export function findForm(host: HTMLElement) {
 		parent = parent.parentElement;
 	}
 }
-
-const appliedLoads = new WeakMap<Input, { load: symbol; name: string }>();
 
 function populate(input: Input, value: Input['value'], load: symbol, first = true) {
 	const name = input.name;

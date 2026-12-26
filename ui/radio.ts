@@ -188,7 +188,8 @@ ${buildMask('.box::before')}
 		});
 	}
 
-	formAssociatedCallback() {
+	formAssociatedCallback(form: HTMLFormElement | null = internals(this).form) {
+		super.formAssociatedCallback(form);
 		this.syncGroups();
 	}
 

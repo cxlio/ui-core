@@ -1,3 +1,5 @@
+import { findForm, Form } from './form.js';
+import { appliedLoads } from './form-load.js';
 import {
 	Component,
 	component,
@@ -294,6 +296,11 @@ export abstract class Input extends Component {
 
 	protected applyValidity(invalid: boolean, msg?: string) {
 		internals(this).setValidity({ customError: invalid }, msg);
+	}
+
+	protected formAssociatedCallback(form: HTMLFormElement | null) {
+		if (form && appliedLoads.has(this) && !(findForm(this) instanceof Form))
+			appliedLoads.delete(this);
 	}
 
 	protected formDisabledCallback(disabled: boolean) {

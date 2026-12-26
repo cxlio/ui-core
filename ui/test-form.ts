@@ -189,6 +189,24 @@ export default spec('form-enter', a => {
 		a.equal(submits, 2);
 	});
 
+	a.test('returning from a native form reapplies loaded data', a => {
+		const source = new Form();
+		const native = document.createElement('form');
+		const input = create(InputNumber, { name: 'x' });
+		a.dom.append(source, native);
+		source.setFormData({ x: 42 });
+		source.append(input);
+		native.append(input);
+		a.equal(new FormData(native).get('x'), '42');
+		input.value = 8;
+		a.equal(new FormData(native).get('x'), '8');
+
+		source.append(input);
+		a.equal(input.value, 42);
+		a.equal(input.inputEl.value, '42');
+		a.equal(source.getFormData().x, 42);
+	});
+
 	for (const destination of ['unloaded', 'missing key']) {
 		a.test(`returning from another form (${destination}) reapplies loaded data`, a => {
 			const source = new Form();
@@ -210,6 +228,24 @@ export default spec('form-enter', a => {
 			a.equal(source.getFormData().x, 'Alice');
 		});
 	}
+
+	a.test('moves within a custom Form inside a native form preserve edits', a => {
+		class CustomForm extends Form {}
+		customElements.define('test-nested-custom-form', CustomForm);
+		const native = document.createElement('form');
+		const source = new CustomForm();
+		const group = document.createElement('div');
+		const input = create(InputNumber, { name: 'x' });
+		native.append(source);
+		a.dom.append(native);
+		source.setFormData({ x: 42 });
+		source.append(group, input);
+		a.equal(input.value, 42);
+		input.value = 13;
+		group.append(input);
+		source.append(input);
+		a.equal(source.getFormData().x, 13);
+	});
 
 	a.test('same-form moves preserve edits until the next load', a => {
 		const form = new Form();
