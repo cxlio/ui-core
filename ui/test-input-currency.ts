@@ -359,6 +359,52 @@ export default spec('input-currency', a => {
 		a.equal(input.touched, true);
 	});
 
+	for (const amount of [99, undefined]) {
+		a.testElement(`keeps focused form replacement with ${amount} through Tab`, async a => {
+			const form = new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			const element = input.inputEl;
+			form.append(input);
+			a.dom.append(form);
+			const next = a.element('button');
+			await frame();
+			const check = (value: number | undefined, text: string) => {
+				a.equal(form.getFormData().amount, value);
+				a.equal(element.value, text);
+				a.equal(input.inputValue, text);
+			};
+			const replace = async () => {
+				input.focus();
+				element.select();
+				await a.action({ type: 'type', element, value: '12.50' });
+				check(12.5, '12.50');
+				form.setFormData({ amount });
+				a.ok(element.matches(':focus'));
+				check(amount, amount === undefined ? '' : '$99.00');
+			};
+
+			await replace();
+			let submitted = false;
+			form.addEventListener('submit', () => {
+				submitted = true;
+				a.equal(form.getFormData().amount, amount);
+			});
+			form.submit();
+			a.ok(submitted);
+			await a.action({ type: 'press', element, value: 'Tab' });
+			a.equal(document.activeElement, next);
+			check(amount, amount === undefined ? '' : '$99.00');
+
+			await replace();
+			element.select();
+			await a.action({ type: 'type', element, value: '3.50' });
+			check(3.5, '3.50');
+			a.equal(input.selectionStart, 4);
+			await a.action({ type: 'press', element, value: 'Tab' });
+			check(3.5, '$3.50');
+		});
+	}
+
 	a.testElement('accepts keyboard entry and commits on Tab', async a => {
 		const input = create(InputCurrency, { locale: 'en' });
 		a.dom.append(input);

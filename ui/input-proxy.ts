@@ -33,14 +33,8 @@ export interface ValueProxyOptions<T extends InputProxy> {
 
 export const proxyStyle = `display:block;border:0;padding:0;font:inherit;color:inherit;outline:0;width:100%;min-height:20px;background-color:transparent;text-align:start;white-space:pre-wrap;max-height:100%;resize:inherit;`;
 
-export function $valueProxy<T extends InputProxy>({
-	host,
-	input: el,
-	toText,
-	toValue,
-	formatFocusedUpdates = false,
-	update,
-}: ValueProxyOptions<T>) {
+export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>) {
+	const { host, input: el, toText, toValue, update } = options;
 	el.className = 'cxl-native-input';
 	el.setAttribute('style', proxyStyle);
 	// Set value attribute so the form reset action works
@@ -72,7 +66,7 @@ export function $valueProxy<T extends InputProxy>({
 			: val === null || val === undefined
 				? ''
 				: String(val);
-		if (formatFocusedUpdates) formattedText = newVal;
+		formattedText = options.formatFocusedUpdates ? newVal : undefined;
 		if (el.value !== newVal) host.setInputValue(newVal);
 	}
 	function updateLabel() {
@@ -90,7 +84,10 @@ export function $valueProxy<T extends InputProxy>({
 		}),
 		get(host, 'value').tap(() => {
 			if (toText && el.matches(':focus')) {
-				if (!formatFocusedUpdates || Object.is(nativeValue, host.value))
+				if (
+					!options.formatFocusedUpdates ||
+					Object.is(nativeValue, host.value)
+				)
 					return;
 			}
 			apply();

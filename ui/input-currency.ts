@@ -129,6 +129,9 @@ component(InputCurrency, {
 			return $valueProxy({
 				host: $,
 				input: $.inputEl,
+				get formatFocusedUpdates() {
+					return ($.format?.notation ?? 'standard') === 'standard';
+				},
 				toText: number =>
 					number === undefined || isNaN(number)
 						? ''
