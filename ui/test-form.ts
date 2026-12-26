@@ -44,6 +44,46 @@ export default spec('form-enter', a => {
 		}
 	}
 
+	for (const text of ['1e309', '-1e309', 'Infinity', '-Infinity']) {
+		a.test(`c-form blocks ${text} until corrected`, a => {
+			const form = new Form();
+			const input = create(InputNumber, { name: 'qty' });
+			const el = input.inputEl;
+			let submits = 0;
+			form.addEventListener('submit', () => submits++);
+			form.append(input);
+			a.dom.append(form);
+
+			function edit(value: string) {
+				el.focus();
+				el.value = value;
+				for (const type of ['input', 'change']) {
+					el.dispatchEvent(new Event(type, { bubbles: true }));
+					a.equal(el.value, value, type);
+				}
+				el.blur();
+			}
+
+			edit(text);
+			a.equal(el.value, text);
+			a.equal(form.checkValidity(), false);
+			form.submit();
+			a.equal(submits, 0);
+
+			edit('1e3');
+			a.ok(form.checkValidity());
+			form.submit();
+			a.equal(submits, 1);
+			a.equal(JSON.stringify(form.getFormData()), '{"qty":1000}');
+
+			edit(text);
+			a.equal(form.checkValidity(), false);
+			form.setFormData({ qty: 12 });
+			a.equal(el.value, '12');
+			a.ok(form.checkValidity());
+		});
+	}
+
 	a.test('a synchronous number replacement keeps its precision through change', a => {
 		const form = new Form();
 		const input = create(InputNumber, { name: 'qty', value: 5 });

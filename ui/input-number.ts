@@ -55,11 +55,12 @@ export abstract class InputNumberBase extends InputTextBase {
 								return undefined;
 							}
 							const value = Number(str);
+							const valid = Number.isFinite(value);
 							$.setValidity({
 								key: 'number',
-								valid: !isNaN(value),
+								valid,
 							});
-							return value;
+							return valid ? value : NaN;
 						},
 					}),
 			],
