@@ -18,7 +18,7 @@ declare module './component.js' {
 }
 
 function normalizeNumber(value: string, decimalSeparator: string, minusSign: string) {
-	const text = value.trim().replaceAll(minusSign, '-');
+	const text = value.replace(/\p{Bidi_Control}/gu, '').trim().replaceAll(minusSign, '-');
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')

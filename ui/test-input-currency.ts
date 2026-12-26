@@ -119,6 +119,49 @@ export default spec('input-currency', a => {
 			}
 		});
 
+		a.testElement(`preserves Persian accounting signs in ${native ? 'native' : 'custom'} forms`, async a => {
+			const previous = content.registeredLocales.fa;
+			content.register({
+				...content.locale.value,
+				name: 'fa' as LocaleName,
+				localeName: 'fa-IR',
+				decimalSeparator: '٫',
+				currencyCode: 'USD',
+			});
+			try {
+				const format = { currency: 'USD', currencySign: 'accounting' } as const;
+				const formatter = new Intl.NumberFormat('fa-IR', { ...format, style: 'currency' });
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'fa', name: 'amount', format });
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				for (const [text, amount] of [
+					['\u200e($\u00a0۱۲۳٫۴۵)', -123.45],
+					[formatter.format(123.45), 123.45],
+					[formatter.format(-123.45), -123.45],
+					[' ($۱۲۳٫۴۵)\u200f ', -123.45],
+				] as const) {
+					input.focus();
+					enter(input, '');
+					a.equal(input.value, undefined);
+					enter(input, text);
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, text);
+					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+					a.equal(input.value, amount);
+					input.inputEl.blur();
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, formatter.format(amount));
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+				}
+			} finally {
+				if (previous) content.register(previous);
+				else delete content.registeredLocales.fa;
+			}
+		});
+
 		a.test(`round-trips Egyptian Arabic currency in ${native ? 'native' : 'custom'} forms`, async a => {
 			const previous = content.registeredLocales.ar;
 			content.register({
