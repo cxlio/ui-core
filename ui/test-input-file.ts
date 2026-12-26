@@ -1,9 +1,9 @@
 import { spec } from '@cxl/spec';
 import { Form, InputFile, create } from './index.js';
 
-function pick(input: InputFile) {
+function pick(input: InputFile, name = 'report.txt') {
 	const transfer = new DataTransfer();
-	transfer.items.add(new File(['report'], 'report.txt', { type: 'text/plain' }));
+	transfer.items.add(new File(['report'], name, { type: 'text/plain' }));
 	input.inputEl.files = transfer.files;
 	input.inputEl.dispatchEvent(new Event('change'));
 }
@@ -79,6 +79,54 @@ export default spec('input-file', a => {
 		a.equalValues(keys(), ['doc']);
 		form.reset();
 		a.equalValues(keys(), []);
+		a.equal(input.inputEl.files?.length, 0);
+	});
+
+	a.test('ignores non-file drops before and after file replacement', a => {
+		const form = document.createElement('form');
+		const input = create(InputFile, { name: 'doc' });
+		form.append(input);
+		a.dom.append(form);
+
+		function drop(dataTransfer: DataTransfer) {
+			input.dispatchEvent(new DragEvent('dragenter', { dataTransfer }));
+			a.ok(input.hasAttribute('dragover'));
+			input.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+			a.ok(!input.hasAttribute('dragover'));
+		}
+
+		function check(names: string[]) {
+			a.equalValues(input.value?.map(file => file.name), names);
+			const files = new FormData(form).getAll('doc');
+			a.equalValues(
+				files.map(file => file instanceof File ? file.name : null),
+				names,
+			);
+		}
+
+		pick(input, 'a.txt');
+		const picked = input.value;
+		const text = new DataTransfer();
+		text.items.add('hello', 'text/plain');
+		for (const transfer of [text, new DataTransfer()]) {
+			drop(transfer);
+			a.equal(input.value, picked);
+			a.equal(input.inputEl.files?.length, 1);
+			a.equal(input.inputEl.files?.[0], picked?.[0]);
+			check(['a.txt']);
+		}
+
+		const files = new DataTransfer();
+		const names = ['b.txt', 'c.txt'];
+		for (const name of names) files.items.add(new File([name], name));
+		drop(files);
+		check(names);
+		const dropped = input.value;
+		drop(text);
+		a.equal(input.value, dropped);
+		check(names);
+		form.reset();
+		a.equalValues([...new FormData(form).keys()], []);
 		a.equal(input.inputEl.files?.length, 0);
 	});
 

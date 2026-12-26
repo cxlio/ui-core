@@ -27,11 +27,9 @@ export function fileUploadBehavior(
 		onAction($)
 			.tap(() => fileInput.click())
 			.ignoreElements(),
-		dropTarget($).map(ev => {
-			ev.stopPropagation();
-			if (ev.dataTransfer?.files.length)
-				return Array.from(ev.dataTransfer.files);
-		}),
+		dropTarget($)
+			.map(ev => Array.from(ev.dataTransfer?.files ?? []))
+			.filter(files => files.length > 0),
 	);
 }
 
