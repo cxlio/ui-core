@@ -9,6 +9,43 @@ function pick(input: InputFile) {
 }
 
 export default spec('input-file', a => {
+	a.test('updates selection and form data before forwarding picker events', a => {
+		const form = document.createElement('form');
+		const input = create(InputFile, { name: 'doc' });
+		form.append(input);
+		a.dom.append(form);
+
+		const events: string[] = [];
+		let expected: string[] = [];
+		function record(ev: Event) {
+			events.push(ev.type);
+			a.equal(ev.target, input);
+			a.equalValues(input.value?.map(file => file.name), expected);
+			const files = new FormData(form).getAll('doc');
+			a.equalValues(
+				files.map(file => file instanceof File ? file.name : null),
+				expected,
+			);
+		}
+		form.addEventListener('input', record);
+		form.addEventListener('change', record);
+
+		function select(names: string[], types = ['input', 'change']) {
+			expected = names;
+			const transfer = new DataTransfer();
+			for (const name of names) transfer.items.add(new File([name], name));
+			input.inputEl.files = transfer.files;
+			for (const type of types) {
+				input.inputEl.dispatchEvent(new Event(type, { bubbles: true }));
+				a.equalValues(events.splice(0), [type]);
+			}
+		}
+		select(['a']);
+		select(['b']);
+		select([]);
+		select(['c'], ['change']);
+	});
+
 	a.test('submits picker files and tracks name, disabled and reset', async a => {
 		const form = document.createElement('form');
 		const input = create(InputFile, { name: 'doc' });

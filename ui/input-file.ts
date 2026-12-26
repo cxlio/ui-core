@@ -1,5 +1,5 @@
 import { Slot, component, get, internals, property, tsx } from './component.js';
-import { merge } from './rx.js';
+import { merge, operatorNext } from './rx.js';
 import { on, onAction } from './dom.js';
 import { dropTarget } from './drag.js';
 import { InputProxy } from './input-proxy.js';
@@ -16,11 +16,14 @@ export function fileUploadBehavior(
 	if (!fileInput.parentNode) $.append(fileInput);
 
 	return merge(
-		merge(on(fileInput, 'input'), on(fileInput, 'change')).map(ev => {
-			ev.stopPropagation();
-			$.dispatchEvent(new Event(ev.type, { bubbles: true }));
-			if (fileInput.files) return Array.from(fileInput.files);
-		}),
+		merge(on(fileInput, 'input'), on(fileInput, 'change')).pipe(
+			operatorNext<Event, File[] | undefined>(subscriber => ev => {
+				ev.stopPropagation();
+				const files = fileInput.files;
+				subscriber.next(files ? Array.from(files) : undefined);
+				$.dispatchEvent(new Event(ev.type, { bubbles: true }));
+			}),
+		),
 		onAction($)
 			.tap(() => fileInput.click())
 			.ignoreElements(),
