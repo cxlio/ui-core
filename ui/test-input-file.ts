@@ -82,6 +82,68 @@ export default spec('input-file', a => {
 		a.equal(input.inputEl.files?.length, 0);
 	});
 
+	a.test('blocks picker activation and drops only while disabled', async a => {
+		const form = document.createElement('form');
+		const input = create(InputFile, { name: 'doc' });
+		const trigger = document.createElement('button');
+		trigger.type = 'button';
+		input.append(trigger);
+		form.append(input);
+		a.dom.append(form);
+
+		let clicks = 0;
+		input.inputEl.addEventListener('click', ev => {
+			ev.preventDefault();
+			clicks++;
+		});
+		function drop() {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.items.add(new File(['replacement'], 'b.txt'));
+			const options = { bubbles: true, dataTransfer };
+			trigger.dispatchEvent(new DragEvent('dragenter', options));
+			a.ok(input.hasAttribute('dragover'));
+			trigger.dispatchEvent(new DragEvent('drop', options));
+			a.ok(!input.hasAttribute('dragover'));
+		}
+		async function check(name: string, contents: string) {
+			a.equalValues(input.value?.map(file => file.name), [name]);
+			const files = new FormData(form).getAll('doc');
+			a.equal(files.length, 1);
+			const file = files[0];
+			a.ok(file instanceof File);
+			if (file instanceof File) {
+				a.equal(file.name, name);
+				a.equal(await file.text(), contents);
+			}
+		}
+
+		input.disabled = true;
+		drop();
+		a.equal(input.value, undefined);
+		input.disabled = false;
+		a.ok(!new FormData(form).has('doc'));
+
+		pick(input, 'a.txt');
+		const picked = input.value;
+		const events: string[] = [];
+		input.addEventListener('input', ev => events.push(ev.type));
+		input.addEventListener('change', ev => events.push(ev.type));
+		input.disabled = true;
+		trigger.click();
+		a.equal(clicks, 0);
+		drop();
+		a.equal(input.value, picked);
+		a.equalValues(events, []);
+		a.ok(!new FormData(form).has('doc'));
+
+		input.disabled = false;
+		await check('a.txt', 'report');
+		trigger.click();
+		a.equal(clicks, 1);
+		drop();
+		await check('b.txt', 'replacement');
+	});
+
 	a.test('ignores non-file drops before and after file replacement', a => {
 		const form = document.createElement('form');
 		const input = create(InputFile, { name: 'doc' });

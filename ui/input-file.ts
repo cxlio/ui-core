@@ -7,7 +7,7 @@ import { displayContents } from './theme.js';
 import { disabledAttribute } from './focusable.js';
 
 export function fileUploadBehavior(
-	$: HTMLElement,
+	$: HTMLElement & { disabled?: boolean },
 	fileInput: HTMLInputElement,
 ) {
 	fileInput.style.width = '0';
@@ -25,9 +25,11 @@ export function fileUploadBehavior(
 			}),
 		),
 		onAction($)
+			.filter(() => !$.disabled)
 			.tap(() => fileInput.click())
 			.ignoreElements(),
 		dropTarget($)
+			.filter(() => !$.disabled)
 			.map(ev => Array.from(ev.dataTransfer?.files ?? []))
 			.filter(files => files.length > 0),
 	);
