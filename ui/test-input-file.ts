@@ -88,21 +88,33 @@ export default spec('input-file', a => {
 
 		const events: string[] = [];
 		let expected: string[] = [];
-		function record(ev: Event) {
-			events.push(ev.type);
-			a.equal(ev.target, input);
-			a.equalValues(input.value?.map(file => file.name), expected);
+		let native: string[] = [];
+		function check(reset = false) {
+			a.equal(input.inputValue, input.inputEl.value);
+			a.equalValues(
+				Array.from(input.inputEl.files ?? [], file => file.name),
+				native,
+			);
+			if (!native.length) a.equal(input.inputValue, '');
+			if (reset) a.equal(input.value, undefined);
+			else a.equalValues(input.value?.map(file => file.name), expected);
 			const files = new FormData(form).getAll('doc');
 			a.equalValues(
 				files.map(file => file instanceof File ? file.name : null),
 				expected,
 			);
 		}
+		function record(ev: Event) {
+			events.push(ev.type);
+			a.equal(ev.target, input);
+			check();
+		}
 		form.addEventListener('input', record);
 		form.addEventListener('change', record);
 
 		function drop(names: string[]) {
 			expected = names;
+			native = [];
 			const dataTransfer = new DataTransfer();
 			for (const name of names) dataTransfer.items.add(new File([name], name));
 			input.dispatchEvent(new DragEvent('drop', { dataTransfer }));
@@ -115,7 +127,7 @@ export default spec('input-file', a => {
 		a.equalValues(events, []);
 
 		function select(names: string[], types = ['input', 'change']) {
-			expected = names;
+			expected = native = names;
 			const transfer = new DataTransfer();
 			for (const name of names) transfer.items.add(new File([name], name));
 			input.inputEl.files = transfer.files;
@@ -125,6 +137,23 @@ export default spec('input-file', a => {
 			}
 		}
 		select(['a']);
+		drop(['b']);
+		select(['a']);
+		native = [];
+		expected = ['b'];
+		input.value = [new File(['b'], 'b')];
+		check();
+		a.equalValues(events, []);
+		select(['a']);
+		expected = native = [];
+		input.value = [];
+		check();
+		a.equalValues(events, []);
+		select(['a']);
+		expected = native = [];
+		form.reset();
+		check(true);
+		a.equalValues(events, []);
 		select(['b']);
 		select([]);
 		select(['c'], ['change']);

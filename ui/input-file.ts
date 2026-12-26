@@ -82,7 +82,14 @@ export class InputFile extends InputProxy {
 	inputEl = tsx('input', { tabIndex: -1, type: 'file' });
 
 	protected setFormValue(files: InputFile['value']) {
-		if (!files?.length) this.inputEl.value = '';
+		const selected = this.inputEl.files;
+		if (
+			selected?.length &&
+			(selected.length !== files?.length ||
+				files.some((file, i) => file !== selected[i]))
+		)
+			this.inputEl.value = '';
+		this.inputValue = this.inputEl.value;
 		updateFormValue(this);
 	}
 }
