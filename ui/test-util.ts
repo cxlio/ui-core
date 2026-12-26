@@ -126,6 +126,8 @@ function getTestValues(el: Input):
 			unknown,
 			unknown,
 	  ] {
+	if (el.tagName === 'C-INPUT-FILE')
+		return ['array', [], [new File(['test'], 'test.txt')]];
 	if (el.tagName === 'C-COLORPICKER')
 		return ['string', '#0000ffff', '#ff0000ff'];
 	if (el.tagName === 'C-COLORPICKER-SATURATION')
@@ -411,8 +413,12 @@ function testFormSupport(a: TestApi, el: Input) {
 	else el.value = val2;
 
 	const data = new FormData(form);
-	a.equal(data.get('name'), String(el.value), 'value exists in form data');
-	if (!isCheckable) a.equal(data.get('name'), String(val2));
+	if (Array.isArray(val2) && val2[0] instanceof File)
+		a.equal(data.get('name'), val2[0]);
+	else {
+		a.equal(data.get('name'), String(el.value), 'value exists in form data');
+		if (!isCheckable) a.equal(data.get('name'), String(val2));
+	}
 
 	form.reset();
 	const data2 = new FormData(form);

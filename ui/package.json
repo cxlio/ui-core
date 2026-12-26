@@ -1,6 +1,6 @@
 {
 	"name": "@cxl/ui",
-	"version": "6.2.23",
+	"version": "6.2.24",
 	"description": "High-performance Web Components",
 	"bugs": "https://github.com/cxlio/ui-core/issues",
 	"license": "SEE LICENSE IN LICENSE.md",

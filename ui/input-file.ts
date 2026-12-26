@@ -1,4 +1,4 @@
-import { Slot, component, property, tsx } from './component.js';
+import { Slot, component, get, internals, property, tsx } from './component.js';
 import { merge } from './rx.js';
 import { on, onAction } from './dom.js';
 import { dropTarget } from './drag.js';
@@ -60,6 +60,23 @@ export class InputFile extends InputProxy {
 	value: File[] | undefined = undefined;
 
 	inputEl = tsx('input', { tabIndex: -1, type: 'file' });
+
+	protected setFormValue(files: InputFile['value']) {
+		if (!files?.length) this.inputEl.value = '';
+		updateFormValue(this);
+	}
+}
+
+function updateFormValue(input: InputFile) {
+	const { name, value } = input;
+	if (!name || !value?.length) {
+		internals(input).setFormValue(null);
+		return;
+	}
+
+	const data = new FormData();
+	for (const file of value) data.append(name, file);
+	internals(input).setFormValue(data);
 }
 
 component(InputFile, {
@@ -75,6 +92,7 @@ component(InputFile, {
 
 			return merge(
 				disabledAttribute($),
+				get($, 'name').tap(() => updateFormValue($)),
 				fileUploadBehavior($, fileInput).tap(val => {
 					$.value = val;
 				}),

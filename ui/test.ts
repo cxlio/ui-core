@@ -43,6 +43,7 @@ const core = spec('core', async a => {
 			import('./test-icon-button-toggle.js'),
 			import('./test-badge.js'),
 			import('./test-form.js'),
+			import('./test-input-file.js'),
 			import('./test-form-reset.js'),
 			import('./test-form-submit.js'),
 			import('./test-input-currency.js'),
