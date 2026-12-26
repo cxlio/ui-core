@@ -9,6 +9,26 @@ function pick(input: InputFile, name = 'report.txt') {
 }
 
 export default spec('input-file', a => {
+	a.test('syncs multiple with the native picker', a => {
+		const single = new InputFile();
+		const input = new InputFile();
+		input.setAttribute('multiple', '');
+		a.dom.append(single, input);
+		a.equal(single.inputEl.multiple, false);
+		const picker = input.inputEl;
+		a.equal(picker.multiple, true);
+		input.removeAttribute('multiple');
+		a.equal(picker.multiple, false);
+		input.setAttribute('multiple', 'multiple');
+		a.equal(input.multiple, true);
+		a.equal(picker.multiple, true);
+		input.multiple = false;
+		a.equal(picker.multiple, false);
+		input.multiple = true;
+		a.equal(picker.multiple, true);
+		a.equal(input.inputEl, picker);
+	});
+
 	a.test('updates selection and form data before picker and drop events', a => {
 		const form = document.createElement('form');
 		const input = create(InputFile, { name: 'doc' });
@@ -57,6 +77,8 @@ export default spec('input-file', a => {
 		select(['b']);
 		select([]);
 		select(['c'], ['change']);
+		input.multiple = true;
+		select(['b', 'a']);
 	});
 
 	a.test('submits picker files and tracks name, disabled and reset', async a => {

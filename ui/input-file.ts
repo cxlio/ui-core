@@ -1,4 +1,13 @@
-import { Slot, component, get, internals, property, tsx } from './component.js';
+import {
+	Slot,
+	attribute,
+	component,
+	get,
+	internals,
+	property,
+	setAttribute,
+	tsx,
+} from './component.js';
 import { merge, operatorNext } from './rx.js';
 import { on, onAction } from './dom.js';
 import { dropTarget } from './drag.js';
@@ -69,6 +78,7 @@ export class InputFile extends InputProxy {
 	 */
 	value: File[] | undefined = undefined;
 
+	multiple = false;
 	inputEl = tsx('input', { tabIndex: -1, type: 'file' });
 
 	protected setFormValue(files: InputFile['value']) {
@@ -91,7 +101,13 @@ function updateFormValue(input: InputFile) {
 
 component(InputFile, {
 	tagName: 'c-input-file',
-	init: [property('value')],
+	init: [
+		property('value'),
+		attribute('multiple', {
+			parse: value => value !== null,
+			persist: setAttribute,
+		}),
+	],
 	augment: [
 		displayContents,
 		Slot,
@@ -102,6 +118,7 @@ component(InputFile, {
 
 			return merge(
 				disabledAttribute($),
+				get($, 'multiple').tap(value => (fileInput.multiple = value)),
 				get($, 'name').tap(() => updateFormValue($)),
 				fileUploadBehavior($, fileInput).tap(val => {
 					$.value = val;
