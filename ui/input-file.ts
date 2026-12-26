@@ -31,7 +31,14 @@ export function fileUploadBehavior(
 		dropTarget($)
 			.filter(() => !$.disabled)
 			.map(ev => Array.from(ev.dataTransfer?.files ?? []))
-			.filter(files => files.length > 0),
+			.filter(files => files.length > 0)
+			.pipe(
+				operatorNext<File[]>(subscriber => files => {
+					subscriber.next(files);
+					$.dispatchEvent(new Event('input', { bubbles: true }));
+					$.dispatchEvent(new Event('change', { bubbles: true }));
+				}),
+			),
 	);
 }
 

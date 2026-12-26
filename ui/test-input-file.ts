@@ -9,7 +9,7 @@ function pick(input: InputFile, name = 'report.txt') {
 }
 
 export default spec('input-file', a => {
-	a.test('updates selection and form data before forwarding picker events', a => {
+	a.test('updates selection and form data before picker and drop events', a => {
 		const form = document.createElement('form');
 		const input = create(InputFile, { name: 'doc' });
 		form.append(input);
@@ -29,6 +29,19 @@ export default spec('input-file', a => {
 		}
 		form.addEventListener('input', record);
 		form.addEventListener('change', record);
+
+		function drop(names: string[]) {
+			expected = names;
+			const dataTransfer = new DataTransfer();
+			for (const name of names) dataTransfer.items.add(new File([name], name));
+			input.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+			a.equalValues(events.splice(0), ['input', 'change']);
+		}
+		drop(['a']);
+		drop(['c', 'b']);
+		input.value = [new File(['d'], 'd')];
+		form.reset();
+		a.equalValues(events, []);
 
 		function select(names: string[], types = ['input', 'change']) {
 			expected = names;
@@ -168,6 +181,9 @@ export default spec('input-file', a => {
 
 		pick(input, 'a.txt');
 		const picked = input.value;
+		const events: string[] = [];
+		form.addEventListener('input', ev => events.push(ev.type));
+		form.addEventListener('change', ev => events.push(ev.type));
 		const text = new DataTransfer();
 		text.items.add('hello', 'text/plain');
 		for (const transfer of [text, new DataTransfer()]) {
@@ -178,13 +194,16 @@ export default spec('input-file', a => {
 			check(['a.txt']);
 		}
 
+		a.equalValues(events, []);
 		const files = new DataTransfer();
 		const names = ['b.txt', 'c.txt'];
 		for (const name of names) files.items.add(new File([name], name));
 		drop(files);
 		check(names);
 		const dropped = input.value;
+		events.length = 0;
 		drop(text);
+		a.equalValues(events, []);
 		a.equal(input.value, dropped);
 		check(names);
 		form.reset();
