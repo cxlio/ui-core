@@ -361,7 +361,55 @@ export default spec('form-enter', a => {
 		a.equal(outer.getFormData().note, 'outer');
 	});
 
+	a.test('restore a single array-valued checkbox by identity', a => {
+		const form = new Form();
+		a.dom.append(form);
+		const value = ['email', 'sms'];
+		const box = create(Checkbox, { name: 'alerts', value, checked: true });
+		form.append(box);
+		const saved = form.getFormData();
+		a.equal(saved.alerts, value);
+		box.checked = false;
+		form.setFormData(saved);
+		a.equal(box.checked, true);
+	});
+
 	for (const timing of ['before', 'after']) {
+		a.test(`round-trip checkbox selections ${timing} registration`, a => {
+			const form = new Form();
+			a.dom.append(form);
+			const option = (value: string) =>
+				create(Checkbox, { name: 'alerts', value, checked: true });
+			const email = option('email');
+			const sms = option('sms');
+			const push = option('push');
+			const boxes = [email, sms, push];
+			const values = boxes.map(box => box.value);
+			push.disabled = true;
+			form.append(sms, push);
+			form.prepend(email);
+			const saved = form.getFormData();
+			a.equalValues(saved.alerts, ['email', 'sms']);
+
+			function load(data: Record<string, unknown>, checked: boolean[]) {
+				if (timing === 'before') form.replaceChildren();
+				form.setFormData(data);
+				if (timing === 'before') form.append(...boxes);
+				a.equalValues(boxes.map(box => box.checked), checked);
+				a.equalValues(boxes.map(box => box.value), values);
+			}
+
+			push.disabled = false;
+			email.checked = sms.checked = false;
+			load(saved, [true, true, false]);
+			load({}, [true, true, false]);
+			load({ alerts: [] }, [false, false, false]);
+			a.equal(form.getFormData().alerts, undefined);
+			load({ alerts: 'sms' }, [false, true, false]);
+			a.equal(form.getFormData().alerts, 'sms');
+			load(saved, [true, true, false]);
+		});
+
 		for (const order of ['ab', 'ba']) {
 			a.test(`restore same-name checkboxes ${order} ${timing} registration`, a => {
 				const form = new Form();

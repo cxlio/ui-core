@@ -1,6 +1,6 @@
 import { appliedLoads } from './form-load.js';
 import { component, Component, Slot } from './component.js';
-import { on, onKeypress, trigger } from './dom.js';
+import { nodeSort, on, onKeypress, trigger } from './dom.js';
 
 import { role } from './a11y.js';
 import { registableHost } from './registable.js';
@@ -35,7 +35,12 @@ function populate(input: Input, value: Input['value'], load: symbol, first = tru
 	const name = input.name;
 	if (name === undefined) return;
 	if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
-		if (name) input.checked = value !== undefined && input.value === value;
+		if (name)
+			input.checked =
+				(value !== undefined && input.value === value) ||
+				(input.localName === 'c-checkbox' &&
+					Array.isArray(value) &&
+					value.includes(input.value));
 	} else if (first) input.value = value;
 	else return;
 	appliedLoads.set(input, { load, name });
@@ -233,16 +238,25 @@ export class Form extends Component {
 	 */
 	getFormData(): FormValue {
 		const result: Record<string, unknown> = {};
+		const selections = new Map<string, Input[]>();
 		for (const el of this.elements) {
-			if (el.disabled || el.matches(':disabled')) continue;
-			const value =
-				el.checked !== undefined
-					? el.checked
-						? el.value
-						: undefined
-					: el.value;
-			if (el.name && (el.checked !== false || !Object.hasOwn(result, el.name)))
-				result[el.name] = value;
+			const name = el.name;
+			if (!name || el.disabled || el.matches(':disabled')) continue;
+			if (el.checked === false) {
+				if (!Object.hasOwn(result, name)) result[name] = undefined;
+				continue;
+			}
+			if (el.localName === 'c-checkbox') {
+				const group = selections.get(name);
+				if (group) group.push(el);
+				else selections.set(name, [el]);
+			} else selections.delete(name);
+			result[name] = el.value;
+		}
+		for (const [name, group] of selections) {
+			if (group.length < 2) continue;
+			group.sort(nodeSort);
+			result[name] = group.map(el => el.value);
 		}
 		return result;
 	}
