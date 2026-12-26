@@ -124,7 +124,7 @@ component(InputFile, {
 			$.append(fileInput);
 
 			return merge(
-				disabledAttribute($),
+				disabledAttribute($).tap(value => (fileInput.disabled = value)),
 				get($, 'multiple').tap(value => (fileInput.multiple = value)),
 				get($, 'name').tap(() => updateFormValue($)),
 				fileUploadBehavior($, fileInput).tap(val => {

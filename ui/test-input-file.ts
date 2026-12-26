@@ -243,7 +243,15 @@ export default spec('input-file', a => {
 		const events: string[] = [];
 		input.addEventListener('input', ev => events.push(ev.type));
 		input.addEventListener('change', ev => events.push(ev.type));
+		input.focus();
+		a.equal(document.activeElement, input.inputEl);
 		input.disabled = true;
+		a.ok(input.inputEl.disabled);
+		input.inputEl.click();
+		input.inputEl.blur();
+		input.focus();
+		a.ok(document.activeElement !== input.inputEl);
+		input.inputEl.click();
 		trigger.click();
 		a.equal(clicks, 0);
 		drop();
@@ -253,8 +261,12 @@ export default spec('input-file', a => {
 
 		input.disabled = false;
 		await check('a.txt', 'report');
-		trigger.click();
+		input.focus();
+		a.equal(document.activeElement, input.inputEl);
+		input.inputEl.click();
 		a.equal(clicks, 1);
+		trigger.click();
+		a.equal(clicks, 2);
 		drop();
 		await check('b.txt', 'replacement');
 	});
