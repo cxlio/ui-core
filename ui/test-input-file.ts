@@ -9,6 +9,57 @@ function pick(input: InputFile, name = 'report.txt') {
 }
 
 export default spec('input-file', a => {
+	a.test('required files block submission after clearing until replaced', a => {
+		const form = document.createElement('form');
+		const input = create(InputFile, { name: 'doc', rules: 'required' });
+		form.append(input);
+		a.dom.append(form);
+		let submits = 0;
+		form.onsubmit = ev => {
+			ev.preventDefault();
+			submits++;
+		};
+
+		function check(name?: string) {
+			const valid = !!name;
+			a.equal(input.invalid, !valid);
+			a.equal(input.checkValidity(), valid);
+			a.equal(form.checkValidity(), valid);
+			const files = new FormData(form).getAll('doc');
+			a.equalValues(
+				files.map(file => file instanceof File ? file.name : null),
+				name ? [name] : [],
+			);
+			const before = submits;
+			form.requestSubmit();
+			a.equal(submits - before, valid ? 1 : 0);
+		}
+
+		check();
+		pick(input);
+		check('report.txt');
+		input.value = [];
+		check();
+		pick(input);
+		check('report.txt');
+		input.inputEl.files = new DataTransfer().files;
+		for (const type of ['input', 'change']) {
+			input.inputEl.dispatchEvent(new Event(type));
+			check();
+		}
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['new'], 'new.txt'));
+		input.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+		check('new.txt');
+	});
+
+	a.test('optional files remain valid when cleared', a => {
+		const input = new InputFile();
+		a.dom.append(input);
+		input.value = [];
+		a.equal(input.checkValidity(), true);
+	});
+
 	a.test('syncs multiple with the native picker', a => {
 		const single = new InputFile();
 		const input = new InputFile();

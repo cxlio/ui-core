@@ -151,7 +151,9 @@ export function hasValue(val: InputLike['value']) {
  */
 export function required(val: InputLike['value'], host?: Element) {
 	const isChecked = host && 'checked' in host ? !!host.checked : true;
-	return result('required', isChecked && hasValue(val));
+	const present =
+		host?.localName === 'c-input-file' ? !empty(val) : hasValue(val);
+	return result('required', isChecked && present);
 }
 
 /**
