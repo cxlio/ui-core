@@ -274,7 +274,12 @@ export function parseRules(
 	);
 	return (val: InputLike['value'], host?: Element) =>
 		list.map(fn => {
-			const result = fn(val, host);
+			let result: ReturnType<Validator>;
+			try {
+				result = fn(val, host);
+			} catch {
+				return of<ValidationResult>({ valid: false });
+			}
 			if (result instanceof Observable) return result;
 			if (result instanceof Promise) return from(result);
 

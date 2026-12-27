@@ -2,53 +2,112 @@ import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Subject, Switch, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
-	a.test('submission waits for the current value and ignores stale passes', async a => {
-		const form = new Form();
-		const input = create(InputText, { name: 'username', value: 'taken' });
-		const taken = Promise.withResolvers<{ valid: boolean; message: string }>();
-		const available = Promise.withResolvers<{ valid: boolean }>();
-		const stale = Promise.withResolvers<{ valid: boolean }>();
-		const current = Promise.withResolvers<{ valid: boolean }>();
-		input.rules = [value => {
-			if (value === 'taken') return taken.promise;
-			if (value === 'available') return available.promise;
-			if (value === 'old') return stale.promise;
-			return current.promise;
-		}];
-		let submits = 0;
-		form.addEventListener('submit', () => submits++);
-		form.append(input);
-		a.dom.append(form);
+	(['c-form', 'form'] as const).forEach(tag => {
+		a.test(tag + ' waits for the current value and ignores stale passes', async a => {
+			const form = tag === 'form' ? document.createElement('form') : new Form();
+			const input = create(InputText, { name: 'username', value: 'taken' });
+			const taken = Promise.withResolvers<{ valid: boolean; message: string }>();
+			const available = Promise.withResolvers<{ valid: boolean }>();
+			const stale = Promise.withResolvers<{ valid: boolean }>();
+			const current = Promise.withResolvers<{ valid: boolean }>();
+			const offline = Promise.withResolvers<{ valid: boolean }>();
+			input.rules = [value => {
+				if (value === 'taken') return taken.promise;
+				if (value === 'available') return available.promise;
+				if (value === 'malformed') throw new Error('Invalid URL');
+				if (value === 'offline') return offline.promise;
+				if (value === 'old') return stale.promise;
+				return current.promise;
+			}];
+			let submits = 0;
+			form.addEventListener('submit', e => {
+				e.preventDefault();
+				submits++;
+			});
+			form.append(input);
+			a.dom.append(form);
 
-		function blocked() {
-			a.equal(form.checkValidity(), false);
-			form.requestSubmit();
+			function blocked() {
+				if (form instanceof HTMLFormElement) {
+					a.equal(input.checkValidity(), false);
+					a.equal(input.reportValidity(), false);
+					a.equal(form.reportValidity(), false);
+				}
+				a.equal(form.checkValidity(), false);
+				form.requestSubmit();
+				a.equal(submits, 0);
+			}
+
+			blocked();
+			a.equal(input.invalid, false);
+			taken.resolve({ valid: false, message: 'Taken' });
+			await taken.promise;
+			blocked();
+			a.equal(input.validationMessage, 'Taken');
+			input.value = 'available';
+			blocked();
+			available.resolve({ valid: true });
+			await available.promise;
+			a.equal(form.checkValidity(), true);
+			input.value = 'malformed';
+			blocked();
+			a.equal(input.invalid, true);
+			input.value = 'offline';
+			a.equal(input.validationPending, true);
+			offline.reject(new Error('Offline'));
+			await offline.promise.catch(() => undefined);
+			blocked();
+			a.equal(input.invalid, true);
+			a.ok(input.validationMessage);
+			input.value = 'old';
+			blocked();
+			input.value = 'new';
+			stale.resolve({ valid: true });
+			await stale.promise;
+			blocked();
+			current.resolve({ valid: true });
+			await current.promise;
+			a.equal(input.checkValidity(), true);
+			a.equal(form.checkValidity(), true);
 			a.equal(submits, 0);
-		}
+			form.requestSubmit();
+			a.equal(submits, 1);
+		});
+	});
 
-		blocked();
-		a.equal(input.invalid, false);
-		taken.resolve({ valid: false, message: 'Taken' });
-		await taken.promise;
-		blocked();
-		a.equal(input.validationMessage, 'Taken');
-		input.value = 'available';
-		blocked();
-		available.resolve({ valid: true });
-		await available.promise;
-		a.equal(form.checkValidity(), true);
-		input.value = 'old';
-		blocked();
-		input.value = 'new';
-		stale.resolve({ valid: true });
-		await stale.promise;
-		blocked();
-		current.resolve({ valid: true });
-		await current.promise;
-		a.equal(form.checkValidity(), true);
-		a.equal(submits, 0);
+	a.test('native validation respects pending rules and submission bypasses', a => {
+		const form = document.createElement('form');
+		const input = create(InputText, { name: 'username', value: 'name' });
+		const first = new Subject<{ valid: boolean }>();
+		const second = new Subject<{ valid: boolean }>();
+		input.rules = [() => first, () => second];
+		const button = document.createElement('button');
+		button.formNoValidate = true;
+		let submits = 0;
+		form.onsubmit = e => {
+			e.preventDefault();
+			submits++;
+		};
+		form.append(input, button);
+		a.dom.append(form);
+		first.next({ valid: true });
 		form.requestSubmit();
-		a.equal(submits, 1);
+		a.equal(submits, 0);
+		form.requestSubmit(button);
+		form.noValidate = true;
+		form.requestSubmit();
+		form.noValidate = false;
+		input.disabled = true;
+		form.requestSubmit();
+		a.equal(submits, 3);
+		input.disabled = false;
+		a.equal(form.checkValidity(), false);
+		second.next({ valid: true });
+		a.equal(form.checkValidity(), true);
+		input.value = 'edit';
+		a.equal(form.checkValidity(), false);
+		input.rules = [];
+		a.equal(form.checkValidity(), true);
 	});
 
 	a.test('each active rule must emit, but need not complete', a => {

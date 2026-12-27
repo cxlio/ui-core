@@ -194,10 +194,15 @@ export abstract class Input extends Component {
 								.switchMap(() => {
 									const checks = parsed(host.value, host);
 									host.#pendingRules = checks.length;
+									if (host.validationPending && !host.invalid)
+										host.applyValidity(false);
 									return merge(
 										...checks.map((rule, index) => {
 											let pending = true;
-											return rule.tap(result => {
+											const check = rule.catchError(() =>
+												of({ valid: false }),
+											);
+											return check.tap(result => {
 												if (pending) {
 													pending = false;
 													host.#pendingRules--;
@@ -332,8 +337,13 @@ export abstract class Input extends Component {
 		return this.updateValidity(key);
 	}
 
-	protected applyValidity(invalid: boolean, msg?: string) {
-		internals(this).setValidity({ customError: invalid }, msg);
+	protected applyValidity(invalid: boolean, msg?: string, anchor?: HTMLElement) {
+		const pending = !invalid && this.validationPending;
+		internals(this).setValidity(
+			{ customError: invalid || pending },
+			pending ? 'Validation in progress' : msg,
+			anchor,
+		);
 	}
 
 	protected formAssociatedCallback(form: HTMLFormElement | null) {

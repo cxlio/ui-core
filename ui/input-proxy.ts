@@ -2,7 +2,6 @@ import {
 	component,
 	get,
 	property,
-	internals,
 	setAttribute,
 	type AttributeName,
 } from './component.js';
@@ -191,11 +190,7 @@ export abstract class InputProxy extends Input {
 	}
 
 	protected applyValidity(invalid: boolean, msg?: string) {
-		internals(this).setValidity(
-			{ customError: invalid },
-			msg,
-			this.inputEl,
-		);
+		super.applyValidity(invalid, msg, this.inputEl);
 		this.inputEl.setCustomValidity(invalid ? msg || 'Invalid Field' : '');
 	}
 }
