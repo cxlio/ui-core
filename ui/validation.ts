@@ -133,12 +133,14 @@ export function nonZero(val: InputLike['value']) {
  * Creates a rule that checks if a string matches a regular expression.
  */
 export function pattern(regex: RegExp | string) {
-	const re = typeof regex === 'string' ? (regex = new RegExp(regex)) : regex;
-	return (val: InputLike['value']) =>
-		result(
+	const re = new RegExp(regex);
+	return (val: InputLike['value']) => {
+		if (re.global || re.sticky) re.lastIndex = 0;
+		return result(
 			'pattern',
 			typeof val === 'string' && (val === '' || re.test(val)),
 		);
+	};
 }
 
 export function hasValue(val: InputLike['value']) {

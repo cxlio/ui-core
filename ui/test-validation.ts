@@ -65,6 +65,50 @@ export default spec('validation', a => {
 		t.equal(rule2('barfoo').valid, false, '"barfoo" does not match "^foo"');
 	});
 
+	for (const flag of ['g', 'y']) {
+		a.test(`pattern ignores and preserves lastIndex with /${flag}`, t => {
+			const regex = new RegExp('^[A-Z]+$', flag);
+			regex.lastIndex = 1;
+			const rule = pattern(regex);
+			for (const value of ['US', 'US', 'CA', 'ca', '', 'US']) {
+				t.equal(rule(value).valid, value !== 'ca');
+				t.equal(regex.lastIndex, 1);
+			}
+			t.equal(pattern(new RegExp('A', flag))('CA').valid, flag === 'g');
+		});
+
+		for (const tag of ['form', 'c-form']) {
+			a.test(`${tag} shares a /${flag} pattern across fields`, t => {
+				const form = tag === 'form' ? document.createElement('form') : new Form();
+				const rule = pattern(new RegExp('^[A-Z]+$', flag));
+				const first = new InputText();
+				const second = new InputText();
+				first.rules = [rule];
+				second.rules = [rule];
+				first.value = 'US';
+				second.value = 'CA';
+				form.append(first, second);
+				t.dom.append(form);
+
+				let submissions = 0;
+				form.addEventListener('submit', event => {
+					event.preventDefault();
+					submissions++;
+				});
+				for (const value of ['CA', 'ca', 'CA']) {
+					second.value = value;
+					const valid = value === 'CA';
+					t.equal(form.checkValidity(), valid);
+					t.equal(first.invalid, false);
+					t.equal(second.invalid, !valid);
+					const before = submissions;
+					form.requestSubmit();
+					t.equal(submissions, before + Number(valid));
+				}
+			});
+		}
+	}
+
 	a.test('hasValue', t => {
 		t.equal(hasValue('a'), true, 'string has value');
 		t.equal(hasValue(0), true, '0 is value');
