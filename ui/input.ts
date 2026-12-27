@@ -140,6 +140,7 @@ export abstract class Input extends Component {
 
 	private intrinsicResults?: Map<string, ValidationResult>;
 	private ruleResults?: Map<number | string, ValidationResult>;
+	#pendingRules = 0;
 
 	/**
 	 * Getter and setter for the input's value. The specific data type and behavior depend on the child component.
@@ -190,13 +191,22 @@ export abstract class Input extends Component {
 							if (!rules) return EMPTY;
 							const parsed = parseRules(rules, host);
 							return onValueUpdate(host)
-								.switchMap(() =>
-									merge(
-										...parsed(host.value, host).map((rule, index) =>
-											rule.tap(result => host.setRuleValidity(result, index)),
-										),
-									),
-								)
+								.switchMap(() => {
+									const checks = parsed(host.value, host);
+									host.#pendingRules = checks.length;
+									return merge(
+										...checks.map((rule, index) => {
+											let pending = true;
+											return rule.tap(result => {
+												if (pending) {
+													pending = false;
+													host.#pendingRules--;
+												}
+												host.setRuleValidity(result, index);
+											});
+										}),
+									);
+								})
 								.finalize(() => host.resetRules());
 						}),
 						get(host, 'value').tap(val => host.setFormValue(val)),
@@ -217,6 +227,10 @@ export abstract class Input extends Component {
 				updateEvent,
 			],
 		});
+	}
+
+	get validationPending() {
+		return this.#pendingRules > 0;
 	}
 
 	get labels() {
@@ -338,6 +352,7 @@ export abstract class Input extends Component {
 	}
 
 	private resetRules() {
+		this.#pendingRules = 0;
 		this.ruleResults = undefined;
 		for (const key in this.validMap) delete this.validMap[key];
 		this.intrinsicResults?.forEach((result, key) => {

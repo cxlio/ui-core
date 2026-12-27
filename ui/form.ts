@@ -107,8 +107,10 @@ export class Form extends Component {
 						if (ev.target !== host) return;
 						ev.preventDefault();
 						let focus: Input | undefined;
+						let pending = false;
 						for (const el of host.elements) {
 							if (el.disabled || el.matches(':disabled')) continue;
+							if (el.validationPending) pending = true;
 							if (
 								el.invalid &&
 								(!focus ||
@@ -118,9 +120,8 @@ export class Form extends Component {
 							el.touched = true;
 						}
 
-						// Form is invalid if 'focus' is set
-						if (focus) {
-							focus.focus();
+						if (focus || pending) {
+							focus?.focus();
 							ev.stopPropagation();
 							ev.stopImmediatePropagation();
 						}
@@ -160,7 +161,7 @@ export class Form extends Component {
 		let isValid = true;
 		for (const el of this.elements) {
 			if (el.disabled || el.matches(':disabled')) continue;
-			if (el.invalid) isValid = false;
+			if (el.invalid || el.validationPending) isValid = false;
 			el.touched = true;
 		}
 		return isValid;

@@ -1,7 +1,90 @@
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Switch, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Subject, Switch, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	a.test('submission waits for the current value and ignores stale passes', async a => {
+		const form = new Form();
+		const input = create(InputText, { name: 'username', value: 'taken' });
+		const taken = Promise.withResolvers<{ valid: boolean; message: string }>();
+		const available = Promise.withResolvers<{ valid: boolean }>();
+		const stale = Promise.withResolvers<{ valid: boolean }>();
+		const current = Promise.withResolvers<{ valid: boolean }>();
+		input.rules = [value => {
+			if (value === 'taken') return taken.promise;
+			if (value === 'available') return available.promise;
+			if (value === 'old') return stale.promise;
+			return current.promise;
+		}];
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		form.append(input);
+		a.dom.append(form);
+
+		function blocked() {
+			a.equal(form.checkValidity(), false);
+			form.requestSubmit();
+			a.equal(submits, 0);
+		}
+
+		blocked();
+		a.equal(input.invalid, false);
+		taken.resolve({ valid: false, message: 'Taken' });
+		await taken.promise;
+		blocked();
+		a.equal(input.validationMessage, 'Taken');
+		input.value = 'available';
+		blocked();
+		available.resolve({ valid: true });
+		await available.promise;
+		a.equal(form.checkValidity(), true);
+		input.value = 'old';
+		blocked();
+		input.value = 'new';
+		stale.resolve({ valid: true });
+		await stale.promise;
+		blocked();
+		current.resolve({ valid: true });
+		await current.promise;
+		a.equal(form.checkValidity(), true);
+		a.equal(submits, 0);
+		form.requestSubmit();
+		a.equal(submits, 1);
+	});
+
+	a.test('each active rule must emit, but need not complete', a => {
+		const form = new Form();
+		const input = create(InputText, { name: 'username', value: 'name' });
+		const first = new Subject<{ valid: boolean }>();
+		const second = new Subject<{ valid: boolean }>();
+		input.rules = ['required', () => first, () => second];
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		form.append(input);
+		a.dom.append(form);
+		first.next({ valid: true });
+		first.next({ valid: true });
+		a.equal(form.checkValidity(), false);
+		form.requestSubmit();
+		a.equal(submits, 0);
+		second.next({ valid: true });
+		a.equal(form.checkValidity(), true);
+		form.requestSubmit();
+		a.equal(submits, 1);
+		first.next({ valid: false });
+		a.equal(form.checkValidity(), false);
+		first.next({ valid: true });
+		input.value = 'edit';
+		a.equal(form.checkValidity(), false);
+		input.disabled = true;
+		a.equal(form.checkValidity(), true);
+		input.disabled = false;
+		a.equal(form.checkValidity(), false);
+		input.rules = 'required';
+		a.equal(form.checkValidity(), true);
+		form.requestSubmit();
+		a.equal(submits, 2);
+	});
+
 	a.test('radio drops required feedback when a validator changes key', a => {
 		const form = new Form();
 		const radio = create(Radio, { name: 'choice', value: 'a' });
