@@ -19,14 +19,16 @@ declare module './component.js' {
 }
 
 function compactPattern(locale: string, currency: string) {
-	const formatter = new Intl.NumberFormat(locale, {
-		style: 'currency', currency, notation: 'compact',
-	});
 	const markers = new Set<string>();
-	for (let power = 3; power <= 16; power++) {
-		const parts = formatter.formatToParts(10 ** power);
-		const marker = parts.find(part => part.type === 'compact')?.value;
-		if (marker) markers.add(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	for (const display of [{}, { compactDisplay: 'long', currencyDisplay: 'name' }] as const) {
+		const formatter = new Intl.NumberFormat(locale, {
+			style: 'currency', currency, notation: 'compact', ...display,
+		});
+		for (let power = 3; power <= 16; power++) {
+			const parts = formatter.formatToParts(10 ** power);
+			const marker = parts.find(part => part.type === 'compact')?.value;
+			if (marker) markers.add(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+		}
 	}
 	return markers.size
 		? new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...markers].join('|')})(?![\\p{L}\\p{M}])`, 'u')
