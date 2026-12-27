@@ -133,7 +133,7 @@ export const onThemeChange = ref<
 >();
 export const themeName = be('');
 
-export const disabledStyles = css(`:host([disabled]) {
+export const disabledStyles = css(`:host([disabled]), :host(:disabled) {
 	cursor: default;
 	pointer-events: var(--cxl-override-pointer-events, none);
 }`);

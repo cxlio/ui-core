@@ -121,6 +121,7 @@ slot:not([name]) { z-index: 1 }
 			}
 
 			function setValue(value: number) {
+				if (host.effectiveDisabled) return;
 				const nextValue = clamp(value);
 				if (nextValue !== host.value) {
 					host.value = nextValue;
@@ -130,7 +131,7 @@ slot:not([name]) { z-index: 1 }
 
 			slider.setAttribute('part', 'slider');
 			host.focus = () => {
-				if (!host.disabled) slider.focus();
+				if (!host.effectiveDisabled) slider.focus();
 			};
 			host.ariaValueMin = '0';
 			host.ariaValueMax = '1';

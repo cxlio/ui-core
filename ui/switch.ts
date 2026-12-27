@@ -115,12 +115,12 @@ export class Switch extends Input {
 	height: 28px;
 	scale: 1;
 }
-:host([disabled]) .knob { opacity: 38%; }
-:host([disabled]) {
+:host(:disabled) .knob { opacity: 38%; }
+:host(:disabled) {
 	background-color: color-mix(in srgb, var(--cxl-color-surface-container-highest) 12%, transparent);
 	border-color: color-mix(in srgb, var(--cxl-color-on-surface) 12%, transparent);
 }
-:host([disabled][active]) {
+:host(:disabled[active]) {
 	background-color: color-mix(in srgb, var(--cxl-color-on-surface) 12%, transparent);
 }
 .mask {

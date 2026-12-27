@@ -60,10 +60,10 @@ component(Slider, {
 		focusable,
 		css(`
 :host { outline: none }
-:host([disabled]) #background {
+:host(:disabled) #background {
 	background-color: color-mix(in srgb, var(--cxl-color-on-surface) 12%, transparent);
 }
-:host([disabled])  {
+:host(:disabled)  {
 	--cxl-color-primary: color-mix(in srgb, var(--cxl-color-on-surface) 38%, transparent);
 }
 .knob { ${knobStyle} }
@@ -98,7 +98,7 @@ component(Slider, {
 			return merge(
 				sliderKnobBehavior($, knob),
 				on(bar, 'click').tap(ev => {
-					if ($.disabled || ev.composedPath().includes(knob)) return;
+					if ($.effectiveDisabled || ev.composedPath().includes(knob)) return;
 					$.focus();
 					setSliderValue($, sliderPointerValue($, ev.clientX, bar));
 				}),

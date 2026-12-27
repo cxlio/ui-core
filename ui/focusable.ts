@@ -8,13 +8,25 @@ declare module './dom.js' {
 	}
 }
 
-export interface FocusableComponent extends Component {
+interface Disableable extends Component {
 	disabled: boolean;
+	effectiveDisabled?: boolean;
+}
+
+export interface FocusableComponent extends Disableable {
 	touched: boolean;
 }
 
+function disabledKey(host: Disableable) {
+	return host.effectiveDisabled === undefined ? 'disabled' : 'effectiveDisabled';
+}
+
+export function disabledState(host: Disableable) {
+	return get(host, disabledKey(host)).map(Boolean);
+}
+
 export function disabledAttribute(host: Component & { disabled: boolean }) {
-	return get(host, 'disabled').tap(value =>
+	return disabledState(host).tap(value =>
 		value
 			? host.setAttribute('aria-disabled', 'true')
 			: host.removeAttribute('aria-disabled'),
@@ -43,7 +55,7 @@ export function focusableEvents(
 	return merge(
 		on(element, 'focusout').tap(() => (host.touched = true)),
 		merge(
-			attributeChanged(host, 'disabled'),
+			attributeChanged(host, disabledKey(host)),
 			attributeChanged(host, 'touched'),
 		).tap(() => message(host, 'focusable.change')),
 	);

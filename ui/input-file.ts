@@ -34,11 +34,11 @@ export function fileUploadBehavior(
 			}),
 		),
 		onAction($)
-			.filter(() => !$.disabled)
+			.filter(() => !$.disabled && !fileInput.disabled)
 			.tap(() => fileInput.click())
 			.ignoreElements(),
 		dropTarget($)
-			.filter(() => !$.disabled)
+			.filter(() => !$.disabled && !fileInput.disabled)
 			.map(ev => Array.from(ev.dataTransfer?.files ?? []))
 			.filter(files => files.length > 0)
 			.pipe(
@@ -124,7 +124,7 @@ component(InputFile, {
 			$.append(fileInput);
 
 			return merge(
-				disabledAttribute($).tap(value => (fileInput.disabled = value)),
+				disabledAttribute($),
 				get($, 'multiple').tap(value => (fileInput.multiple = value)),
 				get($, 'name').tap(() => updateFormValue($)),
 				fileUploadBehavior($, fileInput).tap(val => {

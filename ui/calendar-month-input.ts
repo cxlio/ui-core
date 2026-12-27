@@ -141,7 +141,7 @@ export class CalendarMonthInput extends Input {
 										date: info, locale, tabIndex: -1,
 										className: `date${info.isOutsideMonth ? ' outside' : ''}`,
 										selected: get($, 'value').map(date => !!date && normalizeDate(date) === info.time),
-										disabled: combineLatest(get($, 'disabled'), get($, 'minyear'), get($, 'maxyear')).map(([disabled, min, max]) => disabled || info.date.getFullYear() < min || info.date.getFullYear() > max),
+										disabled: combineLatest(get($, 'effectiveDisabled'), get($, 'minyear'), get($, 'maxyear')).map(([disabled, min, max]) => disabled || info.date.getFullYear() < min || info.date.getFullYear() > max),
 										$: el => onAction(el).tap(() => {
 											if (!el.disabled) $.onClickDate(info);
 										}),
@@ -158,7 +158,7 @@ export class CalendarMonthInput extends Input {
 					const dates = () => Array.from(grid.querySelectorAll<CalendarDate>('c-calendar-date'));
 					return merge(
 						combineLatest(get($, 'value'), get($, 'minyear'), get($, 'maxyear')).tap(([date, min, max]) => $.setValidity({ key: 'date', valid: !date || (!isNaN(date.getTime()) && date.getFullYear() >= min && date.getFullYear() <= max) })),
-						get($, 'disabled').tap(disabled => { if (disabled) dates().forEach(el => el.tabIndex = -1); }).switchMap(disabled => disabled ? EMPTY : gridNavigation({
+						get($, 'effectiveDisabled').tap(disabled => { if (disabled) dates().forEach(el => el.tabIndex = -1); }).switchMap(disabled => disabled ? EMPTY : gridNavigation({
 							host: grid, columns: 7, getFocusable: dates,
 							getActive: () => dates().find(el => el.matches(':focus,:focus-within')),
 							getSelected: () => dates().find(el => el.selected && !el.disabled),
@@ -180,7 +180,7 @@ export class CalendarMonthInput extends Input {
 
 	/** Focuses the selected enabled date, or the first enabled date. */
 	focus() {
-		if (this.disabled) return;
+		if (this.effectiveDisabled) return;
 		const dates = Array.from(this.grid?.querySelectorAll<CalendarDate>('c-calendar-date') ?? []);
 		const target = dates.find(el => el.selected && !el.disabled) ?? dates.find(el => !el.disabled);
 		target?.focus();

@@ -62,7 +62,7 @@ component(DatepickerPopup, {
 				$.datepicker.value = input?.value && !isNaN(input.value.getTime()) ? new Date(input.value) : undefined;
 			}
 			function close(confirm: boolean) {
-				if (confirm && input && !input.disabled && $.datepicker.checkValidity()) {
+				if (confirm && input && !input.effectiveDisabled && $.datepicker.checkValidity()) {
 					input.value = $.datepicker.value;
 					input.dispatchEvent(new Event('input', { bubbles: true }));
 					input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -73,7 +73,7 @@ component(DatepickerPopup, {
 			getShadow($).append($.datepicker, create(Toolbar, { id: 'footer' },
 				create(ButtonText, { $: el => onAction(el).tap(() => close(false)) }, content.get('core.cancel')),
 				create(ButtonText, {
-					disabled: get($.datepicker, 'disabled'),
+					disabled: get($.datepicker, 'effectiveDisabled'),
 					$: el => onAction(el).tap(() => { if (!el.disabled) close(true); }),
 				}, content.get('core.ok')),
 			));
@@ -85,7 +85,7 @@ component(DatepickerPopup, {
 					return merge(
 						get(input, 'value').tap(sync),
 						get(input, 'locale').tap(locale => $.datepicker.locale = locale),
-						get(input, 'disabled').tap(disabled => $.datepicker.disabled = disabled),
+						get(input, 'effectiveDisabled').tap(disabled => $.datepicker.disabled = disabled),
 					);
 				}),
 				get($, 'open').tap(open => { sync(); if (open) $.datepicker.focus(); }),

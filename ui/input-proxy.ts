@@ -95,7 +95,6 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 		on(el, 'blur').tap(apply),
 		on(el, 'input').tap(updateValue),
 		on(el, 'change').tap(updateValue),
-		proxyAttr(host, el, 'disabled'),
 		proxyAttr(host, el, 'name'),
 		proxyAttr(host, el, 'autocomplete'),
 		proxyAttr(host, el, 'spellcheck'),
@@ -134,9 +133,14 @@ export abstract class InputProxy extends Input {
 			augment: [
 				$ => {
 					$.inputValue = $.inputEl.value;
-					return on($.inputEl, 'input').tap(() => {
-						$.inputValue = $.inputEl.value;
-					});
+					return merge(
+						get($, 'effectiveDisabled').tap(disabled => {
+							$.inputEl.disabled = disabled;
+						}),
+						on($.inputEl, 'input').tap(() => {
+							$.inputValue = $.inputEl.value;
+						}),
+					);
 				},
 			],
 		});

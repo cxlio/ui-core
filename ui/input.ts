@@ -91,6 +91,8 @@ export abstract class Input extends Component {
 	 */
 	disabled = false;
 
+	effectiveDisabled = false;
+
 	/**
 	 * A boolean style attribute to track whether the user has interacted with the input.
 	 * @attribute
@@ -147,6 +149,7 @@ export abstract class Input extends Component {
 				styleAttribute('autofocus'),
 				styleAttribute('invalid'),
 				styleAttribute('disabled'),
+				property('effectiveDisabled'),
 				styleAttribute('touched'),
 				attribute('rules'),
 				styleAttribute('name'),
@@ -156,6 +159,7 @@ export abstract class Input extends Component {
 			augment: [
 				host => {
 					host.defaultValue = host.value;
+					host.effectiveDisabled = host.matches(':disabled');
 
 					return merge(
 						registable('form', host),
@@ -304,7 +308,7 @@ export abstract class Input extends Component {
 	}
 
 	protected formDisabledCallback(disabled: boolean) {
-		this.disabled = disabled;
+		this.effectiveDisabled = disabled;
 	}
 
 	protected setFormValue(val: Input['value']) {

@@ -262,7 +262,8 @@ ${buildMask('.box::before')}
 		return super.setValidity(result);
 	}
 
-	protected formDisabledCallback() {
+	protected formDisabledCallback(disabled: boolean) {
+		super.formDisabledCallback(disabled);
 		this.syncGroups(false);
 	}
 

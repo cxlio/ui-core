@@ -41,7 +41,7 @@ export function checkedBehavior(host: Checkable) {
 		),
 		merge(
 			onAction(host).tap(() => {
-				if (host.disabled) return;
+				if (host.disabled || host.matches(':disabled')) return;
 				if (host.indeterminate) host.indeterminate = false;
 				host.checked = !host.checked;
 			}),
@@ -182,7 +182,7 @@ svg { display:none; stroke-width:4px;fill:currentColor;stroke:currentColor;width
 :host([invalid][touched]) .box {
 	--cxl-color-on-surface: var(--cxl-color-error);
 }
-:host([disabled]) .box {
+:host(:disabled) .box {
 	--cxl-color-on-surface: var(--cxl-color--on-surface);
 	opacity: 0.38;
 }

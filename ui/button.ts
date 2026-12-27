@@ -3,14 +3,13 @@ import {
 	component,
 	Slot,
 	styleAttribute,
-	get,
 } from './component.js';
 import { EMPTY, merge } from './rx.js';
 import { onKeyAction } from './dom.js';
 import { type Size, colorAttribute, sizeAttribute } from './theme.js';
 
 import { role } from './a11y.js';
-import { focusable } from './focusable.js';
+import { disabledState, focusable } from './focusable.js';
 import {
 	type SurfaceColorValue,
 	css,
@@ -108,7 +107,7 @@ export const buttonStyles = css(`
 export function buttonKeyboardBehavior(
 	host: Component & { disabled: boolean },
 ) {
-	return get(host, 'disabled').switchMap(value =>
+	return disabledState(host).switchMap(value =>
 		value
 			? EMPTY
 			: onKeyAction(host).tap(ev => {

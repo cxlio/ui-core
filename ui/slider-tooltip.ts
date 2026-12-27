@@ -104,7 +104,7 @@ component(SliderTooltip, {
 					};
 					const onPopover = popover({ host: slider, target: $, position });
 					return merge(
-						combineLatest(get($, 'keepopen'), get(slider, 'disabled'), hovered(slider), focused(slider), dragging(slider))
+						combineLatest(get($, 'keepopen'), get(slider, 'effectiveDisabled'), hovered(slider), focused(slider), dragging(slider))
 							.raf()
 							.switchMap(([keepopen, disabled, hover, focus, drag]) => onPopover(!disabled && (keepopen || hover || focus || drag))),
 						merge(get(slider, 'value'), get($, 'format')).raf(() => {

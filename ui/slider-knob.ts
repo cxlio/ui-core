@@ -73,7 +73,7 @@ export function updateSlider(host: SliderControl, knob: HTMLElement = host) {
 }
 
 export function setSliderValue(host: SliderControl, value: number) {
-	if (host.disabled) return;
+	if (host.effectiveDisabled) return;
 	const { min, max } = sliderBounds(host);
 	const next = clamp(value, min, max);
 	if (next !== host.value) {
@@ -96,7 +96,7 @@ export function sliderPointerValue(host: SliderControl, clientX: number, track: 
 
 export function sliderOnKeypress(host: SliderControl, setValue: (n: number) => void) {
 	return onKeypress(host).filter(event => {
-		if (host.disabled) return false;
+		if (host.effectiveDisabled) return false;
 		const oldValue = host.value;
 		const modifier = event.shiftKey ? 10 : event.ctrlKey || event.altKey ? 0.1 : 1;
 		const step = host.step * modifier;
@@ -122,7 +122,7 @@ export function sliderKnobBehavior(host: SliderControl, knob: HTMLElement = host
 	let direction = 1;
 	return merge(
 		sliderOnKeypress(host, value => setSliderValue(host, value)),
-		get(host, 'disabled').switchMap(disabled => disabled ? EMPTY : onDrag({ target: knob, delay: 0 }).tap(event => {
+		get(host, 'effectiveDisabled').switchMap(disabled => disabled ? EMPTY : onDrag({ target: knob, delay: 0 }).tap(event => {
 			if (event.type === 'start') {
 				host.focus();
 				startValue = host.value;

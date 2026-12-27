@@ -160,7 +160,7 @@ export function selectableHost(host: SelectableBase) {
 				subscriber.next(newSelected);
 			}),
 			onMessage(host, 'selectable.action').tap(target => {
-				if (!host.disabled && host.options.includes(target)) {
+				if (!host.disabled && !host.matches(':disabled') && host.options.includes(target)) {
 					const hasChanged = host.value !== target.value;
 					subscriber.next(target);
 					if (hasChanged) {

@@ -192,7 +192,7 @@ export function fieldBehavior(host: FieldBase) {
 	function update(ev?: Event) {
 		const input = host.input;
 		if (input) {
-			host.toggleAttribute('inputdisabled', input.disabled);
+			host.toggleAttribute('inputdisabled', input.effectiveDisabled);
 			validity(input);
 
 			if (!ev) return;
@@ -232,7 +232,10 @@ export function fieldBehavior(host: FieldBase) {
 						on(input, 'focus').tap(update),
 						on(input, 'invalid').tap(update),
 						on(input, 'update').tap(onChange),
-						attributeChanged(input, 'touched').tap(() => update()),
+						merge(
+							attributeChanged(input, 'touched'),
+							attributeChanged(input, 'effectiveDisabled'),
+						).tap(() => update()),
 						merge(
 							on(input, 'blur'),
 							on(helpSlot, 'slotchange'),

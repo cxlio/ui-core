@@ -339,6 +339,71 @@ export default spec('form-enter', a => {
 		a.equal(first.getFormData().x, 'Alice');
 	});
 
+	a.test('native fieldset restores inherited disabled controls', a => {
+		const form = document.createElement('form');
+		const group = document.createElement('fieldset');
+		const text = create(InputText, { name: 'note', value: 'abc' });
+		const box = create(Checkbox, { name: 'ok', value: 'yes', checked: true });
+		const required = create(InputText, { rules: 'required' });
+		const locked = create(InputText, { name: 'locked', value: 'x', disabled: true });
+		group.append(text, box, required, locked);
+		form.append(group);
+		a.dom.append(form);
+
+		a.equalValues([...new FormData(form)], [['note', 'abc'], ['ok', 'yes']]);
+		a.equal(form.checkValidity(), false);
+		for (let cycle = 0; cycle < 2; cycle++) {
+			group.disabled = true;
+			a.equalValues([...new FormData(form)], []);
+			a.ok(form.checkValidity());
+			a.ok(text.inputEl.disabled);
+			a.equal(box.tabIndex, -1);
+			a.equal(box.ariaDisabled, 'true');
+			a.equal(getComputedStyle(box).pointerEvents, 'none');
+			text.focus();
+			a.ok(document.activeElement !== text.inputEl);
+			box.click();
+			a.ok(box.checked);
+
+			group.disabled = false;
+			a.equalValues(new FormData(form).getAll('note'), ['abc']);
+			a.equalValues(new FormData(form).getAll('ok'), ['yes']);
+			a.equal(form.checkValidity(), false);
+			a.equal(text.inputEl.disabled, false);
+			a.equal(box.tabIndex, 0);
+			a.equal(box.ariaDisabled, null);
+			text.focus();
+			a.equal(document.activeElement, text.inputEl);
+			box.click();
+			a.equal(box.checked, false);
+			box.click();
+			a.ok(locked.inputEl.disabled);
+			a.equal(new FormData(form).has('locked'), false);
+		}
+		text.inputEl.value = 'edited';
+		text.inputEl.dispatchEvent(new Event('input'));
+		a.equal(new FormData(form).get('note'), 'edited');
+		locked.disabled = false;
+		a.equal(new FormData(form).get('locked'), 'x');
+	});
+
+	a.test('explicit changes while a fieldset is disabled survive unlock', a => {
+		const group = document.createElement('fieldset');
+		group.disabled = true;
+		const text = new InputText();
+		const locked = create(InputText, { disabled: true });
+		group.append(text, locked);
+		a.dom.append(group);
+		a.ok(text.inputEl.disabled);
+		a.equal(text.disabled, false);
+		text.disabled = true;
+		locked.disabled = false;
+		a.ok(locked.inputEl.disabled);
+		group.disabled = false;
+		a.ok(text.inputEl.disabled);
+		a.equal(locked.inputEl.disabled, false);
+	});
+
 	a.test('nested native radios keep their own submission value', a => {
 		const outer = new Form();
 		const inner = document.createElement('form');

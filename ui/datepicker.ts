@@ -126,10 +126,10 @@ export class Datepicker extends Input {
 					}
 					function navigate(months: number) {
 						const date = move(months);
-						if (!host.disabled && inBounds(date)) viewDate.next(date);
+						if (!host.effectiveDisabled && inBounds(date)) viewDate.next(date);
 					}
 					function choose(date: Date, menu: Menu) {
-						if (host.disabled || !inBounds(date)) return;
+						if (host.effectiveDisabled || !inBounds(date)) return;
 						viewDate.next(date);
 						menu.open = false;
 						host.focus();
@@ -137,13 +137,13 @@ export class Datepicker extends Input {
 					const monthButton = create(ButtonText, {
 						ariaHasPopup: 'menu',
 						ariaExpanded: get(monthMenu, 'open').map(String),
-						disabled: combineLatest(get(host, 'disabled'), get(yearMenu, 'open')).map(([a, b]) => a || b),
+						disabled: combineLatest(get(host, 'effectiveDisabled'), get(yearMenu, 'open')).map(([a, b]) => a || b),
 						$: el => onAction(el).tap(() => { if (!el.disabled) { monthMenu.open = !monthMenu.open; if (monthMenu.open) monthMenu.setFocus(); } }),
 					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { month: 'short' })));
 					const yearButton = create(ButtonText, {
 						className: 'margin', ariaHasPopup: 'menu',
 						ariaExpanded: get(yearMenu, 'open').map(String),
-						disabled: combineLatest(get(host, 'disabled'), get(monthMenu, 'open')).map(([a, b]) => a || b),
+						disabled: combineLatest(get(host, 'effectiveDisabled'), get(monthMenu, 'open')).map(([a, b]) => a || b),
 						$: el => onAction(el).tap(() => { if (!el.disabled) { yearMenu.open = !yearMenu.open; if (yearMenu.open) yearMenu.setFocus(); } }),
 					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { year: 'numeric' })));
 					yearMenu.returnTo = yearButton;
@@ -152,17 +152,17 @@ export class Datepicker extends Input {
 						return create(IconButton, {
 							icon: months < 0 ? 'chevron_left' : 'chevron_right', title: text(title),
 							hidden: menusOpen,
-							disabled: combineLatest(viewDate, bounds, get(host, 'disabled')).map(() => host.disabled || !inBounds(move(months))),
+							disabled: combineLatest(viewDate, bounds, get(host, 'effectiveDisabled')).map(() => host.effectiveDisabled || !inBounds(move(months))),
 							$: el => onAction(el).tap(() => navigate(months)),
 						});
 					}
 					const monthInput = host.monthInput = create(CalendarMonthInput, {
 						month: viewDate, value: get(host, 'value'), locale: get(host, 'locale'),
-						weekstart: get(host, 'weekstart'), disabled: get(host, 'disabled'),
+						weekstart: get(host, 'weekstart'), disabled: get(host, 'effectiveDisabled'),
 						minyear: get(host, 'minyear'), maxyear: get(host, 'maxyear'),
 						$: el => on(el, 'change').tap(ev => {
 							ev.stopPropagation();
-							if (host.disabled) return;
+							if (host.effectiveDisabled) return;
 							host.value = el.value;
 							host.dispatchEvent(new Event('change', { bubbles: true }));
 						}),
@@ -178,7 +178,7 @@ export class Datepicker extends Input {
 						source: get(monthMenu, 'open').switchMap(open => open ? locale : EMPTY),
 						renderFn: locale => Array.from({ length: 12 }, (_, month) => create(Item, {
 							selected: viewDate.map(date => date.getMonth() === month),
-							disabled: get(host, 'disabled'),
+							disabled: get(host, 'effectiveDisabled'),
 							$: el => onAction(el).tap(() => {
 								const date = new Date(viewDate.value);
 								date.setMonth(month);
@@ -196,7 +196,7 @@ export class Datepicker extends Input {
 								date.setFullYear(year, 0, 1);
 								items.push(create(Item, {
 									selected: viewDate.map(date => date.getFullYear() === year),
-									disabled: get(host, 'disabled'),
+									disabled: get(host, 'effectiveDisabled'),
 									$: el => onAction(el).tap(() => {
 										const date = new Date(viewDate.value);
 										date.setFullYear(year);
@@ -217,7 +217,7 @@ export class Datepicker extends Input {
 								date.setFullYear(Math.max(host.minyear, Math.min(host.maxyear, date.getFullYear())));
 							if (viewDate.value.getTime() !== date.getTime()) viewDate.next(date);
 						}),
-						get(host, 'disabled').tap(disabled => {
+						get(host, 'effectiveDisabled').tap(disabled => {
 							if (disabled) yearMenu.open = monthMenu.open = false;
 						}),
 					);
@@ -228,6 +228,6 @@ export class Datepicker extends Input {
 
 	/** Focuses the selected enabled date, or the first enabled date. */
 	focus() {
-		if (!this.disabled) this.monthInput?.focus();
+		if (!this.effectiveDisabled) this.monthInput?.focus();
 	}
 }

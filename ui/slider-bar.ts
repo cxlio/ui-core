@@ -85,7 +85,7 @@ component(SliderBar, {
 			.tap(() => $.knobs.forEach(knob => updateSlider(knob))),
 		$ => on($, 'click').tap(event => {
 			const knob = $.knobs.length === 1 ? $.knobs[0] : undefined;
-			if (!knob || knob.disabled || event.composedPath().includes(knob)) return;
+			if (!knob || knob.effectiveDisabled || event.composedPath().includes(knob)) return;
 			knob.focus();
 			setSliderValue(knob, sliderPointerValue(knob, event.clientX, $));
 		}),
