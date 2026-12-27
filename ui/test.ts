@@ -2,7 +2,9 @@ import {
 	Appbar,
 	AppbarContextual,
 	Component,
+	Field,
 	Form,
+	InputText,
 	IconButton,
 	Input,
 	Slot,
@@ -75,6 +77,34 @@ const core = spec('core', async a => {
 				.trim(),
 			'Roboto, sans-serif',
 		);
+	});
+
+	a.test('fields refresh once per effective disabled change', a => {
+		class PlainInput extends Input {
+			value = '';
+		}
+		component(PlainInput, { tagName: getId() });
+
+		for (const input of [new InputText(), new PlainInput()]) {
+			const group = document.createElement('fieldset');
+			const field = new Field();
+			const help = create('span', { slot: 'help' }, 'Help');
+			field.append(input, help);
+			group.append(field);
+			a.dom.append(group);
+
+			const target = input instanceof InputText ? input.inputEl : input;
+			const observer = new MutationObserver(() => {});
+			observer.observe(target, { attributeFilter: ['aria-describedby'] });
+			for (const disabled of [true, false]) {
+				help.id = getId();
+				group.disabled = disabled;
+				a.equal(field.hasAttribute('inputdisabled'), disabled);
+				a.equal(target.getAttribute('aria-describedby'), help.id);
+				a.equal(observer.takeRecords().length, 1, input.localName);
+			}
+			observer.disconnect();
+		}
 	});
 
 	a.test('form supports custom checkable inputs', a => {

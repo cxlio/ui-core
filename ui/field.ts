@@ -228,7 +228,7 @@ export function fieldBehavior(host: FieldBase) {
 							update();
 							queueMicrotask(onChange);
 						}),
-						on(input, 'focusable.change').tap(update).tap(onChange),
+						on(input, 'focusable.change').tap(onChange),
 						on(input, 'focus').tap(update),
 						on(input, 'invalid').tap(update),
 						on(input, 'update').tap(onChange),
