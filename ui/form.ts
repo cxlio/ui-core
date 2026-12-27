@@ -271,11 +271,21 @@ export class Form extends Component {
 		}
 	}
 
+	#hasUniqueName(input: Input) {
+		for (const other of this.elements)
+			if (other !== input && other.name === input.name) return false;
+		return true;
+	}
+
 	#populate(input: Input, value: Input['value'], first = true) {
 		const name = input.name;
 		if (name === undefined) return;
 		let member = false;
-		if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
+		if (
+			input.localName === 'c-radio' ||
+			input.localName === 'c-checkbox' ||
+			(input.localName === 'c-switch' && this.#hasUniqueName(input))
+		) {
 			const exact = value !== undefined && input.value === value;
 			if (name && input.localName === 'c-checkbox' && Array.isArray(value)) {
 				const match = this.#arrayMatches.get(name);

@@ -1,5 +1,5 @@
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Switch, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
 	a.test('radio drops required feedback when a validator changes key', a => {
@@ -667,6 +667,24 @@ export default spec('form-enter', a => {
 		a.equal(member.checked, true);
 	});
 
+	a.test('repeated switch names retain ordinary value assignment', a => {
+		const form = new Form();
+		a.dom.append(form);
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		const second = create(Switch, { name: 'news', value: 'b' });
+		form.append(first, second);
+		form.setFormData({ news: 'b' });
+		a.equal(first.value, 'b');
+		a.equal(first.checked, true);
+		a.equal(second.value, 'b');
+		a.equal(second.checked, false);
+
+		const late = create(Switch, { name: 'news', value: 'c', checked: true });
+		form.append(late);
+		a.equal(late.value, 'b');
+		a.equal(late.checked, true);
+	});
+
 	for (const timing of ['before', 'after']) {
 		for (const order of ['first', 'last']) {
 			a.test(`restore array option ${order} ${timing} registration`, a => {
@@ -768,6 +786,39 @@ export default spec('form-enter', a => {
 		}
 
 		for (const value of ['yes', 'on']) {
+			a.test(`restore switch ${value} ${timing} registration`, a => {
+				const form = new Form();
+				const toggle = create(Switch, { name: 'news' });
+				if (value !== 'on') toggle.value = value;
+				form.append(toggle);
+				a.dom.append(form);
+				const off = form.getFormData();
+				a.ok(Object.hasOwn(off, 'news'));
+				a.equal(off.news, undefined);
+				toggle.checked = true;
+				const on = form.getFormData();
+				a.equal(on.news, value);
+
+				function restore(data: typeof on, checked: boolean) {
+					if (timing === 'before') toggle.remove();
+					form.setFormData(data);
+					if (timing === 'before') form.append(toggle);
+					a.equal(toggle.checked, checked);
+					a.equal(toggle.value, value);
+					a.equal(form.getFormData().news, checked ? value : undefined);
+				}
+
+				toggle.checked = false;
+				restore(on, true);
+				restore({}, true);
+				restore(off, false);
+				toggle.checked = true;
+				a.equal(form.getFormData().news, value);
+				restore({ news: 'other' }, false);
+				toggle.checked = true;
+				a.equal(form.getFormData().news, value);
+			});
+
 			a.test(`restore checkbox ${value} ${timing} registration`, a => {
 				const form = new Form();
 				const box = create(Checkbox, { name: 'news', rules: 'required' });
