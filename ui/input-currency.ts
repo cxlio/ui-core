@@ -18,6 +18,21 @@ declare module './component.js' {
 	}
 }
 
+function compactPattern(locale: string, currency: string) {
+	const formatter = new Intl.NumberFormat(locale, {
+		style: 'currency', currency, notation: 'compact',
+	});
+	const markers = new Set<string>();
+	for (let power = 3; power <= 16; power++) {
+		const parts = formatter.formatToParts(10 ** power);
+		const marker = parts.find(part => part.type === 'compact')?.value;
+		if (marker) markers.add(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	}
+	return markers.size
+		? new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...markers].join('|')})(?![\\p{L}\\p{M}])`, 'u')
+		: /(?!)/;
+}
+
 function normalizeNumber(
 	value: string,
 	decimalSeparator: string,
@@ -103,6 +118,7 @@ export class InputCurrency extends NumericInput {
 				$ => {
 					let locale = content.locale.value;
 					let currencyToken = '';
+					let compact: RegExp | undefined;
 					let minusSign = '-';
 					let trailingMinus = false;
 					let decimal = locale.decimalSeparator;
@@ -111,6 +127,7 @@ export class InputCurrency extends NumericInput {
 					const asciiDigits = (text: string) =>
 						digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
 					function updateSymbols() {
+						compact = undefined;
 						const parts = new Intl.NumberFormat(locale.localeName, {
 							numberingSystem: $.format?.numberingSystem,
 							useGrouping: $.format?.useGrouping,
@@ -183,9 +200,16 @@ export class InputCurrency extends NumericInput {
 						},
 						toValue: value => {
 							if ($.inputEl.matches(':focus')) editRevision++;
-							value = value.replace(currencyToken, '');
+							value = asciiDigits(value.replace(currencyToken, ''));
+							if (/\d/.test(value) && /\p{L}/u.test(value)) {
+								compact ??= compactPattern(
+									locale.localeName,
+									$.format?.currency ?? locale.currencyCode,
+								);
+								if (compact.test(value)) return NaN;
+							}
 							const number = normalizeNumber(
-								asciiDigits(value),
+								value,
 								value.includes(decimal) || locale.decimalSeparator === group
 									? decimal
 									: locale.decimalSeparator,

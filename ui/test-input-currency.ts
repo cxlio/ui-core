@@ -81,6 +81,30 @@ export default spec('input-currency', a => {
 		}
 	});
 
+	a.test('rejects localized short compact currency but accepts codes and names', async a => {
+		const input = create(InputCurrency, { locale: 'fr' });
+		a.dom.append(input);
+		await frame();
+		input.focus();
+		const compact = new Intl.NumberFormat('fr-FR', {
+			style: 'currency', currency: 'EUR', notation: 'compact',
+		}).format(1200);
+		enter(input, compact);
+		input.inputEl.blur();
+		a.equal(input.inputEl.value, compact);
+		a.equal(input.checkValidity(), false);
+
+		input.locale = 'en';
+		await frame();
+		for (const text of ['MXN 1200', '1200 Mexican pesos']) {
+			input.focus();
+			enter(input, text);
+			input.inputEl.blur();
+			a.equal(input.value, 1200);
+			a.ok(input.checkValidity());
+		}
+	});
+
 	const cases = ['', '-'].flatMap(sign => [
 		{ sign, overflow: sign + '9'.repeat(310), format: undefined, expected: 12.34 },
 		{
@@ -212,7 +236,7 @@ export default spec('input-currency', a => {
 	for (const native of [true, false]) {
 		[false, true].forEach(required => {
 			const kind = native ? 'native' : 'custom';
-			a.test(`rejects exponents in ${required ? 'required' : 'optional'} ${kind} currency`, async a => {
+			a.test(`rejects scaled edits in ${required ? 'required' : 'optional'} ${kind} currency`, async a => {
 				const form = native ? document.createElement('form') : new Form();
 				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 				if (required) input.setAttribute('rules', 'required');
@@ -227,7 +251,7 @@ export default spec('input-currency', a => {
 						: new FormData(form).get('amount'));
 				});
 
-				for (const text of ['$1.2E4', '$12E3', '-$1.2E+4', '12e-3']) {
+				for (const text of ['$1.2E4', '$12E3', '-$1.2E+4', '12e-3', '$1.2K', '-$2.5M']) {
 					input.focus();
 					enter(input, text);
 					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
@@ -239,16 +263,16 @@ export default spec('input-currency', a => {
 					a.equal(submitted.length, 0);
 
 					input.focus();
-					enter(input, '12000');
+					enter(input, '1200');
 					input.inputEl.blur();
 					a.ok(form.checkValidity());
 					form.requestSubmit();
 					a.equal(submitted.length, 1);
-					a.equal(submitted.pop(), native ? '12000' : 12000);
+					a.equal(submitted.pop(), native ? '1200' : 1200);
 				}
 
 				input.focus();
-				enter(input, '1E4');
+				enter(input, '$1.2K');
 				enter(input, '');
 				input.inputEl.blur();
 				a.equal(input.value, undefined);
@@ -266,7 +290,7 @@ export default spec('input-currency', a => {
 				a.dom.append(form);
 				const format = { currency: 'USD', notation };
 				const display = new Intl.NumberFormat('en', { ...format, style: 'currency' });
-				for (const amount of [12345, -12345]) {
+				for (const amount of [1200, 12345, -12345]) {
 					input.format = format;
 					await frame();
 					input.focus();
@@ -297,7 +321,9 @@ export default spec('input-currency', a => {
 
 					input.format = { currency: 'USD', notation: 'standard' };
 					await frame();
-					a.equal(input.inputEl.value, amount < 0 ? '-$12,345.00' : '$12,345.00');
+					a.equal(input.inputEl.value, new Intl.NumberFormat('en', {
+						style: 'currency', currency: 'USD',
+					}).format(amount));
 				}
 			});
 			a.testElement(`edits the full ${notation} amount in ${native ? 'native' : 'custom'} forms`, async a => {
