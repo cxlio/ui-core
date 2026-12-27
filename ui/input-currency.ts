@@ -7,6 +7,7 @@ import {
 	create,
 	numberAttribute,
 } from './component.js';
+import { on } from './dom.js';
 import { merge } from './rx.js';
 import { inputTextBase } from './input-text.js';
 import { $valueProxy } from './input-proxy.js';
@@ -139,18 +140,31 @@ export class InputCurrency extends NumericInput {
 							style: 'currency',
 						}).formatToParts(number);
 
+					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
+					const settings = merge(
+						getLocale($).tap(value => {
+							locale = value;
+							updateSymbols();
+						}),
+						get($, 'format').tap(updateSymbols),
+						get($, 'hidesymbol'),
+					).raf();
+
 					return $valueProxy({
 						host: $,
 						input: $.inputEl,
-						get formatFocusedUpdates() {
-							return (
-								(typeof $.value === 'number' && !Number.isFinite($.value)) ||
-								($.format?.notation ?? 'standard') === 'standard'
-							);
-						},
+						formatFocusedUpdates: true,
+						update: merge(settings, on($.inputEl, 'focus').filter(scaled)),
 						toText: (number, old, native) => {
 							if (Number.isNaN(number)) return native ? old : '';
 							if (number === undefined) return '';
+							if (scaled() && $.inputEl.matches(':focus')) {
+								return new Intl.NumberFormat(locale.localeName, {
+									numberingSystem: $.format?.numberingSystem,
+									useGrouping: false,
+									maximumSignificantDigits: 21,
+								}).format(number);
+							}
 							return format(number)
 								.filter(part => !$.hidesymbol || part.type !== 'currency')
 								.map(part => part.value)
@@ -177,14 +191,6 @@ export class InputCurrency extends NumericInput {
 							const amount = Math.sign(number) * parseFloat(asciiDigits(result));
 							return Number.isFinite(amount) ? amount : NaN;
 						},
-						update: merge(
-							getLocale($).tap(value => {
-								locale = value;
-								updateSymbols();
-							}),
-							get($, 'format').tap(updateSymbols),
-							get($, 'hidesymbol'),
-						).raf(),
 					});
 				},
 			],

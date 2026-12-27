@@ -136,6 +136,32 @@ export default spec('input-currency', a => {
 		}
 	});
 
+	a.testElement('refreshes a focused scaled amount replaced by the form', async a => {
+		const form = new Form();
+		const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+		form.append(input);
+		a.dom.append(form);
+		await frame();
+		input.focus();
+		input.format = { notation: 'scientific' };
+		await frame();
+		enter(input, '12345.60');
+		a.equal(input.inputValue, '12345.60');
+		form.setFormData({ amount: -98765.43 });
+		a.equal(input.inputValue, '-98765.43');
+		input.inputEl.setRangeText('1', 1, 2);
+		input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		a.equal(form.getFormData().amount, -18765.43);
+
+		input.format = { notation: 'standard' };
+		await frame();
+		enter(input, '123.');
+		form.setFormData({ amount: 456 });
+		a.equal(input.inputValue, '$456.00');
+		input.inputEl.blur();
+		a.equal(input.inputValue, '$456.00');
+	});
+
 	for (const native of [true, false]) {
 		for (const notation of ['compact', 'scientific', 'engineering'] as const) {
 			a.testElement(`preserves ${notation} amounts in ${native ? 'native' : 'custom'} forms`, async a => {
@@ -173,6 +199,37 @@ export default spec('input-currency', a => {
 					await frame();
 					a.equal(input.inputEl.value, amount < 0 ? '-$12,345.00' : '$12,345.00');
 				}
+			});
+			a.testElement(`edits the full ${notation} amount in ${native ? 'native' : 'custom'} forms`, async a => {
+				const form = native ? document.createElement('form') : new Form();
+				const format = { currency: 'USD', notation };
+				const display = new Intl.NumberFormat('en', { ...format, style: 'currency' });
+				const input = create(InputCurrency, {
+					locale: 'en', name: 'amount', format, value: -12345.67,
+				});
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				const el = input.inputEl;
+				a.equal(el.value, display.format(-12345.67));
+				input.focus();
+				a.equal(el.value, '-12345.67');
+				a.equal(input.inputValue, el.value);
+				el.blur();
+				a.equal(input.value, -12345.67);
+				a.equal(el.value, display.format(-12345.67));
+
+				input.focus();
+				el.setRangeText('2', 1, 2, 'end');
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(input.value, -22345.67);
+				a.equal(input.inputValue, '-22345.67');
+				a.equal(input.selectionStart, 2);
+				el.dispatchEvent(new Event('change', { bubbles: true }));
+				el.blur();
+				a.equal(el.value, display.format(-22345.67));
+				if (form instanceof Form) a.equal(form.getFormData().amount, -22345.67);
+				else a.equal(new FormData(form).get('amount'), '-22345.67');
 			});
 		}
 
