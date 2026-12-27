@@ -62,6 +62,7 @@ export default spec('form-submit', a => {
 
 	for (const type of ['default', 'submit', 'button'] as const) {
 		a.testElement(`native form with ${type} button`, async a => {
+			a.dom.style.cssText = 'position:relative;z-index:1';
 			const form = document.createElement('form');
 			const submit = new FormSubmit();
 			const button = document.createElement('button');
@@ -79,9 +80,14 @@ export default spec('form-submit', a => {
 				deliveries.push(ev.submitter);
 			});
 			for (const value of ['Enter', 'Space', 'click']) {
-				if (value === 'click')
+				if (value === 'click') {
+					let clicked = false;
+					label.onclick = ev => {
+						clicked = ev.isTrusted;
+					};
 					await a.action({ type: 'click', element: label });
-				else await a.action({ type: 'press', element: button, value });
+					a.ok(clicked, 'Browser clicked the inner span');
+				} else await a.action({ type: 'press', element: button, value });
 				a.equal(deliveries.length, 1, value);
 				a.equal(deliveries.pop(), type === 'button' ? null : button, value);
 			}
