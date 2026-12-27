@@ -44,7 +44,7 @@ function normalizeNumber(
 		.trim()
 		.replace(/^−/, '-')
 		.replaceAll(minusSign, '-');
-	if (/\d[^\d–]*–\D*\d/.test(text)) return NaN;
+	if (/\d[^\d–\t]*[–\t]\D*\d/.test(text)) return NaN;
 	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')

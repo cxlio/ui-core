@@ -986,7 +986,7 @@ export default spec('input-currency', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
-		a.test(`rejects currency ranges in ${kind} forms`, async a => {
+		a.test(`rejects multiple currency amounts in ${kind} forms`, async a => {
 			const previous = content.registeredLocales.de;
 			content.register({
 				...content.locale.value,
@@ -996,9 +996,12 @@ export default spec('input-currency', a => {
 				currencyCode: 'EUR',
 			});
 			try {
-				for (const [locale, range, single] of [
-					['en', '$100 – $200', '$200'],
-					['de', '100–200 €', '200 €'],
+				for (const [locale, multiple, single, expected] of [
+					['en', '$100 – $200', '$200', 200],
+					['de', '100–200 €', '200 €', 200],
+					['en', '$125\t$300', '\t$125\t', 125],
+					['en', '$125.00\t$300.00', '\t$125.00\t', 125],
+					['fr', '125 €\t300 €', '\t125 €\t', 125],
 				] as const) {
 					const form = native ? document.createElement('form') : new Form();
 					const input = create(InputCurrency, { locale, name: 'amount' });
@@ -1021,7 +1024,7 @@ export default spec('input-currency', a => {
 					};
 
 					input.focus();
-					enter(input, range);
+					enter(input, multiple);
 					checkRejected();
 					input.inputEl.blur();
 					checkRejected();
@@ -1032,7 +1035,7 @@ export default spec('input-currency', a => {
 					a.ok(form.checkValidity());
 					form.requestSubmit();
 					a.equal(submitted.length, 1);
-					a.equal(submitted[0], native ? '200' : 200);
+					a.equal(submitted[0], native ? String(expected) : expected);
 				}
 			} finally {
 				if (previous) content.register(previous);
