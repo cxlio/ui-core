@@ -167,25 +167,28 @@ export abstract class InputDateBase extends InputTextBase {
 				$ => {
 					let formatter = dateFormatter($.locale, $.format);
 					let parse = dateParser(formatter);
-					return merge(
-						get($, 'value').tap(date =>
-							$.setValidity({
-								key: 'date',
-								valid: !date || !isNaN(date.getTime()),
-							}),
-						),
-						$valueProxy({
-							host: $,
-							input: $.inputEl,
-							toText: (date, old) =>
-								!date
-									? ''
-									: isNaN(date.getTime())
-										? old
-										: formatter.format(date),
-							toValue: text =>
-								text.trim() ? parse(text) : undefined,
-							update: combineLatest(
+					const valid = () => !$.value || !isNaN($.value.getTime());
+					const invalid = get($, 'value')
+						.map(valid)
+						.tap(valid => $.setValidity({ key: 'date', valid }))
+						.filter(valid => !valid);
+					return $valueProxy({
+						host: $,
+						input: $.inputEl,
+						get formatFocusedUpdates() {
+							return valid();
+						},
+						toText: (date, old) =>
+							!date
+								? ''
+								: isNaN(date.getTime())
+									? old
+									: formatter.format(date),
+						toValue: text =>
+							text.trim() ? parse(text) : undefined,
+						update: merge(
+							invalid,
+							combineLatest(
 								content.locale,
 								get($, 'locale'),
 								get($, 'format'),
@@ -193,8 +196,8 @@ export abstract class InputDateBase extends InputTextBase {
 								formatter = dateFormatter($.locale, $.format);
 								parse = dateParser(formatter);
 							}),
-						}),
-					);
+						),
+					});
 				},
 			],
 		});

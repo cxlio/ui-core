@@ -250,6 +250,48 @@ export default spec('input-date', a => {
 		},
 	);
 
+	for (const day of [new Date(2024, 1, 29), undefined]) {
+		a.test(`focused form load ${day ? 'replaces' : 'clears'} an edit`, a => {
+			const form = create(Form);
+			const input = create(InputDate, { locale: 'en-GB', name: 'day' });
+			form.append(input);
+			a.dom.append(form);
+			input.focus();
+			enter(input, '6/8/1984');
+			a.equal(input.inputValue, '6/8/1984');
+
+			form.setFormData({ day });
+			const text = day ? '29/02/2024' : '';
+			a.ok(input.inputEl.matches(':focus'));
+			a.equal(input.inputEl.value, text);
+			a.equal(input.inputValue, text);
+			a.equal(input.value, day);
+			a.equal(form.getFormData().day, day);
+
+			input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+			input.inputEl.blur();
+			a.equal(input.value, day);
+			a.equal(form.getFormData().day, day);
+			let submitted = false;
+			form.addEventListener('submit', () => {
+				submitted = true;
+				a.equal(form.getFormData().day, day);
+			});
+			form.requestSubmit();
+			a.ok(submitted);
+
+			input.focus();
+			form.setFormData({ day });
+			input.value = new Date(NaN);
+			a.ok(input.invalid);
+			a.equal(input.inputEl.value, text);
+			input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+			a.ok(input.checkValidity());
+			a.equal(form.getFormData().day, input.value);
+			a.equal(input.inputValue, text);
+		});
+	}
+
 	for (const native of [true, false]) {
 		a.test(
 			`integrates with ${native ? 'native' : 'custom'} submission and focused reset`,
