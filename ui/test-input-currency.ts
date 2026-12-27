@@ -73,6 +73,18 @@ export default spec('input-currency', a => {
 		});
 	}
 
+	a.test('programmatic NaN replaces an overflow edit with blank text', a => {
+		const form = new Form();
+		const input = create(InputCurrency, { name: 'amount' });
+		form.append(input);
+		a.dom.append(form);
+		input.inputEl.focus();
+		enter(input, '9'.repeat(310));
+		form.setFormData({ amount: NaN });
+		a.equal(input.inputValue, '');
+		a.equal(form.checkValidity(), false);
+	});
+
 	a.test('clears overflow on optional blank or form replacement', async a => {
 		const form = new Form();
 		const input = create(InputCurrency, { locale: 'en', name: 'amount' });
@@ -146,6 +158,16 @@ export default spec('input-currency', a => {
 					a.equal(input.inputEl.value, display.format(amount));
 					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
 					else a.equal(new FormData(form).get('amount'), String(amount));
+
+					input.focus();
+					enter(input, '3');
+					input.value = Infinity;
+					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+					input.inputEl.blur();
+					a.equal(input.value, Infinity);
+					a.equal(form.checkValidity(), false);
+					input.value = amount;
+					a.ok(form.checkValidity());
 
 					input.format = { currency: 'USD', notation: 'standard' };
 					await frame();

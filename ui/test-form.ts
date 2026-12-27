@@ -96,6 +96,48 @@ export default spec('form-enter', a => {
 		}
 	}
 
+	for (const Control of [InputNumber, InputCurrency]) {
+		for (const qty of [Infinity, -Infinity, NaN]) {
+			a.test(`c-form blocks programmatic ${qty} in ${Control.name}`, a => {
+				const form = new Form();
+				const input = new Control();
+				input.name = 'qty';
+				let submits = 0;
+				form.addEventListener('submit', () => submits++);
+				form.append(input);
+				a.dom.append(form);
+
+				input.addEventListener('update', () => form.submit(), { once: true });
+				form.setFormData({ qty });
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submits, 0);
+
+				form.setFormData({ qty: 0 });
+				a.ok(form.checkValidity());
+				form.submit();
+				a.equal(submits, 1);
+				a.equal(JSON.stringify(form.getFormData()), '{"qty":0}');
+
+				input.inputEl.focus();
+				input.inputEl.value = '3';
+				input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+				input.value = qty;
+				input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submits, 1);
+
+				input.value = undefined;
+				a.ok(form.checkValidity());
+				input.rules = 'required';
+				input.value = qty;
+				input.value = undefined;
+				a.equal(form.checkValidity(), false);
+			});
+		}
+	}
+
 	for (const text of ['1e309', '-1e309', 'Infinity', '-Infinity']) {
 		a.test(`c-form blocks ${text} until corrected`, a => {
 			const form = new Form();

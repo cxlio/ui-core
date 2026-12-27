@@ -27,7 +27,7 @@ export interface ValueProxyOptions<T extends InputProxy> {
 	input: HTMLInputElement | HTMLTextAreaElement;
 	update?: Observable<unknown>;
 	formatFocusedUpdates?: boolean;
-	toText?(value: T['value'], old: string): string;
+	toText?(value: T['value'], old: string, native?: boolean): string;
 	toValue?(value: string): T['value'];
 }
 
@@ -42,6 +42,7 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 
 	const idle = Symbol();
 	let nativeValue: unknown = idle;
+	let nativeEdit = false;
 	let formattedText: string | undefined;
 
 	function updateValue(ev: Event) {
@@ -62,7 +63,7 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 	function apply() {
 		const val = host.value;
 		const newVal = toText
-			? toText(val, el.value)
+			? toText(val, el.value, nativeEdit)
 			: val === null || val === undefined
 				? ''
 				: String(val);
@@ -83,13 +84,9 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 			return el.form ? on(el.form, 'reset').tap(updateValue) : EMPTY;
 		}),
 		get(host, 'value').tap(() => {
-			if (toText && el.matches(':focus')) {
-				if (
-					!options.formatFocusedUpdates ||
-					Object.is(nativeValue, host.value)
-				)
-					return;
-			}
+			nativeEdit = Object.is(nativeValue, host.value);
+			if (toText && el.matches(':focus') && (!options.formatFocusedUpdates || nativeEdit))
+				return;
 			apply();
 		}),
 		on(el, 'blur').tap(apply),

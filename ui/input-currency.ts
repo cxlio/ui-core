@@ -1,3 +1,4 @@
+import { NumericInput } from './numeric-input.js';
 import {
 	component,
 	attribute,
@@ -7,7 +8,7 @@ import {
 	numberAttribute,
 } from './component.js';
 import { merge } from './rx.js';
-import { InputTextBase, inputTextBase } from './input-text.js';
+import { inputTextBase } from './input-text.js';
 import { $valueProxy } from './input-proxy.js';
 import { content, getLocale } from './locale.js';
 
@@ -51,7 +52,7 @@ function normalizeNumber(
  *   <c-input-currency locale="en" value="20.05"></c-input-currency>
  * </c-field>
  */
-export class InputCurrency extends InputTextBase {
+export class InputCurrency extends NumericInput {
 	/**
 	 * The current monetary value as a number. Empty input becomes undefined.
 	 * @attribute
@@ -93,12 +94,6 @@ export class InputCurrency extends InputTextBase {
 			augment: [
 				...inputTextBase,
 				$ => $.append($.inputEl),
-				$ =>
-					get($, 'value').tap(value => {
-						if ($.validMap.number?.valid !== false) return;
-						if (value === undefined || Number.isFinite(value))
-							$.setValidity({ key: 'number', valid: true });
-					}),
 				$ => {
 					let locale = content.locale.value;
 					let minusSign = '-';
@@ -144,21 +139,18 @@ export class InputCurrency extends InputTextBase {
 							style: 'currency',
 						}).formatToParts(number);
 
-					function invalidNumber() {
-						$.setValidity({ key: 'number', valid: false });
-						return NaN;
-					}
-
 					return $valueProxy({
 						host: $,
 						input: $.inputEl,
 						get formatFocusedUpdates() {
-							return ($.format?.notation ?? 'standard') === 'standard';
+							return (
+								(typeof $.value === 'number' && !Number.isFinite($.value)) ||
+								($.format?.notation ?? 'standard') === 'standard'
+							);
 						},
-						toText: (number, old) => {
+						toText: (number, old, native) => {
+							if (Number.isNaN(number)) return native ? old : '';
 							if (number === undefined) return '';
-							if (Number.isNaN(number))
-								return $.validMap.number?.valid === false ? old : '';
 							return format(number)
 								.filter(part => !$.hidesymbol || part.type !== 'currency')
 								.map(part => part.value)
@@ -174,7 +166,7 @@ export class InputCurrency extends InputTextBase {
 								trailingMinus,
 							);
 							if (number === undefined) return undefined;
-							if (!Number.isFinite(number)) return invalidNumber();
+							if (!Number.isFinite(number)) return NaN;
 
 							const result = format(number, 'standard')
 								.filter(part =>
@@ -183,7 +175,7 @@ export class InputCurrency extends InputTextBase {
 								.map(part => (part.type === 'decimal' ? '.' : part.value))
 								.join('');
 							const amount = Math.sign(number) * parseFloat(asciiDigits(result));
-							return Number.isFinite(amount) ? amount : invalidNumber();
+							return Number.isFinite(amount) ? amount : NaN;
 						},
 						update: merge(
 							getLocale($).tap(value => {

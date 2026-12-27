@@ -1,6 +1,7 @@
-import { Slot, component, create, attribute, get } from './component.js';
+import { NumericInput } from './numeric-input.js';
+import { Slot, component, create, attribute } from './component.js';
 import { $valueProxy } from './input-proxy.js';
-import { InputTextBase, inputTextStyles } from './input-text.js';
+import { inputTextStyles } from './input-text.js';
 
 declare module './component.js' {
 	interface Components {
@@ -14,7 +15,7 @@ declare module './component.js' {
  * and seamless integration with the `InputProxy`.
  *
  */
-export abstract class InputNumberBase extends InputTextBase {
+export abstract class InputNumberBase extends NumericInput {
 	/**
 	 * A number representing the current value of the input field.
 	 * @attribute
@@ -35,12 +36,6 @@ export abstract class InputNumberBase extends InputTextBase {
 				Slot,
 				$ => $.append($.inputEl),
 				$ =>
-					get($, 'value').tap(value => {
-						if ($.validMap.number?.valid !== false) return;
-						if (value !== undefined && isNaN(value)) return;
-						$.setValidity({ key: 'number', valid: true });
-					}),
-				$ =>
 					$valueProxy({
 						host: $,
 						input: $.inputEl,
@@ -50,17 +45,9 @@ export abstract class InputNumberBase extends InputTextBase {
 							return $.formatter(val);
 						},
 						toValue: (str: string) => {
-							if (str.trim() === '') {
-								$.setValidity({ key: 'number', valid: true });
-								return undefined;
-							}
+							if (str.trim() === '') return undefined;
 							const value = Number(str);
-							const valid = Number.isFinite(value);
-							$.setValidity({
-								key: 'number',
-								valid,
-							});
-							return valid ? value : NaN;
+							return Number.isFinite(value) ? value : NaN;
 						},
 					}),
 			],
