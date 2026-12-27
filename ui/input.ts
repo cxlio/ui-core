@@ -139,7 +139,7 @@ export abstract class Input extends Component {
 	declare checked?: boolean;
 
 	private intrinsicResults?: Map<string, ValidationResult>;
-	private ruleResults?: Map<string, ValidationResult>;
+	private ruleResults?: Map<number | string, ValidationResult>;
 
 	/**
 	 * Getter and setter for the input's value. The specific data type and behavior depend on the child component.
@@ -191,8 +191,10 @@ export abstract class Input extends Component {
 							const parsed = parseRules(rules, host);
 							return onValueUpdate(host)
 								.switchMap(() =>
-									merge(...parsed(host.value, host)).tap(
-										result => host.setRuleValidity(result),
+									merge(
+										...parsed(host.value, host).map((rule, index) =>
+											rule.tap(result => host.setRuleValidity(result, index)),
+										),
 									),
 								)
 								.finalize(() => host.resetRules());
@@ -280,10 +282,24 @@ export abstract class Input extends Component {
 		this.resetRules();
 	}
 
-	protected setRuleValidity(result: ValidationResult) {
+	protected setRuleValidity(result: ValidationResult, index?: number) {
 		const key = result.key || 'invalid';
-		(this.ruleResults ??= new Map()).set(key, result);
+		const rules = (this.ruleResults ??= new Map<number | string, ValidationResult>());
+		const slot = index ?? key;
+		const previous = rules.get(slot);
+		rules.set(slot, result);
+		if (previous && (previous.key || 'invalid') !== key)
+			this.updateKey(previous.key || 'invalid');
 		return this.updateValidity(key);
+	}
+
+	protected refreshRuleValidity(key: string, valid: boolean) {
+		if (!this.ruleResults) return;
+		for (const [slot, result] of this.ruleResults) {
+			if (result.key === key && result.valid !== valid)
+				this.ruleResults.set(slot, { ...result, valid });
+		}
+		this.updateValidity(key);
 	}
 
 	protected resetInvalid() {
@@ -330,13 +346,21 @@ export abstract class Input extends Component {
 		this.updateValidity();
 	}
 
-	private updateValidity(changedKey?: string) {
-		if (changedKey) {
-			const intrinsic = this.intrinsicResults?.get(changedKey);
-			const rule = this.ruleResults?.get(changedKey);
-			const result = intrinsic && !intrinsic.valid ? intrinsic : rule ?? intrinsic;
-			if (result) this.validMap[changedKey] = result;
+	private updateKey(key: string) {
+		let result = this.intrinsicResults?.get(key);
+		if (this.ruleResults && (!result || result.valid)) {
+			for (const rule of this.ruleResults.values()) {
+				if ((rule.key || 'invalid') !== key) continue;
+				result = rule;
+				if (!result.valid) break;
+			}
 		}
+		if (result) this.validMap[key] = result;
+		else delete this.validMap[key];
+	}
+
+	private updateValidity(changedKey?: string) {
+		if (changedKey) this.updateKey(changedKey);
 		for (const key in this.validMap) {
 			const result = this.validMap[key];
 			if (result && !result.valid) {

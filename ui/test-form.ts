@@ -2,6 +2,57 @@ import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	a.test('radio drops required feedback when a validator changes key', a => {
+		const form = new Form();
+		const radio = create(Radio, { name: 'choice', value: 'a' });
+		const other = create(Radio, { name: 'choice', value: 'b' });
+		radio.rules = [value => value === 'a' ? { key: 'required', valid: false } : { valid: true }];
+		form.append(radio, other);
+		a.dom.append(form);
+		a.equal(form.checkValidity(), false);
+		other.checked = true;
+		a.equal(form.checkValidity(), true);
+		other.checked = false;
+		a.equal(form.checkValidity(), false);
+		radio.value = 'c';
+		a.equal(form.checkValidity(), true);
+	});
+
+	for (const rules of ['pattern([A-Z]) pattern([0-9])', 'pattern([0-9]) pattern([A-Z])']) {
+		a.test(`c-form enforces both patterns: ${rules}`, a => {
+			const form = new Form();
+			const input = create(InputText, { name: 'password', rules });
+			let submits = 0;
+			form.addEventListener('submit', () => submits++);
+			form.append(input);
+			a.dom.append(form);
+
+			function check(valid: boolean) {
+				a.equal(input.invalid, !valid);
+				a.equal(input.validationResult?.key, valid ? undefined : 'pattern');
+				a.equal(!!input.validationMessage, !valid);
+				a.equal(form.checkValidity(), valid);
+				submits = 0;
+				form.submit();
+				a.equal(submits, valid ? 1 : 0);
+			}
+
+			for (const value of ['abc1', 'ABC']) {
+				input.value = value;
+				check(false);
+				input.value = 'ABC1';
+				check(true);
+			}
+
+			input.value = 'abc1';
+			check(false);
+			input.rules = 'pattern([0-9])';
+			check(true);
+			input.value = 'ABC';
+			check(false);
+		});
+	}
+
 	for (const Control of [InputNumber, InputCurrency]) {
 		a.test(`c-form keeps ${Control.name} overflow invalid across rule changes`, a => {
 			const form = new Form();

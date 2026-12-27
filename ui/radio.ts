@@ -237,8 +237,8 @@ ${buildMask('.box::before')}
 				member.ariaDisabled = member.isDisabled() ? 'true' : null;
 				member.setFormValue(member.value);
 				member.tabIndex = member === active ? member.defaultTabIndex : -1;
-				const required = member.validMap.required;
-				if (required) member.setRuleValidity(required, members);
+				if (member.validMap.required)
+					member.refreshRuleValidity('required', this.groupHasValue(members));
 			}
 		}
 	}
@@ -253,13 +253,10 @@ ${buildMask('.box::before')}
 		this.dispatchEvent(new Event('change', { bubbles: true }));
 	}
 
-	protected setRuleValidity(result: ValidationResult, group = this.group()) {
+	protected setRuleValidity(result: ValidationResult, index?: number) {
 		if (result.key === 'required')
-			result = {
-				...result,
-				valid: group.some(radio => radio.checked && !radio.isDisabled() && hasValue(radio.value)),
-			};
-		return super.setRuleValidity(result);
+			result = { ...result, valid: this.groupHasValue(this.group()) };
+		return super.setRuleValidity(result, index);
 	}
 
 	protected formDisabledCallback(disabled: boolean) {
@@ -269,5 +266,9 @@ ${buildMask('.box::before')}
 
 	protected setFormValue(value: Radio['value']) {
 		internals(this).setFormValue(this.checked ? String(value) : null);
+	}
+
+	private groupHasValue(group: Radio[]) {
+		return group.some(radio => radio.checked && !radio.isDisabled() && hasValue(radio.value));
 	}
 }
