@@ -53,6 +53,69 @@ export default spec('form-enter', a => {
 		});
 	}
 
+	for (const formTag of ['form', 'c-form']) {
+		a.test(`${formTag} serializes numeric value attributes`, a => {
+			const form = formTag === 'form' ? document.createElement('form') : new Form();
+			form.innerHTML = '<c-input-number name="qty" value="10"></c-input-number>';
+			a.dom.append(form);
+			const input = form.firstElementChild as InputNumber;
+
+			function check(expected: number) {
+				a.equal(input.value, expected);
+				if (form instanceof Form) a.equal(form.getFormData().qty, expected);
+				else a.equal(new FormData(form).get('qty'), String(expected));
+			}
+
+			check(10);
+			input.setAttribute('value', '12.5');
+			check(12.5);
+		});
+	}
+
+	for (const value of ['abc', '1e999']) {
+		a.test(`c-form blocks initial and updated number attributes of ${value}`, a => {
+			const form = new Form();
+			form.innerHTML = `<c-input-number name="qty" value="${value}"></c-input-number>`;
+			a.dom.append(form);
+			const input = form.firstElementChild as InputNumber;
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+			function checkRecovery() {
+				a.equal(input.invalid, true);
+				form.submit();
+				a.equal(submitted.length, 0);
+				input.setAttribute('value', '0');
+				a.equal(input.invalid, false);
+				form.submit();
+				a.equalValues(submitted, [0]);
+			}
+
+			checkRecovery();
+			submitted.length = 0;
+			input.setAttribute('value', value);
+			checkRecovery();
+		});
+	}
+
+	a.test('c-form accepts blank and removed optional number attributes', a => {
+		const form = new Form();
+		const input = create(InputNumber, { name: 'qty' });
+		form.append(input);
+		a.dom.append(form);
+		let submits = 0;
+		form.addEventListener('submit', () => submits++);
+		for (const value of ['', '   ', null]) {
+			input.setAttribute('value', '5');
+			if (value === null) input.removeAttribute('value');
+			else input.setAttribute('value', value);
+			a.equal(input.value, undefined);
+			a.equal(form.getFormData().qty, undefined);
+			form.submit();
+		}
+		a.equal(submits, 3);
+	});
+
 	for (const Control of [InputNumber, InputCurrency]) {
 		a.test(`c-form keeps ${Control.name} overflow invalid across rule changes`, a => {
 			const form = new Form();

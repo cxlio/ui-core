@@ -31,7 +31,7 @@ export abstract class InputNumberBase extends NumericInput {
 
 	static {
 		component(InputNumberBase, {
-			init: [attribute('value')],
+			init: [attribute('value', { parse: parseNumber })],
 			augment: [
 				Slot,
 				$ => $.append($.inputEl),
@@ -44,11 +44,7 @@ export abstract class InputNumberBase extends NumericInput {
 							if (Number.isNaN(val)) return native ? old : '';
 							return $.formatter(val);
 						},
-						toValue: (str: string) => {
-							if (str.trim() === '') return undefined;
-							const value = Number(str);
-							return Number.isFinite(value) ? value : NaN;
-						},
+						toValue: parseNumber,
 					}),
 			],
 		});
@@ -87,6 +83,12 @@ component(InputNumber, {
 	tagName: 'c-input-number',
 	augment: [...inputTextStyles],
 });
+
+function parseNumber(str: string | null) {
+	if (!str?.trim()) return undefined;
+	const value = Number(str);
+	return Number.isFinite(value) ? value : NaN;
+}
 
 /**
  * Default formatter used for displaying numeric values.
