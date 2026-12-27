@@ -136,11 +136,14 @@ export abstract class Input extends Component {
 	 * to its initial state during form resets or when explicitly reset.
 	 */
 	defaultValue: unknown;
+	declare checked?: boolean;
+
+	private intrinsicResults?: Map<string, ValidationResult>;
+	private ruleResults?: Map<string, ValidationResult>;
 
 	/**
 	 * Getter and setter for the input's value. The specific data type and behavior depend on the child component.
 	 */
-	declare checked?: boolean;
 	abstract value: unknown;
 
 	static {
@@ -189,10 +192,10 @@ export abstract class Input extends Component {
 							return onValueUpdate(host)
 								.switchMap(() =>
 									merge(...parsed(host.value, host)).tap(
-										result => host.setValidity(result),
+										result => host.setRuleValidity(result),
 									),
 								)
-								.finalize(() => host.resetValidity());
+								.finalize(() => host.resetRules());
 						}),
 						get(host, 'value').tap(val => host.setFormValue(val)),
 						get(host, 'validationResult')
@@ -273,8 +276,14 @@ export abstract class Input extends Component {
 	}
 
 	protected resetValidity() {
-		for (const key in this.validMap) this.validMap[key] = { valid: true };
-		this.resetInvalid();
+		this.intrinsicResults = undefined;
+		this.resetRules();
+	}
+
+	protected setRuleValidity(result: ValidationResult) {
+		const key = result.key || 'invalid';
+		(this.ruleResults ??= new Map()).set(key, result);
+		return this.updateValidity(key);
 	}
 
 	protected resetInvalid() {
@@ -288,14 +297,9 @@ export abstract class Input extends Component {
 	 * This method updates the validMap and validationResult properties.
 	 */
 	protected setValidity(result: ValidationResult) {
-		this.validMap[result.key || 'invalid'] = result;
-		for (const key in this.validMap) {
-			const result = this.validMap[key];
-			if (result && !result.valid) {
-				return (this.validationResult = result);
-			}
-		}
-		this.resetInvalid();
+		const key = result.key || 'invalid';
+		(this.intrinsicResults ??= new Map()).set(key, result);
+		return this.updateValidity(key);
 	}
 
 	protected applyValidity(invalid: boolean, msg?: string) {
@@ -315,5 +319,30 @@ export abstract class Input extends Component {
 		internals(this).setFormValue(
 			val === null || val === undefined ? null : String(val),
 		);
+	}
+
+	private resetRules() {
+		this.ruleResults = undefined;
+		for (const key in this.validMap) delete this.validMap[key];
+		this.intrinsicResults?.forEach((result, key) => {
+			this.validMap[key] = result;
+		});
+		this.updateValidity();
+	}
+
+	private updateValidity(changedKey?: string) {
+		if (changedKey) {
+			const intrinsic = this.intrinsicResults?.get(changedKey);
+			const rule = this.ruleResults?.get(changedKey);
+			const result = intrinsic && !intrinsic.valid ? intrinsic : rule ?? intrinsic;
+			if (result) this.validMap[changedKey] = result;
+		}
+		for (const key in this.validMap) {
+			const result = this.validMap[key];
+			if (result && !result.valid) {
+				return (this.validationResult = result);
+			}
+		}
+		this.resetInvalid();
 	}
 }

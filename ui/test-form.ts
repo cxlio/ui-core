@@ -1,7 +1,59 @@
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputNumber, InputText, Radio, TextArea, create } from './index.js';
+import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	for (const Control of [InputNumber, InputCurrency]) {
+		a.test(`c-form keeps ${Control.name} overflow invalid across rule changes`, a => {
+			const form = new Form();
+			const input = new Control();
+			input.name = 'qty';
+			input.rules = 'required';
+			const el = input.inputEl;
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+			form.append(input);
+			a.dom.append(form);
+
+			function edit(text: string) {
+				el.focus();
+				el.value = text;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.blur();
+			}
+
+			const overflow = '9'.repeat(310);
+			edit(overflow);
+			for (const rules of ['required', 'nonZero', '']) {
+				input.rules = rules;
+				form.submit();
+				a.equal(submitted.length, 0);
+				a.equal(input.invalid, true);
+				a.equal(form.checkValidity(), false);
+				a.equal(el.value, overflow);
+			}
+
+			edit('12');
+			form.submit();
+			a.equalValues(submitted, [12]);
+
+			input.rules = [value => ({ key: 'number', valid: Number.isFinite(value) })];
+			edit(overflow);
+			input.rules = [() => ({ key: 'number', valid: true })];
+			a.equal(form.checkValidity(), false);
+			input.rules = '';
+			form.submit();
+			a.equal(submitted.length, 1);
+			edit('');
+			form.submit();
+			a.equalValues(submitted, [12, undefined]);
+
+			input.rules = 'required';
+			a.equal(form.checkValidity(), false);
+			input.rules = '';
+			a.ok(form.checkValidity());
+		});
+	}
+
 	for (const tag of ['form', 'c-form']) {
 		for (const rules of ['required', '']) {
 			a.test(`${tag} treats whitespace as an empty ${rules || 'optional'} number`, a => {

@@ -238,7 +238,7 @@ ${buildMask('.box::before')}
 				member.setFormValue(member.value);
 				member.tabIndex = member === active ? member.defaultTabIndex : -1;
 				const required = member.validMap.required;
-				if (required) member.setValidity(required, members);
+				if (required) member.setRuleValidity(required, members);
 			}
 		}
 	}
@@ -253,13 +253,13 @@ ${buildMask('.box::before')}
 		this.dispatchEvent(new Event('change', { bubbles: true }));
 	}
 
-	protected setValidity(result: ValidationResult, group = this.group()) {
+	protected setRuleValidity(result: ValidationResult, group = this.group()) {
 		if (result.key === 'required')
 			result = {
 				...result,
 				valid: group.some(radio => radio.checked && !radio.isDisabled() && hasValue(radio.value)),
 			};
-		return super.setValidity(result);
+		return super.setRuleValidity(result);
 	}
 
 	protected formDisabledCallback(disabled: boolean) {
