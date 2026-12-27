@@ -234,57 +234,60 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
-		a.test(`rejects decimal commas in optional US currency (native=${native})`, async a => {
-			const form = native ? document.createElement('form') : new Form();
-			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
-			form.append(input);
-			a.dom.append(form);
-			await frame();
-			const submitted: unknown[] = [];
-			form.addEventListener('submit', ev => {
-				ev.preventDefault();
-				submitted.push(form instanceof Form
-					? form.getFormData().amount
-					: new FormData(form).get('amount'));
-			});
+		Object.entries({ USD: '$', EUR: '€' }).forEach(([currency, symbol]) => {
+			a.test(`rejects decimal commas in optional en-US ${currency} (native=${native})`, async a => {
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+				if (currency === 'EUR') input.format = { currency };
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', ev => {
+					ev.preventDefault();
+					submitted.push(form instanceof Form
+						? form.getFormData().amount
+						: new FormData(form).get('amount'));
+				});
 
-			for (const text of [
-				'12,50', '0,99', '-12,50', '$12,5',
-				'1.234,56', '-2.500,00', '1.234,5',
-			]) {
-				input.focus();
-				enter(input, text);
-				const checkRejected = () => {
-					a.ok(Number.isNaN(input.value));
-					a.ok(input.invalid);
-					a.equal(input.inputEl.value, text);
+				for (const text of [
+					'12,50', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
+					'1.234,56', '-2.500,00', '1.234,5',
+				]) {
+					input.focus();
+					enter(input, text);
+					const checkRejected = () => {
+						a.ok(Number.isNaN(input.value));
+						a.ok(input.invalid);
+						a.equal(input.inputEl.value, text);
+						form.requestSubmit();
+						a.equal(submitted.length, 0);
+					};
+					checkRejected();
+					input.inputEl.blur();
+					checkRejected();
+
+					input.focus();
+					const grouped = text.includes('.');
+					enter(input, grouped ? `${symbol}1,234.56` : '12.50');
+					input.inputEl.blur();
+					a.ok(form.checkValidity());
 					form.requestSubmit();
-					a.equal(submitted.length, 0);
-				};
-				checkRejected();
-				input.inputEl.blur();
-				checkRejected();
+					a.equal(submitted.length, 1);
+					const expected = grouped ? 1234.56 : 12.5;
+					a.equal(submitted.pop(), native ? String(expected) : expected);
+				}
 
 				input.focus();
-				const grouped = text.includes('.');
-				enter(input, grouped ? '$1,234.56' : '12.50');
-				input.inputEl.blur();
+				for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
+				a.ok(Number.isNaN(input.value));
+				a.equal(input.inputEl.value, '1,25');
+				enter(input, '1,250');
+				a.equal(input.value, 1250);
 				a.ok(form.checkValidity());
-				form.requestSubmit();
-				a.equal(submitted.length, 1);
-				const expected = grouped ? 1234.56 : 12.5;
-				a.equal(submitted.pop(), native ? String(expected) : expected);
-			}
-
-			input.focus();
-			for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
-			a.ok(Number.isNaN(input.value));
-			a.equal(input.inputEl.value, '1,25');
-			enter(input, '1,250');
-			a.equal(input.value, 1250);
-			a.ok(form.checkValidity());
-			enter(input, '$1,234.56');
-			a.equal(input.value, 1234.56);
+				enter(input, `${symbol}1,234.56`);
+				a.equal(input.value, 1234.56);
+			});
 		});
 
 		[false, true].forEach(required => {

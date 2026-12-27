@@ -218,7 +218,6 @@ export class InputCurrency extends NumericInput {
 							).length > 1) return NaN;
 							value = value.replace(currencyToken, '');
 							if (locale.localeName === 'en-US' && decimal === '.' &&
-								($.format?.currency ?? locale.currencyCode).toUpperCase() === 'USD' &&
 								/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(value)) return NaN;
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
 								compact ??= compactPattern(
