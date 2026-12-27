@@ -141,14 +141,18 @@ export class InputCurrency extends NumericInput {
 						}).formatToParts(number);
 
 					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
+					let editRevision = 0;
 					const settings = merge(
-						getLocale($).tap(value => {
+						getLocale($).filter(value => value !== locale).tap(value => {
 							locale = value;
 							updateSymbols();
 						}),
 						get($, 'format').tap(updateSymbols),
 						get($, 'hidesymbol'),
-					).raf();
+					)
+						.map(() => editRevision)
+						.raf()
+						.filter(revision => revision === editRevision);
 
 					return $valueProxy({
 						host: $,
@@ -171,6 +175,7 @@ export class InputCurrency extends NumericInput {
 								.join('');
 						},
 						toValue: value => {
+							if ($.inputEl.matches(':focus')) editRevision++;
 							const number = normalizeNumber(
 								asciiDigits(value),
 								value.includes(decimal) || locale.decimalSeparator === group

@@ -597,6 +597,42 @@ export default spec('input-currency', a => {
 		}
 	});
 
+	a.testElement('keeps a decimal entered before the first formatting frame', async a => {
+		const input = create(InputCurrency, {
+			locale: 'en',
+			format: { notation: 'compact' },
+			value: 1234,
+		});
+		a.dom.append(input);
+		input.focus();
+		enter(input, '1234.');
+		await frame();
+		a.equal(input.inputEl.value, '1234.');
+		a.equal(input.selectionStart, 5);
+		a.equal(input.selectionEnd, 5);
+		input.inputEl.setRangeText('5');
+		input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		a.equal(input.value, 1234.5);
+		input.inputEl.blur();
+		a.equal(input.inputValue, new Intl.NumberFormat('en', {
+			style: 'currency', currency: 'USD', notation: 'compact',
+		}).format(1234.5));
+	});
+
+	a.testElement('only applies settings newer than the focused edit', async a => {
+		const input = create(InputCurrency, { locale: 'en', value: 12 });
+		a.dom.append(input);
+		await frame();
+		input.focus();
+		input.hidesymbol = true;
+		enter(input, '12.');
+		await frame();
+		a.equal(input.inputValue, '12.');
+		input.hidesymbol = false;
+		await frame();
+		a.equal(input.inputValue, '$12.00');
+	});
+
 	a.testElement('preserves editing text and cursor, then formats on blur', async a => {
 		const input = create(InputCurrency, { locale: 'en', value: 12.5 });
 		a.dom.append(input);
