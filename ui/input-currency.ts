@@ -75,97 +75,111 @@ export class InputCurrency extends InputTextBase {
 
 	/** The native input used for text entry. */
 	readonly inputEl: HTMLInputElement = create('input', { className: 'input' });
-}
 
-component(InputCurrency, {
-	tagName: 'c-input-currency',
-	init: [
-		numberAttribute('value'),
-		attribute('locale'),
-		property('format'),
-		attribute('hidesymbol'),
-	],
-	augment: [
-		...inputTextBase,
-		$ => $.append($.inputEl),
-		$ => {
-			let locale = content.locale.value;
-			let minusSign = '-';
-			let decimal = locale.decimalSeparator;
-			let group: string | undefined;
-			const digits = new Map<string, string>();
-			const asciiDigits = (text: string) =>
-				digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
-			function updateSymbols() {
-				const parts = new Intl.NumberFormat(locale.localeName, {
-					numberingSystem: $.format?.numberingSystem,
-					useGrouping: $.format?.useGrouping,
-					style: 'currency',
-					currency: $.format?.currency ?? locale.currencyCode,
-					minimumFractionDigits: 1,
-				}).formatToParts(-9876543210.5);
-				decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
-				group = parts.find(part => part.type === 'group')?.value;
-				minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
-				const integer = parts
-					.filter(part => part.type === 'integer')
-					.map(part => part.value)
-					.join('');
-				digits.clear();
-				if (integer && integer !== '9876543210') {
-					let digit = 9;
-					for (const ch of integer) digits.set(ch, String(digit--));
-				}
-			}
+	static {
+		component(InputCurrency, {
+			tagName: 'c-input-currency',
+			init: [
+				numberAttribute('value'),
+				attribute('locale'),
+				property('format'),
+				attribute('hidesymbol'),
+			],
+			augment: [
+				...inputTextBase,
+				$ => $.append($.inputEl),
+				$ =>
+					get($, 'value').tap(value => {
+						if ($.validMap.number?.valid !== false) return;
+						if (value === undefined || Number.isFinite(value))
+							$.setValidity({ key: 'number', valid: true });
+					}),
+				$ => {
+					let locale = content.locale.value;
+					let minusSign = '-';
+					let decimal = locale.decimalSeparator;
+					let group: string | undefined;
+					const digits = new Map<string, string>();
+					const asciiDigits = (text: string) =>
+						digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
+					function updateSymbols() {
+						const parts = new Intl.NumberFormat(locale.localeName, {
+							numberingSystem: $.format?.numberingSystem,
+							useGrouping: $.format?.useGrouping,
+							style: 'currency',
+							currency: $.format?.currency ?? locale.currencyCode,
+							minimumFractionDigits: 1,
+						}).formatToParts(-9876543210.5);
+						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
+						group = parts.find(part => part.type === 'group')?.value;
+						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
+						const integer = parts
+							.filter(part => part.type === 'integer')
+							.map(part => part.value)
+							.join('');
+						digits.clear();
+						if (integer && integer !== '9876543210') {
+							let digit = 9;
+							for (const ch of integer) digits.set(ch, String(digit--));
+						}
+					}
 
-			const format = (number: number, notation = $.format?.notation) =>
-				new Intl.NumberFormat(locale.localeName, {
-					currency: locale.currencyCode,
-					...$.format,
-					notation,
-					style: 'currency',
-				}).formatToParts(number);
+					const format = (number: number, notation = $.format?.notation) =>
+						new Intl.NumberFormat(locale.localeName, {
+							currency: locale.currencyCode,
+							...$.format,
+							notation,
+							style: 'currency',
+						}).formatToParts(number);
 
-			return $valueProxy({
-				host: $,
-				input: $.inputEl,
-				get formatFocusedUpdates() {
-					return ($.format?.notation ?? 'standard') === 'standard';
-				},
-				toText: number =>
-					number === undefined || isNaN(number)
-						? ''
-						: format(number)
+					return $valueProxy({
+						host: $,
+						input: $.inputEl,
+						get formatFocusedUpdates() {
+							return ($.format?.notation ?? 'standard') === 'standard';
+						},
+						toText: (number, old) => {
+							if (number === undefined) return '';
+							if (Number.isNaN(number))
+								return $.validMap.number?.valid === false ? old : '';
+							return format(number)
 								.filter(part => !$.hidesymbol || part.type !== 'currency')
 								.map(part => part.value)
-								.join(''),
-				toValue: value => {
-					const number = normalizeNumber(
-						asciiDigits(value),
-						value.includes(decimal) || locale.decimalSeparator === group
-							? decimal
-							: locale.decimalSeparator,
-						minusSign,
-					);
-					if (number === undefined) return undefined;
+								.join('');
+						},
+						toValue: value => {
+							const number = normalizeNumber(
+								asciiDigits(value),
+								value.includes(decimal) || locale.decimalSeparator === group
+									? decimal
+									: locale.decimalSeparator,
+								minusSign,
+							);
+							if (number === undefined) return undefined;
+							if (!Number.isFinite(number)) {
+								$.setValidity({ key: 'number', valid: false });
+								return NaN;
+							}
 
-					const result = format(number, 'standard')
-						.filter(part =>
-							['integer', 'fraction', 'decimal'].includes(part.type),
-						)
-						.map(part => (part.type === 'decimal' ? '.' : part.value))
-						.join('');
-					return Math.sign(number) * parseFloat(asciiDigits(result));
+							const result = format(number, 'standard')
+								.filter(part =>
+									['integer', 'fraction', 'decimal'].includes(part.type),
+								)
+								.map(part => (part.type === 'decimal' ? '.' : part.value))
+								.join('');
+							return Math.sign(number) * parseFloat(asciiDigits(result));
+						},
+						update: merge(
+							getLocale($).tap(value => {
+								locale = value;
+								updateSymbols();
+							}),
+							get($, 'format').tap(updateSymbols),
+							get($, 'hidesymbol'),
+						).raf(),
+					});
 				},
-				update: merge(
-					getLocale($).tap(value => {
-						locale = value;
-						updateSymbols();
-					}),
-					get($, 'format').tap(updateSymbols),
-					get($, 'hidesymbol'),
-				).raf(),
-			});
-		},
-	],
-});
+			],
+		});
+	}
+}

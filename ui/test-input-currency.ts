@@ -34,6 +34,60 @@ export default spec('input-currency', a => {
 		else delete content.registeredLocales.fr;
 	});
 
+	for (const sign of ['', '-']) {
+		a.test(`blocks ${sign || '+'} currency overflow until corrected`, async a => {
+			const form = new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			form.append(input);
+			a.dom.append(form);
+			await frame();
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().amount));
+			const overflow = sign + '9'.repeat(310);
+			input.focus();
+			enter(input, overflow);
+			enter(input, overflow, 'change');
+			a.equal(input.inputEl.value, overflow);
+			input.inputEl.blur();
+			form.submit();
+			a.equal(submitted.length, 0);
+			a.equal(input.invalid, true);
+			a.equal(input.inputEl.value, overflow);
+
+			input.focus();
+			enter(input, '12.34');
+			input.inputEl.blur();
+			a.equal(input.invalid, false);
+			form.submit();
+			a.equal(submitted.length, 1);
+			a.equal(submitted[0], 12.34);
+		});
+	}
+
+	a.test('clears overflow on optional blank or form replacement', async a => {
+		const form = new Form();
+		const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+		form.append(input);
+		a.dom.append(form);
+		await frame();
+		input.focus();
+		enter(input, '9'.repeat(310));
+		a.equal(input.invalid, true);
+		enter(input, '');
+		input.inputEl.blur();
+		a.equal(input.invalid, false);
+		a.equal(input.value, undefined);
+		a.equal(input.inputEl.value, '');
+
+		input.focus();
+		enter(input, '9'.repeat(310));
+		a.equal(input.invalid, true);
+		form.setFormData({ amount: 42 });
+		a.equal(input.invalid, false);
+		a.equal(input.value, 42);
+		a.equal(input.inputEl.value, '$42.00');
+	});
+
 	a.test('accepts a registered decimal only when it is not active grouping', async a => {
 		const previous = content.registeredLocales.de;
 		content.register({
