@@ -248,7 +248,10 @@ export default spec('input-currency', a => {
 					: new FormData(form).get('amount'));
 			});
 
-			for (const text of ['12,50', '0,99', '-12,50', '$12,5']) {
+			for (const text of [
+				'12,50', '0,99', '-12,50', '$12,5',
+				'1.234,56', '-2.500,00', '1.234,5',
+			]) {
 				input.focus();
 				enter(input, text);
 				const checkRejected = () => {
@@ -263,12 +266,14 @@ export default spec('input-currency', a => {
 				checkRejected();
 
 				input.focus();
-				enter(input, '12.50');
+				const grouped = text.includes('.');
+				enter(input, grouped ? '$1,234.56' : '12.50');
 				input.inputEl.blur();
 				a.ok(form.checkValidity());
 				form.requestSubmit();
 				a.equal(submitted.length, 1);
-				a.equal(submitted.pop(), native ? '12.5' : 12.5);
+				const expected = grouped ? 1234.56 : 12.5;
+				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
 
 			input.focus();
