@@ -173,6 +173,75 @@ export default spec('input-currency', a => {
 			}
 		});
 
+		a.testElement(`preserves trailing minus signs in ${native ? 'native' : 'custom'} forms`, async a => {
+			const previous = content.registeredLocales.fy;
+			const NumberFormat = Intl.NumberFormat;
+			content.register({
+				...content.locale.value,
+				name: 'fy' as LocaleName,
+				localeName: 'fy-NL',
+				decimalSeparator: ',',
+				currencyCode: 'EUR',
+			});
+			try {
+				if (!NumberFormat.supportedLocalesOf('fy-NL').length) {
+					Intl.NumberFormat = new Proxy(NumberFormat, {
+						construct(target, args: ConstructorParameters<typeof NumberFormat>) {
+							if (args[0] !== 'fy-NL') return new target(...args);
+							const formatter = new target('nl-NL', args[1]);
+							if (args[1]?.signDisplay === 'never' || args[1]?.currencySign === 'accounting')
+								return formatter;
+							const parts = formatter.formatToParts.bind(formatter);
+							formatter.formatToParts = value => {
+								if (typeof value !== 'number' || value >= 0) return parts(value ?? NaN);
+								return [...parts(-value), { type: 'minusSign', value: '-' }];
+							};
+							return formatter;
+						},
+					});
+				}
+				const formatter = new Intl.NumberFormat('fy-NL', { style: 'currency', currency: 'EUR' });
+				const display = (amount: number) =>
+					formatter.formatToParts(amount).map(part => part.value).join('');
+				const negative = display(-123.45);
+				a.ok(negative.endsWith('-'));
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'fy', name: 'amount' });
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				for (const [text, amount] of [
+					[negative, -123.45],
+					[negative.replace('123', '678'), -678.45],
+					[display(678.45), 678.45],
+				] as const) {
+					input.focus();
+					enter(input, text);
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, text);
+					input.inputEl.blur();
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, display(amount));
+					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+					else a.equal(new FormData(form).get('amount'), String(amount));
+				}
+				for (const format of [{ signDisplay: 'never' }, { currencySign: 'accounting' }] as const) {
+					input.format = format;
+					await frame();
+					input.focus();
+					enter(input, negative);
+					a.equal(input.value, 123.45);
+					input.inputEl.blur();
+					if (form instanceof Form) a.equal(form.getFormData().amount, 123.45);
+					else a.equal(new FormData(form).get('amount'), '123.45');
+				}
+			} finally {
+				Intl.NumberFormat = NumberFormat;
+				if (previous) content.register(previous);
+				else delete content.registeredLocales.fy;
+			}
+		});
+
 		a.testElement(`preserves Persian accounting signs in ${native ? 'native' : 'custom'} forms`, async a => {
 			const previous = content.registeredLocales.fa;
 			content.register({

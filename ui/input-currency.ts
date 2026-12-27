@@ -17,7 +17,12 @@ declare module './component.js' {
 	}
 }
 
-function normalizeNumber(value: string, decimalSeparator: string, minusSign: string) {
+function normalizeNumber(
+	value: string,
+	decimalSeparator: string,
+	minusSign: string,
+	trailingMinus: boolean,
+) {
 	const text = value.replace(/\p{Bidi_Control}/gu, '').trim().replaceAll(minusSign, '-');
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
@@ -27,7 +32,7 @@ function normalizeNumber(value: string, decimalSeparator: string, minusSign: str
 		.replace(/^([^.]*\.[^.]*)\./, '$1');
 	const number = parseFloat(normalized);
 	if (isNaN(number)) return undefined;
-	return text.startsWith('(') && text.endsWith(')')
+	return (trailingMinus && text.endsWith('-')) || (text.startsWith('(') && text.endsWith(')'))
 		? -Math.abs(number)
 		: number;
 }
@@ -97,6 +102,7 @@ export class InputCurrency extends InputTextBase {
 				$ => {
 					let locale = content.locale.value;
 					let minusSign = '-';
+					let trailingMinus = false;
 					let decimal = locale.decimalSeparator;
 					let group: string | undefined;
 					const digits = new Map<string, string>();
@@ -108,11 +114,17 @@ export class InputCurrency extends InputTextBase {
 							useGrouping: $.format?.useGrouping,
 							style: 'currency',
 							currency: $.format?.currency ?? locale.currencyCode,
+							currencyDisplay: $.format?.currencyDisplay,
 							minimumFractionDigits: 1,
 						}).formatToParts(-9876543210.5);
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
+						const signParts = $.format?.currencySign || $.format?.signDisplay
+							? format(-1, 'standard')
+							: parts;
+						trailingMinus = signParts.findIndex(part => part.type === 'minusSign')
+							> signParts.findIndex(part => part.type === 'integer');
 						const integer = parts
 							.filter(part => part.type === 'integer')
 							.map(part => part.value)
@@ -154,6 +166,7 @@ export class InputCurrency extends InputTextBase {
 									? decimal
 									: locale.decimalSeparator,
 								minusSign,
+								trailingMinus,
 							);
 							if (number === undefined) return undefined;
 							if (!Number.isFinite(number)) {
