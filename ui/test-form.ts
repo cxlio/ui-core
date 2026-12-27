@@ -479,7 +479,62 @@ export default spec('form-enter', a => {
 		a.equal(box.checked, true);
 	});
 
+	a.test('reconcile a detached member once when the array option registers', a => {
+		const form = new Form();
+		a.dom.append(form);
+		const value = ['a'];
+		const member = create(Checkbox, { name: 'x', value: 'a' });
+		const array = create(Checkbox, { name: 'x', value });
+		form.setFormData({ x: value });
+		form.append(member);
+		a.equal(member.checked, true);
+		member.remove();
+		form.append(array, member);
+		a.equal(array.checked, true);
+		a.equal(member.checked, false);
+		member.checked = true;
+		member.remove();
+		form.append(member);
+		a.equal(member.checked, true);
+	});
+
 	for (const timing of ['before', 'after']) {
+		for (const order of ['first', 'last']) {
+			a.test(`restore array option ${order} ${timing} registration`, a => {
+				const form = new Form();
+				a.dom.append(form);
+				const value = ['a', 'b'];
+				const option = (value: Checkbox['value']) => create(Checkbox, { name: 'x', value });
+				const array = option(value);
+				const first = option('a');
+				const second = option('b');
+				const boxes = [array, first, second];
+				const ordered = order === 'first' ? boxes : [first, second, array];
+				array.checked = true;
+				form.append(...ordered);
+				const saved = form.getFormData();
+
+				function load(data: Record<string, unknown>, expected: boolean[]) {
+					if (timing === 'before') form.replaceChildren();
+					form.setFormData(data);
+					if (timing === 'before') form.append(...ordered);
+					a.equalValues(boxes.map(box => box.checked), expected);
+					a.equal(array.value, value);
+				}
+
+				array.checked = false;
+				load(saved, [true, false, false]);
+				a.equal(form.getFormData().x, value);
+				load({ x: [...value] }, [false, true, true]);
+				array.checked = true;
+				second.checked = false;
+				const mixed = form.getFormData();
+				load({ x: [] }, [false, false, false]);
+				load(mixed, [true, true, false]);
+				load(saved, [true, false, false]);
+			});
+		}
+
 		a.test(`round-trip checkbox selections ${timing} registration`, a => {
 			const form = new Form();
 			a.dom.append(form);

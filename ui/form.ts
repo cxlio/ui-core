@@ -31,21 +31,6 @@ export function findForm(host: HTMLElement) {
 	}
 }
 
-function populate(input: Input, value: Input['value'], load: symbol, first = true) {
-	const name = input.name;
-	if (name === undefined) return;
-	if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
-		if (name)
-			input.checked =
-				(value !== undefined && input.value === value) ||
-				(input.localName === 'c-checkbox' &&
-					Array.isArray(value) &&
-					value.includes(input.value));
-	} else if (first) input.value = value;
-	else return;
-	appliedLoads.set(input, { load, name });
-}
-
 function isImplicitSubmit(event: KeyboardEvent, form: Form) {
 	if (event.defaultPrevented || event.isComposing) return false;
 	const path = event.composedPath();
@@ -109,6 +94,7 @@ export class Form extends Component {
 
 	protected initialValue?: FormValue;
 	#load = Symbol();
+	#arrayMatches = new Map<string, 'exact' | 'member'>();
 
 	static {
 		component(Form, {
@@ -148,9 +134,12 @@ export class Form extends Component {
 						const name = target.name;
 						const value = host.initialValue;
 						const applied = appliedLoads.get(target);
-						if (applied?.load === host.#load && applied.name === name) return;
+						if (applied?.load === host.#load && applied.name === name) {
+							if (host.#arrayMatches.get(name) === 'exact') host.#clearMembership(target, name);
+							return;
+						}
 						if (value && name && name in value)
-							populate(target, value[name], host.#load);
+							host.#populate(target, value[name]);
 						else if (applied && applied.load !== host.#load)
 							appliedLoads.delete(target);
 					}),
@@ -222,11 +211,21 @@ export class Form extends Component {
 	setFormData(data: FormValue) {
 		this.initialValue = data;
 		this.#load = Symbol();
+		this.#arrayMatches.clear();
 		for (const key in data) {
+			const value = data[key];
+			if (Array.isArray(value)) {
+				for (const el of this.elements) {
+					if (el.name === key && el.localName === 'c-checkbox' && el.value === value) {
+						this.#arrayMatches.set(key, 'exact');
+						break;
+					}
+				}
+			}
 			let first = true;
 			for (const el of this.elements) {
 				if (el.name !== key) continue;
-				populate(el, data[key], this.#load, first);
+				this.#populate(el, value, first);
 				first = false;
 			}
 		}
@@ -259,5 +258,37 @@ export class Form extends Component {
 			result[name] = group.map(el => el.value);
 		}
 		return result;
+	}
+
+	#clearMembership(input: Input, name: string) {
+		const applied = appliedLoads.get(input);
+		if (applied?.load === this.#load && applied.name === name && applied.member) {
+			applied.member = false;
+			input.checked = false;
+		}
+	}
+
+	#populate(input: Input, value: Input['value'], first = true) {
+		const name = input.name;
+		if (name === undefined) return;
+		let member = false;
+		if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
+			const exact = value !== undefined && input.value === value;
+			if (name && input.localName === 'c-checkbox' && Array.isArray(value)) {
+				const match = this.#arrayMatches.get(name);
+				if (exact) {
+					this.#arrayMatches.set(name, 'exact');
+					if (match === 'member')
+						for (const sibling of this.elements)
+							if (sibling.name === name) this.#clearMembership(sibling, name);
+				} else if (match !== 'exact' && value.includes(input.value)) {
+					member = true;
+					this.#arrayMatches.set(name, 'member');
+				}
+			}
+			if (name) input.checked = exact || member;
+		} else if (first) input.value = value;
+		else return;
+		appliedLoads.set(input, { load: this.#load, name, member });
 	}
 }
