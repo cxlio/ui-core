@@ -339,6 +339,30 @@ export default spec('form-enter', a => {
 		a.equal(source.getFormData().x, 13);
 	});
 
+	a.test('setFormData reads getters only when a matching control exists', a => {
+		const form = new Form();
+		const input = create(InputText, { name: 'x' });
+		form.append(input);
+		a.dom.append(form);
+		let reads = 0;
+		form.setFormData({
+			get absent() {
+				throw new Error('Unmatched getter read');
+			},
+			x: 'Ada',
+			get y() {
+				reads++;
+				return 'Eve';
+			},
+		});
+		a.equal(input.value, 'Ada');
+		a.equal(reads, 0);
+		const late = create(InputText, { name: 'y' });
+		form.append(late);
+		a.equal(late.value, 'Eve');
+		a.equal(reads, 1);
+	});
+
 	a.test('same-form moves preserve edits until the next load', a => {
 		const form = new Form();
 		const input = create(InputText, { name: 'x' });

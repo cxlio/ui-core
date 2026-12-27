@@ -213,18 +213,21 @@ export class Form extends Component {
 		this.#load = Symbol();
 		this.#arrayMatches.clear();
 		for (const key in data) {
-			const value = data[key];
-			if (Array.isArray(value)) {
-				for (const el of this.elements) {
-					if (el.name === key && el.localName === 'c-checkbox' && el.value === value) {
-						this.#arrayMatches.set(key, 'exact');
-						break;
-					}
-				}
-			}
 			let first = true;
+			let value: unknown;
 			for (const el of this.elements) {
 				if (el.name !== key) continue;
+				if (first) {
+					value = data[key];
+					if (Array.isArray(value)) {
+						for (const option of this.elements) {
+							if (option.name === key && option.localName === 'c-checkbox' && option.value === value) {
+								this.#arrayMatches.set(key, 'exact');
+								break;
+							}
+						}
+					}
+				}
 				this.#populate(el, value, first);
 				first = false;
 			}
