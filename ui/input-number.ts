@@ -40,8 +40,8 @@ export abstract class InputNumberBase extends NumericInput {
 						host: $,
 						input: $.inputEl,
 						formatFocusedUpdates: true,
-						toText: (val: number | undefined, old: string) => {
-							if (val !== undefined && isNaN(val)) return old;
+						toText: (val, old, native) => {
+							if (Number.isNaN(val)) return native ? old : '';
 							return $.formatter(val);
 						},
 						toValue: (str: string) => {

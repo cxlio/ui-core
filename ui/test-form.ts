@@ -189,6 +189,34 @@ export default spec('form-enter', a => {
 		}
 	}
 
+	for (const focused of [false, true]) {
+		a.test(`programmatic NaN clears number text (focused: ${focused})`, a => {
+			const form = new Form();
+			const input = create(InputNumber, { name: 'qty' });
+			const el = input.inputEl;
+			input.formatter = value => value?.toFixed(2) ?? '';
+			form.append(input);
+			a.dom.append(form);
+
+			for (const direct of [false, true]) {
+				input.value = 123;
+				if (focused) el.focus();
+				a.equal(el.value, '123.00');
+				if (direct) input.value = NaN;
+				else form.setFormData({ qty: NaN });
+				a.equal(el.value, '');
+				a.equal(input.inputValue, '');
+				el.dispatchEvent(new Event('change', { bubbles: true }));
+				el.blur();
+				a.ok(Number.isNaN(input.value));
+				a.equal(form.checkValidity(), false);
+				form.setFormData({ qty: 0 });
+				a.equal(el.value, '0.00');
+				a.ok(form.checkValidity());
+			}
+		});
+	}
+
 	for (const text of ['1e309', '-1e309', 'Infinity', '-Infinity']) {
 		a.test(`c-form blocks ${text} until corrected`, a => {
 			const form = new Form();
