@@ -119,6 +119,7 @@ export class InputCurrency extends NumericInput {
 					let locale = content.locale.value;
 					let currencyToken = '';
 					let compact: RegExp | undefined;
+					let exponent = 'E';
 					let minusSign = '-';
 					let trailingMinus = false;
 					let decimal = locale.decimalSeparator;
@@ -154,6 +155,9 @@ export class InputCurrency extends NumericInput {
 							let digit = 9;
 							for (const ch of integer) digits.set(ch, String(digit--));
 						}
+						const separator = format(1000, 'scientific')
+							.find(part => part.type === 'exponentSeparator');
+						exponent = asciiDigits(separator?.value ?? 'E');
 					}
 
 					const format = (number: number, notation = $.format?.notation) =>
@@ -209,7 +213,7 @@ export class InputCurrency extends NumericInput {
 								if (compact.test(value)) return NaN;
 							}
 							const number = normalizeNumber(
-								value,
+								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
 								value.includes(decimal) || locale.decimalSeparator === group
 									? decimal
 									: locale.decimalSeparator,

@@ -282,6 +282,58 @@ export default spec('input-currency', a => {
 			});
 		});
 
+		([
+			['sv', 'sv-SE', 'SEK', ','],
+			['ar', 'ar-EG-u-nu-arab', 'EGP', '٫'],
+		] as const).forEach(([locale, localeName, currency, decimalSeparator]) => {
+			a.test(`rejects ${locale} exponent pastes in ${native ? 'native' : 'custom'} forms`, async a => {
+				const previous = content.registeredLocales[locale];
+				content.register({
+					...content.locale.value,
+					name: locale as LocaleName,
+					localeName,
+					currencyCode: currency,
+					decimalSeparator,
+				});
+				try {
+					const form = native ? document.createElement('form') : new Form();
+					const input = create(InputCurrency, { locale, name: 'amount' });
+					form.append(input);
+					a.dom.append(form);
+					await frame();
+					const submitted: unknown[] = [];
+					form.addEventListener('submit', ev => {
+						ev.preventDefault();
+						submitted.push(form instanceof Form
+							? form.getFormData().amount
+							: new FormData(form).get('amount'));
+					});
+					const display = (notation: Intl.NumberFormatOptions['notation']) =>
+						new Intl.NumberFormat(localeName, { style: 'currency', currency, notation }).format(12000);
+					for (const notation of ['scientific', 'engineering'] as const) {
+						const text = display(notation);
+						input.focus();
+						enter(input, text);
+						input.inputEl.blur();
+						a.equal(input.inputEl.value, text);
+						a.equal(form.checkValidity(), false);
+						form.requestSubmit();
+						a.equal(submitted.length, 0);
+
+						input.focus();
+						enter(input, display('standard'));
+						input.inputEl.blur();
+						a.ok(form.checkValidity());
+						form.requestSubmit();
+						a.equal(submitted.pop(), native ? '12000' : 12000);
+					}
+				} finally {
+					if (previous) content.register(previous);
+					else delete content.registeredLocales[locale];
+				}
+			});
+		});
+
 		for (const notation of ['compact', 'scientific', 'engineering'] as const) {
 			a.testElement(`preserves ${notation} amounts in ${native ? 'native' : 'custom'} forms`, async a => {
 				const form = native ? document.createElement('form') : new Form();
