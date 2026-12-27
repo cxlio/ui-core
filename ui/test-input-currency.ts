@@ -652,6 +652,9 @@ export default spec('input-currency', a => {
 				form.append(input);
 				a.dom.append(form);
 				await frame();
+				enter(input, '100 kr - 200 kr');
+				a.ok(Number.isNaN(input.value));
+				a.equal(form.checkValidity(), false);
 				for (const amount of [-1234.56, 1234.56]) {
 					const text = formatter.format(amount);
 					enter(input, text);
@@ -997,6 +1000,9 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, multiple, single, expected] of [
+					['en', '$100 - $200', '$200', 200],
+					['en', '$100-$200', '$200', 200],
+					['de', '100 € - 200 €', '200 €', 200],
 					['en', '$100 – $200', '$200', 200],
 					['de', '100–200 €', '200 €', 200],
 					['en', '$125\t$300', '\t$125\t', 125],
@@ -1058,6 +1064,7 @@ export default spec('input-currency', a => {
 
 			for (const [text, amount] of [
 				['−$1,234.56', -1234.56],
+				['-$100', -100],
 				['-$1,234.56', -1234.56],
 				['$1,234.56', 1234.56],
 			] as const) {
@@ -1066,7 +1073,7 @@ export default spec('input-currency', a => {
 				check(amount);
 				input.inputEl.blur();
 				check(amount);
-				a.equal(input.inputEl.value, amount < 0 ? '-$1,234.56' : '$1,234.56');
+				a.equal(input.inputEl.value, amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 			}
 		});
 

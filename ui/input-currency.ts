@@ -209,7 +209,12 @@ export class InputCurrency extends NumericInput {
 						},
 						toValue: value => {
 							if ($.inputEl.matches(':focus')) editRevision++;
-							value = asciiDigits(value.replace(currencyToken, ''));
+							value = asciiDigits(value);
+							if (value.includes('-') && value.split('-').filter(
+								part => /\d/.test(part) &&
+									(/\p{Sc}/u.test(part) || (currencyToken && part.includes(currencyToken))),
+							).length > 1) return NaN;
+							value = value.replace(currencyToken, '');
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
 								compact ??= compactPattern(
 									locale.localeName,
