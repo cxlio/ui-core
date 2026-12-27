@@ -144,6 +144,11 @@ export class InputCurrency extends InputTextBase {
 							style: 'currency',
 						}).formatToParts(number);
 
+					function invalidNumber() {
+						$.setValidity({ key: 'number', valid: false });
+						return NaN;
+					}
+
 					return $valueProxy({
 						host: $,
 						input: $.inputEl,
@@ -169,10 +174,7 @@ export class InputCurrency extends InputTextBase {
 								trailingMinus,
 							);
 							if (number === undefined) return undefined;
-							if (!Number.isFinite(number)) {
-								$.setValidity({ key: 'number', valid: false });
-								return NaN;
-							}
+							if (!Number.isFinite(number)) return invalidNumber();
 
 							const result = format(number, 'standard')
 								.filter(part =>
@@ -180,7 +182,8 @@ export class InputCurrency extends InputTextBase {
 								)
 								.map(part => (part.type === 'decimal' ? '.' : part.value))
 								.join('');
-							return Math.sign(number) * parseFloat(asciiDigits(result));
+							const amount = Math.sign(number) * parseFloat(asciiDigits(result));
+							return Number.isFinite(amount) ? amount : invalidNumber();
 						},
 						update: merge(
 							getLocale($).tap(value => {

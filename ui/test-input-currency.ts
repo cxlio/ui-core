@@ -34,16 +34,25 @@ export default spec('input-currency', a => {
 		else delete content.registeredLocales.fr;
 	});
 
-	for (const sign of ['', '-']) {
-		a.test(`blocks ${sign || '+'} currency overflow until corrected`, async a => {
+	const cases = ['', '-'].flatMap(sign => [
+		{ sign, overflow: sign + '9'.repeat(310), format: undefined, expected: 12.34 },
+		{
+			sign,
+			overflow: sign + '17' + '0'.repeat(307),
+			format: { maximumSignificantDigits: 1 },
+			expected: 10,
+		},
+	]);
+	for (const { sign, overflow, format, expected } of cases) {
+		const mode = format ? 'rounded' : 'direct';
+		a.test(`blocks ${sign || '+'} ${mode} currency overflow until corrected`, async a => {
 			const form = new Form();
-			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			const input = create(InputCurrency, { locale: 'en', name: 'amount', format });
 			form.append(input);
 			a.dom.append(form);
 			await frame();
 			const submitted: unknown[] = [];
 			form.addEventListener('submit', () => submitted.push(form.getFormData().amount));
-			const overflow = sign + '9'.repeat(310);
 			input.focus();
 			enter(input, overflow);
 			enter(input, overflow, 'change');
@@ -60,7 +69,7 @@ export default spec('input-currency', a => {
 			a.equal(input.invalid, false);
 			form.submit();
 			a.equal(submitted.length, 1);
-			a.equal(submitted[0], 12.34);
+			a.equal(submitted[0], expected);
 		});
 	}
 
