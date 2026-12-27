@@ -1065,6 +1065,11 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, multiple, single, expected] of [
+					['en', '$100 - 200', '-$100', -100],
+					['en', '100-$200', '$200', 200],
+					['de', '100-200 €', '200 €', 200],
+					['en', '$100 — $200', '$200', 200],
+					['de', '100—200 €', '200 €', 200],
 					['en', '$100 - $200', '$200', 200],
 					['en', '$100-$200', '$200', 200],
 					['de', '100 € - 200 €', '200 €', 200],
@@ -1088,6 +1093,7 @@ export default spec('input-currency', a => {
 					});
 					const checkRejected = () => {
 						a.ok(Number.isNaN(input.value));
+						a.equal(input.inputEl.value, multiple);
 						a.ok(input.invalid);
 						a.equal(form.checkValidity(), false);
 						form.requestSubmit();
@@ -1103,6 +1109,10 @@ export default spec('input-currency', a => {
 					input.focus();
 					enter(input, single);
 					input.inputEl.blur();
+					a.equal(input.inputEl.value, new Intl.NumberFormat(
+						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR' }[locale],
+						{ style: 'currency', currency: locale === 'en' ? 'USD' : 'EUR' },
+					).format(expected));
 					a.ok(form.checkValidity());
 					form.requestSubmit();
 					a.equal(submitted.length, 1);

@@ -46,7 +46,6 @@ function normalizeNumber(
 		.trim()
 		.replace(/^−/, '-')
 		.replaceAll(minusSign, '-');
-	if (/\d[^\d–\t]*[–\t]\D*\d/.test(text)) return NaN;
 	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
@@ -212,10 +211,9 @@ export class InputCurrency extends NumericInput {
 						toValue: value => {
 							if ($.inputEl.matches(':focus')) editRevision++;
 							value = asciiDigits(value);
-							if (value.includes('-') && value.split('-').filter(
-								part => /\d/.test(part) &&
-									(/\p{Sc}/u.test(part) || (currencyToken && part.includes(currencyToken))),
-							).length > 1) return NaN;
+							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
+							if (/\d[^\d-]*-\D*\d/.test(value) &&
+								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)))) return NaN;
 							value = value.replace(currencyToken, '');
 							if (locale.localeName === 'en-US' && decimal === '.' &&
 								/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(value)) return NaN;
