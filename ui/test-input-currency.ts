@@ -34,6 +34,41 @@ export default spec('input-currency', a => {
 		else delete content.registeredLocales.fr;
 	});
 
+	for (const [mode, rules] of Object.entries({ required: 'required', optional: '' })) {
+		for (const [kind, blank] of Object.entries({ empty: '', whitespace: '   ' })) {
+			a.test(`${kind} attributes leave ${mode} currency blank`, async a => {
+				const form = new Form();
+				form.innerHTML = `<c-input-currency locale="en" name="amount" rules="${rules}" value="${blank}"></c-input-currency>`;
+				a.dom.append(form);
+				const input = form.firstElementChild as InputCurrency;
+				let submits = 0;
+				form.addEventListener('submit', () => submits++);
+
+				async function check(value?: number, display = '') {
+					await frame();
+					const invalid = !!rules && value === undefined;
+					a.equal(input.value, value);
+					a.equal(input.inputEl.value, display);
+					a.equal(input.invalid, invalid);
+					a.equal(form.getFormData().amount, value);
+					submits = 0;
+					form.submit();
+					a.equal(submits, invalid ? 0 : 1);
+				}
+
+				await check();
+				input.setAttribute('value', '12.34');
+				await check(12.34, '$12.34');
+				input.setAttribute('value', blank);
+				await check();
+				input.setAttribute('value', '0');
+				await check(0, '$0.00');
+				input.removeAttribute('value');
+				await check();
+			});
+		}
+	}
+
 	const cases = ['', '-'].flatMap(sign => [
 		{ sign, overflow: sign + '9'.repeat(310), format: undefined, expected: 12.34 },
 		{

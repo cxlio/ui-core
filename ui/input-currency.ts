@@ -5,7 +5,6 @@ import {
 	property,
 	get,
 	create,
-	numberAttribute,
 } from './component.js';
 import { on } from './dom.js';
 import { merge } from './rx.js';
@@ -87,7 +86,12 @@ export class InputCurrency extends NumericInput {
 		component(InputCurrency, {
 			tagName: 'c-input-currency',
 			init: [
-				numberAttribute('value'),
+				attribute('value', {
+					parse(value) {
+						if (!value?.trim()) return undefined;
+						return value === 'infinity' ? Infinity : Number(value);
+					},
+				}),
 				attribute('locale'),
 				property('format'),
 				attribute('hidesymbol'),
