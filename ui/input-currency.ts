@@ -97,6 +97,7 @@ export class InputCurrency extends NumericInput {
 				$ => $.append($.inputEl),
 				$ => {
 					let locale = content.locale.value;
+					let currencyToken = '';
 					let minusSign = '-';
 					let trailingMinus = false;
 					let decimal = locale.decimalSeparator;
@@ -115,6 +116,7 @@ export class InputCurrency extends NumericInput {
 						}).formatToParts(-9876543210.5);
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
+						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -176,6 +178,7 @@ export class InputCurrency extends NumericInput {
 						},
 						toValue: value => {
 							if ($.inputEl.matches(':focus')) editRevision++;
+							value = value.replace(currencyToken, '');
 							const number = normalizeNumber(
 								asciiDigits(value),
 								value.includes(decimal) || locale.decimalSeparator === group
