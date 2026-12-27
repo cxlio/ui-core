@@ -44,7 +44,7 @@ function normalizeNumber(
 	const text = value
 		.replace(/\p{Bidi_Control}/gu, '')
 		.trim()
-		.replace(/^−/, '-')
+		.replace(/^([A-Za-z]{3}\s*)?−/, '$1-')
 		.replaceAll(minusSign, '-');
 	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
 	const normalized = [...text]

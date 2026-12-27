@@ -6,7 +6,7 @@ High-performance Web Components
 
 ## Project Details
 
--   Branch Version: [6.2.72](https://npmjs.com/package/@cxl/ui/v/6.2.72)
+-   Branch Version: [6.2.73](https://npmjs.com/package/@cxl/ui/v/6.2.73)
 -   License: SEE LICENSE IN LICENSE.md
 -   Documentation: [Link](https://cxlio.github.io/ui-core/@cxl/ui)
 -   Report Issues: [Github](https://github.com/cxlio/ui-core/issues)

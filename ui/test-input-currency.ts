@@ -1138,6 +1138,10 @@ export default spec('input-currency', a => {
 			}
 
 			for (const [text, amount] of [
+				['USD −123', -123],
+				['USD -123', -123],
+				['USD 123', 123],
+				['12−3', 123],
 				['−$1,234.56', -1234.56],
 				['-$100', -100],
 				['-$1,234.56', -1234.56],
@@ -1145,6 +1149,7 @@ export default spec('input-currency', a => {
 			] as const) {
 				input.focus();
 				enter(input, text);
+				a.equal(input.inputEl.value, text);
 				check(amount);
 				input.inputEl.blur();
 				check(amount);
