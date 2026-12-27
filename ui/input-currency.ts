@@ -25,6 +25,7 @@ function normalizeNumber(
 	trailingMinus: boolean,
 ) {
 	const text = value.replace(/\p{Bidi_Control}/gu, '').trim().replaceAll(minusSign, '-');
+	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')

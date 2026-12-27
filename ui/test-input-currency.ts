@@ -69,6 +69,18 @@ export default spec('input-currency', a => {
 		}
 	}
 
+	a.test('accepts localized amounts with euro codes and names', async a => {
+		const input = create(InputCurrency, { locale: 'fr' });
+		a.dom.append(input);
+		for (const currencyDisplay of ['code', 'name'] as const) {
+			input.format = { currency: 'EUR', currencyDisplay };
+			await frame();
+			const display = new Intl.NumberFormat('fr-FR', { ...input.format, style: 'currency' });
+			enter(input, display.format(1234.56));
+			a.equal(input.value, 1234.56);
+		}
+	});
+
 	const cases = ['', '-'].flatMap(sign => [
 		{ sign, overflow: sign + '9'.repeat(310), format: undefined, expected: 12.34 },
 		{
@@ -198,6 +210,54 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
+		[false, true].forEach(required => {
+			const kind = native ? 'native' : 'custom';
+			a.test(`rejects exponents in ${required ? 'required' : 'optional'} ${kind} currency`, async a => {
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+				if (required) input.setAttribute('rules', 'required');
+				form.append(input);
+				a.dom.append(form);
+				await frame();
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', ev => {
+					ev.preventDefault();
+					submitted.push(form instanceof Form
+						? form.getFormData().amount
+						: new FormData(form).get('amount'));
+				});
+
+				for (const text of ['$1.2E4', '$12E3', '-$1.2E+4', '12e-3']) {
+					input.focus();
+					enter(input, text);
+					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+					a.equal(input.inputEl.value, text);
+					input.inputEl.blur();
+					a.equal(input.inputEl.value, text);
+					a.equal(form.checkValidity(), false);
+					form.requestSubmit();
+					a.equal(submitted.length, 0);
+
+					input.focus();
+					enter(input, '12000');
+					input.inputEl.blur();
+					a.ok(form.checkValidity());
+					form.requestSubmit();
+					a.equal(submitted.length, 1);
+					a.equal(submitted.pop(), native ? '12000' : 12000);
+				}
+
+				input.focus();
+				enter(input, '1E4');
+				enter(input, '');
+				input.inputEl.blur();
+				a.equal(input.value, undefined);
+				a.equal(form.checkValidity(), !required);
+				form.requestSubmit();
+				a.equal(submitted.length, required ? 0 : 1);
+			});
+		});
+
 		for (const notation of ['compact', 'scientific', 'engineering'] as const) {
 			a.testElement(`preserves ${notation} amounts in ${native ? 'native' : 'custom'} forms`, async a => {
 				const form = native ? document.createElement('form') : new Form();
@@ -219,6 +279,11 @@ export default spec('input-currency', a => {
 					a.equal(input.inputEl.value, display.format(amount));
 					if (form instanceof Form) a.equal(form.getFormData().amount, amount);
 					else a.equal(new FormData(form).get('amount'), String(amount));
+
+					input.focus();
+					input.inputEl.blur();
+					a.equal(input.value, amount);
+					a.equal(input.inputEl.value, display.format(amount));
 
 					input.focus();
 					enter(input, '3');
