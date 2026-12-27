@@ -985,7 +985,35 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
-		a.test(`submits numeric values and resets ${native ? 'native' : 'custom'} forms`, async a => {
+		const kind = native ? 'native' : 'custom';
+		a.testElement(`parses pasted USD signs in ${kind} forms`, async a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			form.append(input);
+			a.dom.append(form);
+			await frame();
+
+			function check(amount: number) {
+				a.equal(input.value, amount);
+				if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+				else a.equal(new FormData(form).get('amount'), String(amount));
+			}
+
+			for (const [text, amount] of [
+				['−$1,234.56', -1234.56],
+				['-$1,234.56', -1234.56],
+				['$1,234.56', 1234.56],
+			] as const) {
+				input.focus();
+				enter(input, text);
+				check(amount);
+				input.inputEl.blur();
+				check(amount);
+				a.equal(input.inputEl.value, amount < 0 ? '-$1,234.56' : '$1,234.56');
+			}
+		});
+
+		a.test(`submits numeric values and resets ${kind} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputCurrency, { locale: 'en', value: 0, name: 'amount' });
 			const empty = create(InputCurrency, { locale: 'en', name: 'empty' });
