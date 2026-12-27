@@ -75,6 +75,51 @@ export default spec('form-enter', a => {
 		});
 	});
 
+	a.test('pending constraints reflect failures and recover without losing native errors', a => {
+		const form = document.createElement('form');
+		const input = create(InputText, { value: 'name' });
+		const first = new Subject<{ valid: boolean; message?: string }>();
+		const second = new Subject<{ valid: boolean }>();
+		input.rules = [() => first, () => second];
+		form.append(input);
+		a.dom.append(form);
+
+		function pending() {
+			a.equal(input.validationPending, true);
+			a.equal(input.checkValidity(), false);
+			a.equal(input.validity?.valid, false);
+			a.equal(input.validity?.customError, true);
+			a.ok(input.validationMessage);
+			a.equal(input.invalid, false);
+			a.equal(input.validationResult, undefined);
+		}
+
+		pending();
+		const message = input.validationMessage;
+		first.next({ valid: false, message: 'Taken' });
+		a.equal(input.validationPending, true);
+		a.equal(input.invalid, true);
+		a.equal(input.validationMessage, 'Taken');
+		first.next({ valid: true });
+		pending();
+		a.equal(input.validationMessage, message);
+		second.next({ valid: true });
+		a.equal(input.validity?.valid, true);
+		a.equal(input.validity?.customError, false);
+		a.equal(input.validationMessage, '');
+
+		input.inputEl.pattern = '[0-9]+';
+		const nativeMessage = input.validationMessage;
+		a.ok(nativeMessage);
+		input.value = 'edit';
+		pending();
+		a.equal(input.validity?.patternMismatch, true);
+		input.rules = [];
+		a.equal(input.validity?.customError, false);
+		a.equal(input.validity?.patternMismatch, true);
+		a.equal(input.validationMessage, nativeMessage);
+	});
+
 	a.test('native validation respects pending rules and submission bypasses', a => {
 		const form = document.createElement('form');
 		const input = create(InputText, { name: 'username', value: 'name' });

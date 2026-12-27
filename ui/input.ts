@@ -338,12 +338,12 @@ export abstract class Input extends Component {
 	}
 
 	protected applyValidity(invalid: boolean, msg?: string, anchor?: HTMLElement) {
-		const pending = !invalid && this.validationPending;
-		internals(this).setValidity(
-			{ customError: invalid || pending },
-			pending ? 'Validation in progress' : msg,
-			anchor,
-		);
+		const message = invalid
+			? msg || 'Invalid Field'
+			: this.validationPending ? 'Validation in progress' : '';
+		internals(this).setValidity({ customError: !!message }, message, anchor);
+		if (anchor instanceof HTMLInputElement || anchor instanceof HTMLTextAreaElement)
+			anchor.setCustomValidity(message);
 	}
 
 	protected formAssociatedCallback(form: HTMLFormElement | null) {
