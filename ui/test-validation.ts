@@ -19,6 +19,7 @@ import {
 	maxlength,
 	minlength,
 } from './validation.js';
+import { Form } from './form.js';
 import { InputText } from './input-text.js';
 import { Checkbox } from './checkbox.js';
 
@@ -242,6 +243,46 @@ export default spec('validation', a => {
 			t.equal(input.inputEl.value, 'detached');
 			t.equal(new FormData(form).get('x'), 'detached');
 			t.equal(input.invalid, false);
+		});
+	}
+
+	a.test('grouped pattern keeps the field registered through submission', t => {
+		const form = new Form();
+		const input = new InputText();
+		input.name = 'code';
+		input.setAttribute('rules', 'required pattern(^(US|CA)$)');
+		form.append(input);
+		t.dom.append(form);
+		t.equal(form.elements.size, 1);
+
+		const submitted: unknown[] = [];
+		form.addEventListener('submit', () => submitted.push(form.getFormData().code));
+		for (const value of ['', 'XX', 'US', 'CA']) {
+			input.value = value;
+			t.equal(form.getFormData().code, value);
+			const valid = value === 'US' || value === 'CA';
+			t.equal(form.checkValidity(), valid);
+			const before = submitted.length;
+			form.submit();
+			t.equal(submitted.length, before + Number(valid));
+			if (valid) t.equal(submitted[before], value);
+		}
+	});
+
+	for (const [regex, match] of [
+		['^((US|CA)-[0-9])$', 'US-1'],
+		['^\\(US\\)$', '(US)'],
+		['^[)]$', ')'],
+	] as const) {
+		a.test('pattern(' + regex + ') required', t => {
+			const input = t.element(InputText);
+			input.rules = 'pattern(' + regex + ') required';
+			input.value = match;
+			t.equal(input.invalid, false);
+			input.value = 'XX';
+			t.equal(input.invalid, true);
+			input.value = '';
+			t.equal(input.invalid, true);
 		});
 	}
 

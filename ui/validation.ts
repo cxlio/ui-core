@@ -217,20 +217,40 @@ export function compare(
 		);
 }
 
+function patternEnd(rule: string, start: number) {
+	let depth = 1;
+	let inClass = false;
+	for (let i = start; i < rule.length; i++) {
+		const char = rule[i];
+		if (char === '\\') i++;
+		else if (inClass) {
+			if (char === ']') inClass = false;
+		} else if (char === '[') inClass = true;
+		else if (char === '(') depth++;
+		else if (char === ')' && --depth === 0) return i;
+	}
+	throw new SyntaxError('Unterminated pattern rule');
+}
+
 /**
  * Parses a string representation of a rule into a Validator function.
  */
 function parseRule(rule: string, host: Element) {
-	const RULEPARSER = /(\w+)(?:\(([^)]+?)\))?/g;
+	const names = /\w+/g;
 	const result = [];
 	let m;
-	while ((m = RULEPARSER.exec(rule))) {
-		const name = m[1];
-		if (!name) throw `Invalid rule "${name}"`;
-		if (m[2]) {
+	while ((m = names.exec(rule))) {
+		const name = m[0];
+		const start = names.lastIndex + 1;
+		if (rule[names.lastIndex] === '(' && rule[start] !== ')') {
 			const ruleFn = rulesWithParameters[name];
 			if (!ruleFn) throw `Invalid rule "${name}"`;
-			result.push(ruleFn(m[2], host));
+			const end = name === 'pattern'
+				? patternEnd(rule, start)
+				: rule.indexOf(')', start);
+			if (end < 0) throw `Invalid rule "${name}"`;
+			result.push(ruleFn(rule.slice(start, end), host));
+			names.lastIndex = end + 1;
 		} else if (name in rulesOnly) {
 			const ruleFn = rulesOnly[name];
 			if (ruleFn) result.push(ruleFn);
