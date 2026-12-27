@@ -234,6 +234,54 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
+		a.test(`rejects decimal commas in optional US currency (native=${native})`, async a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			form.append(input);
+			a.dom.append(form);
+			await frame();
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				submitted.push(form instanceof Form
+					? form.getFormData().amount
+					: new FormData(form).get('amount'));
+			});
+
+			for (const text of ['12,50', '0,99', '-12,50', '$12,5']) {
+				input.focus();
+				enter(input, text);
+				const checkRejected = () => {
+					a.ok(Number.isNaN(input.value));
+					a.ok(input.invalid);
+					a.equal(input.inputEl.value, text);
+					form.requestSubmit();
+					a.equal(submitted.length, 0);
+				};
+				checkRejected();
+				input.inputEl.blur();
+				checkRejected();
+
+				input.focus();
+				enter(input, '12.50');
+				input.inputEl.blur();
+				a.ok(form.checkValidity());
+				form.requestSubmit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted.pop(), native ? '12.5' : 12.5);
+			}
+
+			input.focus();
+			for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
+			a.ok(Number.isNaN(input.value));
+			a.equal(input.inputEl.value, '1,25');
+			enter(input, '1,250');
+			a.equal(input.value, 1250);
+			a.ok(form.checkValidity());
+			enter(input, '$1,234.56');
+			a.equal(input.value, 1234.56);
+		});
+
 		[false, true].forEach(required => {
 			const kind = native ? 'native' : 'custom';
 			a.test(`rejects scaled edits in ${required ? 'required' : 'optional'} ${kind} currency`, async a => {
