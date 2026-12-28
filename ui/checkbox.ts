@@ -11,6 +11,7 @@ import {
 import { combineLatest, merge } from './rx.js';
 import { onAction } from './dom.js';
 import { role } from './a11y.js';
+import { appliedLoads } from './form-load.js';
 import { Input } from './input.js';
 import { buildMask, css, font, disabledStyles } from './theme.js';
 import { svgPath } from './svg.js';
@@ -118,7 +119,13 @@ export class Checkbox extends Input {
 			tagName: 'c-checkbox',
 			init: [
 				attribute('value'),
-				attribute('checked'),
+				attribute('checked', {
+					persist: el => {
+						if (!(el instanceof Checkbox)) return;
+						const applied = appliedLoads.get(el);
+						if (applied) applied.member = false;
+					},
+				}),
 				attribute('indeterminate'),
 			],
 			augment: [

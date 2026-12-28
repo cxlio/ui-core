@@ -926,6 +926,40 @@ export default spec('form-enter', a => {
 		a.equal(box.checked, true);
 	});
 
+	[false, true].forEach(detached => {
+		a.test(`preserve edits when an exact option registers with ${detached ? 'detached' : 'connected'} members`, a => {
+			const form = new Form();
+			a.dom.append(form);
+			const value = ['a'];
+			const edited = create(Checkbox, { name: 'x', value: 'a' });
+			const untouched = create(Checkbox, { name: 'x', value: 'a' });
+			const exact = create(Checkbox, { name: 'x', value });
+			form.append(edited, untouched);
+			form.setFormData({ x: value });
+			a.equal(untouched.checked, true);
+			edited.click();
+			a.equal(edited.checked, false);
+			edited.click();
+			a.equal(edited.checked, true);
+			if (detached) {
+				edited.remove();
+				untouched.remove();
+			}
+			form.append(exact);
+			if (detached) form.append(edited, untouched);
+			a.equal(edited.checked, true);
+			a.equal(untouched.checked, false);
+			a.equal(exact.checked, true);
+			edited.remove();
+			form.append(edited);
+			a.equal(edited.checked, true);
+			form.setFormData({ x: value });
+			a.equal(edited.checked, false);
+			a.equal(untouched.checked, false);
+			a.equal(exact.checked, true);
+		});
+	});
+
 	a.test('reconcile a detached member once when the array option registers', a => {
 		const form = new Form();
 		a.dom.append(form);
