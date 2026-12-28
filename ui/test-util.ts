@@ -37,7 +37,7 @@ function isValueComponent(
 
 function testInvalid(ctor: new () => Component, test: TestApi) {
 	test.test('[invalid]', a => {
-		const el = test.element(ctor) as Input;
+		const el = a.element(ctor) as Input;
 		a.equal(el.invalid, false, 'Should be valid by default');
 
 		if (el.validity) {
@@ -74,7 +74,7 @@ function testSlot(
 	const name = slot.name;
 	test.test(`<slot name=${name}>`, (a: TestApi) => {
 		const done = a.async();
-		const el = test.element(ctor);
+		const el = a.element(ctor);
 		const child = document.createElement(name);
 
 		a.assert(el.shadowRoot, 'Element has a shadow root');
@@ -160,37 +160,19 @@ function getTestValues(el: Input):
 	return ['string', 'event 1', 'event 2'];
 }
 
-function testValue(ctor: new () => Component, a: TestApi) {
-	const el1 = a.element(ctor) as Input;
-
-	if (['C-OPTION', 'C-PROGRESS', 'C-PROGRESS-CIRCULAR'].includes(el1.tagName))
+function testValue(el: Input, a: TestApi) {
+	if (['C-OPTION', 'C-PROGRESS', 'C-PROGRESS-CIRCULAR'].includes(el.tagName))
 		return;
 
-	const [type, value1, value2] = getTestValues(el1);
+	const [type, value1, value2] = getTestValues(el);
 
-	if (type === 'string') testStringValue(el1.tagName, a, value1, value2);
-	else if (type === 'boolean') testBooleanValue(el1.tagName, a);
-
-	const el2 = a.element('div');
-	el2.append(el1);
-
-	/*a.testEvent({
-		element: el1,
-		eventName: 'update',
-		trigger: el => (el.value = value1),
-	});
-
-	a.testEvent({
-		element: el1,
-		listener: el2,
-		eventName: 'update',
-		trigger: () => (el1.value = value2),
-	});*/
+	if (type === 'string') testStringValue(el.tagName, a, value1, value2);
+	else if (type === 'boolean') testBooleanValue(el.tagName, a);
 }
 
 function testChecked(ctor: new () => Component, test: TestApi) {
 	test.test('[checked]', a => {
-		const c = test.element(ctor) as unknown as HTMLInputElement;
+		const c = a.element(ctor) as unknown as HTMLInputElement;
 		const resolve = a.async();
 		a.equal(c.checked, false, 'Should be false by default');
 		a.equal(
@@ -255,7 +237,7 @@ function testTouched(ctor: new () => Component, test: TestApi) {
 
 function testDisabled(ctor: new () => Component, test: TestApi) {
 	test.test('[disabled]', a => {
-		const el = test.element(ctor) as Input;
+		const el = a.element(ctor) as Input;
 		a.equal(
 			el.disabled,
 			false,
@@ -318,7 +300,7 @@ function testButtonLike(
 	});
 
 	test.test(`[role=${role}]`, async a => {
-		const el = test.element(ctor);
+		const el = a.element(ctor);
 		a.equal(el.tabIndex, role === 'menuitem' ? -1 : 0);
 		await testButtonKeyboard(el, a);
 	});
@@ -339,7 +321,7 @@ function testImage(ctor: typeof Component, test: TestApi) {
 			ctor.observedAttributes?.includes('alt'),
 			'Must have an alt attribute',
 		);
-		const el = test.element(
+		const el = a.element(
 			ctor as new () => Component,
 		) as unknown as HTMLImageElement;
 		el.alt = 'alt';
@@ -355,13 +337,12 @@ type Tester = (ctor: new () => Component, fn: TestApi) => void;
 
 const attributeTest: Record<string, Tester> = {
 	disabled: testDisabled,
-	value: testValue,
 	checked: testChecked,
 	touched: testTouched,
 	invalid: testInvalid,
 };
 
-function testAttributes(ctor: new () => Component, a: TestApi) {
+function testAttributes(ctor: new () => Component, el: Component, a: TestApi) {
 	const attributes = (ctor as typeof Component).observedAttributes;
 	const set = new Set(attributes);
 
@@ -374,7 +355,8 @@ function testAttributes(ctor: new () => Component, a: TestApi) {
 
 	attributes.forEach(attr => {
 		a.ok(attr.toLowerCase() === attr, `${attr} should be lowercase`);
-		if (attr in attributeTest) attributeTest[attr]?.(ctor, a);
+		if (attr === 'value') testValue(el as Input, a);
+		else if (attr in attributeTest) attributeTest[attr]?.(ctor, a);
 	});
 }
 
@@ -474,8 +456,7 @@ function testProxiedInput(
 
 			element.focus();
 
-			for (const ch of String(value))
-				await a.action({ type: 'press', value: ch, element });
+			await a.action({ type: 'type', value: String(value), element });
 			await a.action({ type: 'press', value: 'Tab', element });
 			a.equal(document.activeElement, next);
 
@@ -735,7 +716,7 @@ export function testComponent({
 
 	if (role && buttonRoles.has(role)) testButtonLike(def, a, role);
 	if (role === 'img') testImage(def, a);
-	if (attributes) testAttributes(def, a);
+	if (attributes) testAttributes(def, el, a);
 	if (measure && el.tagName in measure) measure[el.tagName]?.(a);
 
 	if (el instanceof Input) testInput(def as new () => Input, a, el);

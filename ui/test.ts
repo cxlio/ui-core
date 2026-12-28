@@ -28,7 +28,8 @@ import {
 	wwwCss,
 } from './index.js';
 import type { ReactElement } from './index.js';
-import { spec, type Result, type RunnerCommand, type TestApi } from '@cxl/spec';
+import { spec, type TestApi } from '@cxl/spec';
+import { schedule } from './test-schedule.js';
 import { testAllComponents } from './test-util.js';
 
 const core = spec('core', async a => {
@@ -1079,27 +1080,4 @@ const core = spec('core', async a => {
 	});
 });
 
-const run = core.run.bind(core);
-core.run = (grep, targetPath) => {
-	const browser = globalThis as typeof globalThis & {
-		__cxlRunner?: (command: RunnerCommand) => Promise<Result>;
-	};
-	const runner = browser.__cxlRunner;
-	if (!runner) return run(grep, targetPath);
-
-	browser.__cxlRunner = new Proxy(runner, {
-		async apply(target, _, [command]: [RunnerCommand]) {
-			const result = await target(command);
-			return command.type === 'concurrency' && result.concurrency === 0
-				? { ...result, concurrency: 1 }
-				: result;
-		},
-	});
-	try {
-		return run(grep, targetPath);
-	} finally {
-		browser.__cxlRunner = runner;
-	}
-};
-
-export default core;
+export default schedule(core, 1);

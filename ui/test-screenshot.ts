@@ -1,3 +1,4 @@
+import { schedule } from './test-schedule.js';
 import { TestApi, spec } from '@cxl/spec';
 
 import { theme, registerIcon, svgPath, ImageDiff, create, font, onFontsReady } from './index.js';
@@ -177,7 +178,7 @@ function source(color: string) {
 	return canvas.toDataURL();
 }
 
-export default spec('ui', async a => {
+const screenshots = spec('ui', async a => {
 	theme.disableAnimations = true;
 	a.setTimeout(60000);
 	await onFontsReady();
@@ -246,6 +247,7 @@ export default spec('ui', async a => {
 	for (const [id, d] of [
 		['star', 'm233-120 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z'],
 		['attach_file', 'M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z'],
+		['calendar_today', 'M200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-80h80v80h320v-80h80v80h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm0-80h560v-400H200v400Zm0-480h560v-80H200v80Zm0 0v-80 80Z'],
 		['today', 'M360-300q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-80h80v80h320v-80h80v80h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm0-80h560v-400H200v400Zm0-480h560v-80H200v80Zm0 0v-80 80Z'],
 		['more_vert', 'M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z'],
 		['flight', 'M340-80v-60l80-60v-220L80-320v-80l340-200v-220q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v220l340 200v80L540-420v220l80 60v60l-140-40-140 40Z'],
@@ -296,3 +298,5 @@ export default spec('ui', async a => {
 		},
 	)?.catch(error => a.ok(false, String(error)));
 });
+
+export default schedule(screenshots, 2);

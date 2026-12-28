@@ -10,9 +10,8 @@ import {
 	getRegisteredComponents,
 } from './index.js';
 
-async function frame() {
-	await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-	await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+function frame() {
+	return new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 }
 
 function enter(input: InputCurrency, value: string, event = 'input') {
@@ -125,6 +124,7 @@ export default spec('input-currency', a => {
 		a.equal(input.checkValidity(), false);
 
 		input.locale = 'en';
+		await frame();
 		await frame();
 		for (const text of ['MXN 1200', '1200 Mexican pesos']) {
 			input.focus();
@@ -918,6 +918,7 @@ export default spec('input-currency', a => {
 		await frame();
 		input.locale = 'fr';
 		await frame();
+		await frame();
 		a.equal(input.inputValue, '-1\u202f234,50\u00a0€');
 		a.equal(input.value, -1234.5);
 		enter(input, '12,50 €');
@@ -925,6 +926,7 @@ export default spec('input-currency', a => {
 		input.locale = 'en';
 		input.locale = 'fr';
 		input.locale = 'en';
+		await frame();
 		await frame();
 		a.equal(input.inputValue, '$12.50');
 		enter(input, '12.75');
