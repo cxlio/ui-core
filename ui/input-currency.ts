@@ -51,7 +51,7 @@ function normalizeNumber(
 		/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	if (decimalSeparator === ',') {
 		if (/^[^\d.,]*\d+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
-		if (/^[^\d.,]*\d{1,3}(?:,\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
+		if (/^[^\d.,]*\d{1,3}(?:[, \u00a0\u202f]\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	}
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')

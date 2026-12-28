@@ -298,6 +298,7 @@ export default spec('input-currency', a => {
 
 				for (const text of commaDecimal ? [
 					'12.50', '-0.99', `12.5 ${symbol}`, '1,234.56', '-2,500.00', `1,234,567.8 ${symbol}`,
+					'1\u202f234.56', '-2 500.00', '1\u00a0234.5',
 				] : [
 					'12,50', '12,5', '-0,99', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
 					'1.234,56', '-2.500,00', '1.234,5',
@@ -317,7 +318,9 @@ export default spec('input-currency', a => {
 					checkRejected();
 
 					input.focus();
-					const grouped = text.includes('.') && text.includes(',') && (commaDecimal || text.includes(symbol));
+					const grouped = commaDecimal
+						? /\d[, \u00a0\u202f]\d/.test(text)
+						: text.includes('.') && text.includes(',') && text.includes(symbol);
 					const correction = commaDecimal
 						? grouped ? `1\u202f234,56 ${symbol}` : '12,50'
 						: grouped ? `${symbol}1,234.56` : '12.50';
