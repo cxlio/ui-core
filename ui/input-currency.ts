@@ -47,6 +47,8 @@ function normalizeNumber(
 		.replace(/^([A-Za-z]{3}\s*)?−/, '$1-')
 		.replaceAll(minusSign, '-');
 	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
+	if (decimalSeparator === '.' &&
+		/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	if (decimalSeparator === ',') {
 		if (/^[^\d.,]*\d+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 		if (/^[^\d.,]*\d{1,3}(?:,\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
@@ -219,8 +221,6 @@ export class InputCurrency extends NumericInput {
 							if (/\d[^\d-]*-\D*\d/.test(value) &&
 								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)))) return NaN;
 							value = value.replace(currencyToken, '');
-							if (locale.localeName === 'en-US' && decimal === '.' &&
-								/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(value)) return NaN;
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
 								compact ??= compactPattern(
 									locale.localeName,

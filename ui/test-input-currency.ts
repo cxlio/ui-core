@@ -20,7 +20,27 @@ function enter(input: InputCurrency, value: string, event = 'input') {
 	input.inputEl.dispatchEvent(new Event(event, { bubbles: true }));
 }
 
+function registerDotLocales(a: TestApi) {
+	for (const [name, localeName, currencyCode] of [
+		['gb', 'en-GB', 'GBP'], ['ca', 'en-CA', 'CAD'],
+	] as const) {
+		const previous = content.registeredLocales[name];
+		content.register({
+			...content.locale.value,
+			name: name as LocaleName,
+			localeName,
+			currencyCode,
+			decimalSeparator: '.',
+		});
+		a.afterAll(() => {
+			if (previous) content.register(previous);
+			else delete content.registeredLocales[name];
+		});
+	}
+}
+
 export default spec('input-currency', a => {
+	registerDotLocales(a);
 	const previous = content.registeredLocales.fr;
 	content.register({
 		...content.locale.value,
@@ -243,16 +263,28 @@ export default spec('input-currency', a => {
 		a.equal(input.inputValue, '$456.00');
 	});
 
+	a.test('uses the registered decimal when localized separators are absent', async a => {
+		const input = create(InputCurrency, { locale: 'en', format: { numberingSystem: 'arab' } });
+		a.dom.append(input);
+		await frame();
+		input.focus();
+		enter(input, '12,50');
+		a.ok(Number.isNaN(input.value));
+		enter(input, '12.50');
+		a.equal(input.value, 12.5);
+	});
+
 	for (const native of [true, false]) {
 		([
 			['en', 'USD', '$'], ['en', 'EUR', '€'], ['fr', 'EUR', '€'],
 			['fr', 'USD', '$US'], ['de', 'EUR', '€'],
+			['gb', 'GBP', '£'], ['ca', 'CAD', '$'],
 		] as const).forEach(([locale, currency, symbol]) => {
-			const commaDecimal = locale !== 'en';
+			const commaDecimal = locale === 'fr' || locale === 'de';
 			a.test(`rejects foreign separators in optional ${locale} ${currency} (native=${native})`, async a => {
 				const form = native ? document.createElement('form') : new Form();
 				const input = create(InputCurrency, { locale, name: 'amount' });
-				if (currency !== (commaDecimal ? 'EUR' : 'USD')) input.format = { currency };
+				if (currency !== content.registeredLocales[locale]?.currencyCode) input.format = { currency };
 				form.append(input);
 				a.dom.append(form);
 				await frame();
@@ -267,7 +299,7 @@ export default spec('input-currency', a => {
 				for (const text of commaDecimal ? [
 					'12.50', '-0.99', `12.5 ${symbol}`, '1,234.56', '-2,500.00', `1,234,567.8 ${symbol}`,
 				] : [
-					'12,50', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
+					'12,50', '12,5', '-0,99', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
 					'1.234,56', '-2.500,00', '1.234,5',
 				]) {
 					input.focus();
@@ -285,7 +317,7 @@ export default spec('input-currency', a => {
 					checkRejected();
 
 					input.focus();
-					const grouped = text.includes('.') && text.includes(',');
+					const grouped = text.includes('.') && text.includes(',') && (commaDecimal || text.includes(symbol));
 					const correction = commaDecimal
 						? grouped ? `1\u202f234,56 ${symbol}` : '12,50'
 						: grouped ? `${symbol}1,234.56` : '12.50';
@@ -311,8 +343,10 @@ export default spec('input-currency', a => {
 					enter(input, '1,250');
 					a.equal(input.value, 1250);
 					a.ok(form.checkValidity());
-					enter(input, `${symbol}1,234.56`);
-					a.equal(input.value, 1234.56);
+					for (const text of ['1,234.56', `${symbol}1,234.56`]) {
+						enter(input, text);
+						a.equal(input.value, 1234.56);
+					}
 				}
 			});
 		});
