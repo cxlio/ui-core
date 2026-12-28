@@ -1,4 +1,5 @@
 import { Slot, component, create, attribute, get } from './component.js';
+import { on } from './dom.js';
 import { $valueProxy } from './input-proxy.js';
 import { InputTextBase, inputTextStyles } from './input-text.js';
 import { content } from './locale.js';
@@ -25,6 +26,34 @@ function dateFormatter(
 					day: 'numeric',
 				}),
 	);
+}
+
+function usesShortYear(options: Intl.ResolvedDateTimeFormatOptions) {
+	return options.year === '2-digit' || options.dateStyle === 'short';
+}
+
+function formatDate(
+	formatter: Intl.DateTimeFormat,
+	date: Date,
+	focused: boolean,
+) {
+	const year = date.getFullYear();
+	if (!focused || (year >= 2000 && year <= 2099))
+		return formatter.format(date);
+
+	const options = formatter.resolvedOptions();
+	if (options.calendar !== 'gregory' || !usesShortYear(options))
+		return formatter.format(date);
+
+	const fullYear = new Intl.NumberFormat(options.locale, {
+		numberingSystem: options.numberingSystem,
+		useGrouping: false,
+		minimumIntegerDigits: 4,
+	}).format(year);
+	return formatter
+		.formatToParts(date)
+		.map(part => (part.type === 'year' ? fullYear : part.value))
+		.join('');
 }
 
 function calendarDate(year: number, month: number, day: number) {
@@ -101,8 +130,7 @@ function dateParser(formatter: Intl.DateTimeFormat) {
 		if (!fields) return new Date(NaN);
 		const year =
 			Number(fields.year) +
-			(fields.year?.length === 2 &&
-			(options.year === '2-digit' || options.dateStyle === 'short')
+			(fields.year?.length === 2 && usesShortYear(options)
 				? 2000
 				: 0);
 		const month = numericMonth
@@ -183,11 +211,16 @@ export abstract class InputDateBase extends InputTextBase {
 								? ''
 								: isNaN(date.getTime())
 									? old
-									: formatter.format(date),
+									: formatDate(
+											formatter,
+											date,
+											$.inputEl.matches(':focus'),
+										),
 						toValue: text =>
 							text.trim() ? parse(text) : undefined,
 						update: merge(
 							invalid,
+							on($.inputEl, 'focus'),
 							combineLatest(
 								content.locale,
 								get($, 'locale'),
@@ -209,7 +242,11 @@ export abstract class InputDateBase extends InputTextBase {
 		if (!this.value) this.setInputValue('');
 		else if (!isNaN(this.value.getTime()))
 			this.setInputValue(
-				dateFormatter(this.locale, this.format).format(this.value),
+				formatDate(
+					dateFormatter(this.locale, this.format),
+					this.value,
+					this.inputEl.matches(':focus'),
+				),
 			);
 	}
 }

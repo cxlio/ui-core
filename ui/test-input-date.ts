@@ -250,6 +250,67 @@ export default spec('input-date', a => {
 		},
 	);
 
+	for (const format of [
+		'short',
+		{ year: '2-digit', month: 'numeric', day: 'numeric' },
+	] as const) {
+		a.test(`day edits retain the century with ${typeof format === 'string' ? format : format.year} years`, a => {
+			const form = create(Form);
+			const input = create(InputDate, {
+				name: 'day',
+				locale: 'en-US',
+				format,
+			});
+			input.setAttribute('value', '1984-08-06');
+			form.append(input);
+			a.dom.append(form);
+			const checkText = (text: string) => {
+				a.equal(input.inputEl.value, text);
+				a.equal(input.inputValue, text);
+			};
+			const checkDay = (year: number, day: number) => {
+				a.equal(input.value?.getTime(), new Date(year, 7, day).getTime());
+				a.equal(form.getFormData().day, input.value);
+				a.ok(input.checkValidity());
+			};
+			checkText('8/6/84');
+			input.focus();
+			checkDay(1984, 6);
+			checkText('8/6/1984');
+			enter(input, input.inputEl.value.replace('/6/', '/7/'));
+			checkDay(1984, 7);
+			enter(input, input.inputEl.value, 'change');
+			checkDay(1984, 7);
+			input.inputEl.blur();
+			checkText('8/7/84');
+			checkDay(1984, 7);
+			let submits = 0;
+			form.addEventListener('submit', () => {
+				submits++;
+				checkDay(1984, 7);
+			});
+			form.requestSubmit();
+			a.equal(submits, 1);
+
+			input.focus();
+			form.setFormData({ day: new Date(2184, 7, 6) });
+			checkText('8/6/2184');
+			enter(input, input.inputEl.value.replace('/6/', '/7/'));
+			checkDay(2184, 7);
+			form.reset();
+			checkText('8/6/1984');
+			checkDay(1984, 6);
+			enter(input, '8/32/1984');
+			input.inputEl.blur();
+			input.focus();
+			checkText('8/32/1984');
+			a.ok(input.invalid);
+			enter(input, '');
+			enter(input, '8/7/84');
+			checkDay(2084, 7);
+		});
+	}
+
 	for (const day of [new Date(2024, 1, 29), undefined]) {
 		a.test(`focused form load ${day ? 'replaces' : 'clears'} an edit`, a => {
 			const form = create(Form);
