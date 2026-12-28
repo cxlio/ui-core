@@ -175,6 +175,15 @@ export class InputCurrency extends NumericInput {
 							style: 'currency',
 						}).formatToParts(number);
 
+					function hasForeignDecimal(value: string) {
+						if (locale.localeName === 'fr-FR' && decimal === ',' &&
+							($.format?.currency ?? locale.currencyCode).toUpperCase() === 'EUR' &&
+							/^[^\d.,]*\d+\.\d{1,2}[^\d.,]*$/.test(value)) return true;
+						if (locale.localeName === 'en-US' && decimal === '.' &&
+							/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(value)) return true;
+						return false;
+					}
+
 					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
 					let editRevision = 0;
 					const settings = merge(
@@ -216,8 +225,7 @@ export class InputCurrency extends NumericInput {
 							if (/\d[^\d-]*-\D*\d/.test(value) &&
 								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)))) return NaN;
 							value = value.replace(currencyToken, '');
-							if (locale.localeName === 'en-US' && decimal === '.' &&
-								/^[^.,]*\d(?:\.\d{3})*,\d{1,2}[^\d.,]*$/.test(value)) return NaN;
+							if (hasForeignDecimal(value)) return NaN;
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
 								compact ??= compactPattern(
 									locale.localeName,

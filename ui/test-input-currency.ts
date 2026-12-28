@@ -254,7 +254,7 @@ export default spec('input-currency', a => {
 				});
 
 				for (const text of french ? [
-					'1,234.56', '-2,500.00', '1,234,567.8 €',
+					'12.50', '-0.99', '12.5 €', '1,234.56', '-2,500.00', '1,234,567.8 €',
 				] : [
 					'12,50', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
 					'1.234,56', '-2.500,00', '1.234,5',
@@ -274,8 +274,11 @@ export default spec('input-currency', a => {
 					checkRejected();
 
 					input.focus();
-					const grouped = text.includes('.');
-					enter(input, french ? '1\u202f234,56 €' : grouped ? `${symbol}1,234.56` : '12.50');
+					const grouped = text.includes('.') && text.includes(',');
+					const correction = french
+						? grouped ? '1\u202f234,56 €' : '12,50 €'
+						: grouped ? `${symbol}1,234.56` : '12.50';
+					enter(input, correction);
 					input.inputEl.blur();
 					a.ok(form.checkValidity());
 					form.requestSubmit();
@@ -284,7 +287,12 @@ export default spec('input-currency', a => {
 					a.equal(submitted.pop(), native ? String(expected) : expected);
 				}
 
-				if (!french) {
+				if (french) {
+					input.focus();
+					enter(input, '1.234,56 €');
+					a.equal(input.value, 1234.56);
+					a.ok(form.checkValidity());
+				} else {
 					input.focus();
 					for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
 					a.ok(Number.isNaN(input.value));
