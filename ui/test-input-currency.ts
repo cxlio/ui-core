@@ -29,7 +29,17 @@ export default spec('input-currency', a => {
 		decimalSeparator: ',',
 		currencyCode: 'EUR',
 	});
+	const previousDe = content.registeredLocales.de;
+	content.register({
+		...content.locale.value,
+		name: 'de' as LocaleName,
+		localeName: 'de-DE',
+		decimalSeparator: ',',
+		currencyCode: 'EUR',
+	});
 	a.afterAll(() => {
+		if (previousDe) content.register(previousDe);
+		else delete content.registeredLocales.de;
 		if (previous) content.register(previous);
 		else delete content.registeredLocales.fr;
 	});
@@ -236,12 +246,13 @@ export default spec('input-currency', a => {
 	for (const native of [true, false]) {
 		([
 			['en', 'USD', '$'], ['en', 'EUR', '€'], ['fr', 'EUR', '€'],
+			['fr', 'USD', '$US'], ['de', 'EUR', '€'],
 		] as const).forEach(([locale, currency, symbol]) => {
-			const french = locale === 'fr';
+			const commaDecimal = locale !== 'en';
 			a.test(`rejects foreign separators in optional ${locale} ${currency} (native=${native})`, async a => {
 				const form = native ? document.createElement('form') : new Form();
 				const input = create(InputCurrency, { locale, name: 'amount' });
-				if (!french && currency === 'EUR') input.format = { currency };
+				if (currency !== (commaDecimal ? 'EUR' : 'USD')) input.format = { currency };
 				form.append(input);
 				a.dom.append(form);
 				await frame();
@@ -253,8 +264,8 @@ export default spec('input-currency', a => {
 						: new FormData(form).get('amount'));
 				});
 
-				for (const text of french ? [
-					'12.50', '-0.99', '12.5 €', '1,234.56', '-2,500.00', '1,234,567.8 €',
+				for (const text of commaDecimal ? [
+					'12.50', '-0.99', `12.5 ${symbol}`, '1,234.56', '-2,500.00', `1,234,567.8 ${symbol}`,
 				] : [
 					'12,50', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
 					'1.234,56', '-2.500,00', '1.234,5',
@@ -275,8 +286,8 @@ export default spec('input-currency', a => {
 
 					input.focus();
 					const grouped = text.includes('.') && text.includes(',');
-					const correction = french
-						? grouped ? '1\u202f234,56 €' : '12,50 €'
+					const correction = commaDecimal
+						? grouped ? `1\u202f234,56 ${symbol}` : '12,50'
 						: grouped ? `${symbol}1,234.56` : '12.50';
 					enter(input, correction);
 					input.inputEl.blur();
@@ -287,9 +298,9 @@ export default spec('input-currency', a => {
 					a.equal(submitted.pop(), native ? String(expected) : expected);
 				}
 
-				if (french) {
+				if (commaDecimal) {
 					input.focus();
-					enter(input, '1.234,56 €');
+					enter(input, `1.234,56 ${symbol}`);
 					a.equal(input.value, 1234.56);
 					a.ok(form.checkValidity());
 				} else {
