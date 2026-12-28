@@ -47,6 +47,7 @@ function normalizeNumber(
 		.replace(/^([A-Za-z]{3}\s*)?−/, '$1-')
 		.replaceAll(minusSign, '-');
 	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
+	if (decimalSeparator === ',' && /^[^\d.,]*\d{1,3}(?:,\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')

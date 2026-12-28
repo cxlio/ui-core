@@ -234,11 +234,14 @@ export default spec('input-currency', a => {
 	});
 
 	for (const native of [true, false]) {
-		Object.entries({ USD: '$', EUR: '€' }).forEach(([currency, symbol]) => {
-			a.test(`rejects decimal commas in optional en-US ${currency} (native=${native})`, async a => {
+		([
+			['en', 'USD', '$'], ['en', 'EUR', '€'], ['fr', 'EUR', '€'],
+		] as const).forEach(([locale, currency, symbol]) => {
+			const french = locale === 'fr';
+			a.test(`rejects foreign separators in optional ${locale} ${currency} (native=${native})`, async a => {
 				const form = native ? document.createElement('form') : new Form();
-				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
-				if (currency === 'EUR') input.format = { currency };
+				const input = create(InputCurrency, { locale, name: 'amount' });
+				if (!french && currency === 'EUR') input.format = { currency };
 				form.append(input);
 				a.dom.append(form);
 				await frame();
@@ -250,7 +253,9 @@ export default spec('input-currency', a => {
 						: new FormData(form).get('amount'));
 				});
 
-				for (const text of [
+				for (const text of french ? [
+					'1,234.56', '-2,500.00', '1,234,567.8 €',
+				] : [
 					'12,50', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
 					'1.234,56', '-2.500,00', '1.234,5',
 				]) {
@@ -259,6 +264,7 @@ export default spec('input-currency', a => {
 					const checkRejected = () => {
 						a.ok(Number.isNaN(input.value));
 						a.ok(input.invalid);
+						a.ok(!form.checkValidity());
 						a.equal(input.inputEl.value, text);
 						form.requestSubmit();
 						a.equal(submitted.length, 0);
@@ -269,7 +275,7 @@ export default spec('input-currency', a => {
 
 					input.focus();
 					const grouped = text.includes('.');
-					enter(input, grouped ? `${symbol}1,234.56` : '12.50');
+					enter(input, french ? '1\u202f234,56 €' : grouped ? `${symbol}1,234.56` : '12.50');
 					input.inputEl.blur();
 					a.ok(form.checkValidity());
 					form.requestSubmit();
@@ -278,15 +284,17 @@ export default spec('input-currency', a => {
 					a.equal(submitted.pop(), native ? String(expected) : expected);
 				}
 
-				input.focus();
-				for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
-				a.ok(Number.isNaN(input.value));
-				a.equal(input.inputEl.value, '1,25');
-				enter(input, '1,250');
-				a.equal(input.value, 1250);
-				a.ok(form.checkValidity());
-				enter(input, `${symbol}1,234.56`);
-				a.equal(input.value, 1234.56);
+				if (!french) {
+					input.focus();
+					for (const text of ['1', '1,', '1,2', '1,25']) enter(input, text);
+					a.ok(Number.isNaN(input.value));
+					a.equal(input.inputEl.value, '1,25');
+					enter(input, '1,250');
+					a.equal(input.value, 1250);
+					a.ok(form.checkValidity());
+					enter(input, `${symbol}1,234.56`);
+					a.equal(input.value, 1234.56);
+				}
 			});
 		});
 
