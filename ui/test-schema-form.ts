@@ -340,6 +340,32 @@ export default spec('schema-form', a => {
 		}
 
 		(['string', undefined] as const).forEach(type => {
+			for (const required of [false, true]) {
+				const label = required ? 'required' : 'optional';
+				a.test(`${mode} ${label} ${type ?? 'untyped'} mixed enum length limits`, async (a: TestApi) => {
+					const choice = { type, enum: [0, 2, true, 'A', '😀a', 'ABC'], minLength: 2, maxLength: 2 };
+					const schema = { required: required ? ['choice'] : [], properties: { choice } };
+					const form = mode === 'generateForm'
+						? await generateForm(schema)
+						: await mountSchema(a, JSON.stringify(schema));
+					if (mode === 'generateForm') a.dom.append(form);
+					const select = form.getElementByName('choice');
+					a.assert(select instanceof Select);
+					const submitted: unknown[] = [];
+					form.addEventListener('submit', () => submitted.push(form.getFormData().choice));
+
+					for (const value of [...choice.enum, undefined, '😀a']) {
+						select.value = value;
+						const valid = value === undefined ? !required
+							: typeof value === 'string' ? value === '😀a' : type === undefined;
+						a.equal(form.checkValidity(), valid);
+						form.submit();
+						a.equal(submitted.length, Number(valid));
+						if (valid) a.equal(submitted.pop(), value);
+					}
+				});
+			}
+
 			for (const variant of ['optional', 'required', 'mixed']) {
 				const label = type ?? 'untyped';
 				a.test(`${mode} ${variant} ${label} enum with Unicode pattern`, async (a: TestApi) => {

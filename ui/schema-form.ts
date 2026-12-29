@@ -164,11 +164,8 @@ function schemaPattern(source: string) {
 }
 
 function stringLength(key: 'maxlength' | 'minlength', limit: number): validation.Validator {
-	const fallback = validation[key](limit);
 	return value => {
-		if (typeof value !== 'string')
-			return limit === 0 ? { key, valid: true } : fallback(value);
-		if (!value) return { key, valid: true };
+		if (typeof value !== 'string' || !value) return { key, valid: true };
 
 		const points = value[Symbol.iterator]();
 		let length = 0;
