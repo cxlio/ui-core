@@ -177,16 +177,23 @@ function stringLength(key: 'maxlength' | 'minlength', limit: number): validation
 	};
 }
 
+function booleanField(name: string, p: JsonSchema) {
+	const checkbox = tsx(
+		Checkbox,
+		{ name, checked: p.default === true, value: true },
+		p.title ?? name,
+	);
+	const allowed = p.enum;
+	if (allowed)
+		checkbox.rules = [
+			() => ({ key: 'enum', valid: allowed.includes(checkbox.checked) }),
+		];
+	booleanCheckboxes.add(checkbox);
+	return checkbox;
+}
+
 function getField(name: string, p: JsonSchema, required = false) {
-	if (p.type === 'boolean') {
-		const checkbox = tsx(
-			Checkbox,
-			{ name, checked: p.default === true, value: true },
-			p.title ?? name,
-		);
-		booleanCheckboxes.add(checkbox);
-		return checkbox;
-	}
+	if (p.type === 'boolean') return booleanField(name, p);
 
 	const input = getSchemaInput(p, name);
 

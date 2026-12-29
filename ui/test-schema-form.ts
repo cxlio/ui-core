@@ -218,6 +218,43 @@ export default spec('schema-form', a => {
 			});
 		}
 
+		for (const allowed of [[true], [false], [true, false], undefined]) {
+			const label = allowed ? `enum [${allowed.join(', ')}]` : 'required';
+			a.test(`${mode} validates boolean ${label}`, async (a: TestApi) => {
+				const schema = {
+					definitions: { flag: { type: 'boolean' as const, enum: allowed } },
+					properties: { consent: { $ref: '#/definitions/flag' } },
+					required: allowed ? [] : ['consent'],
+				};
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const checkbox = form.getElementByName('consent');
+				a.assert(checkbox instanceof Checkbox);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().consent));
+
+				function check(checked: boolean) {
+					const valid = allowed?.includes(checked) ?? true;
+					a.equal(form.checkValidity(), valid);
+					form.submit();
+					a.equal(submitted.length, valid ? 1 : 0);
+					if (valid) a.equal(submitted.pop(), checked);
+				}
+
+				check(false);
+				checkbox.click();
+				check(true);
+				checkbox.click();
+				check(false);
+				checkbox.click();
+				form.reset();
+				a.equal(checkbox.checked, false);
+				check(false);
+			});
+		}
+
 		a.test(`${mode} submits boolean defaults, edits and resets`, async (a: TestApi) => {
 			const schema = {
 				definitions: { flag: { type: 'boolean' as const, default: true } },
