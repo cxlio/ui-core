@@ -49,6 +49,45 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 	};
 }
 
+function numericDefaultTests(a: TestApi, mode: string) {
+	for (const type of ['number', 'integer'] as const) {
+		for (const value of ['12', true]) {
+			a.test(`${mode} ignores ${value} as a nonnumeric ${type} default`, async (a: TestApi) => {
+				const qty = { type, default: value };
+				const schema = {
+					required: ['qty'],
+					properties: {
+						qty,
+						optional: { ...qty },
+						zero: { type, default: 0 },
+						count: { type, default: 5 },
+					},
+				};
+				const form = await mountForm(a, mode, schema);
+				const control = form.getElementByName('qty');
+				const optional = form.getElementByName('optional');
+				a.assert(control instanceof InputNumber);
+				a.assert(optional instanceof InputNumber);
+				a.equal(control.value, undefined);
+				a.equal(control.inputEl.value, '');
+				a.equal(optional.value, undefined);
+				a.equal(optional.inputEl.value, '');
+				a.equal(qty.default, value);
+				const attempt = submissionAttempt(a, form, 'qty');
+				attempt(false);
+
+				control.inputEl.value = '12';
+				control.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+				attempt(true, 12);
+				const data = form.getFormData();
+				a.equal(data.optional, undefined);
+				a.equal(data.zero, 0);
+				a.equal(data.count, 5);
+			});
+		}
+	}
+}
+
 function conflictingConstTests(a: TestApi, mode: string) {
 	for (const field of [
 		{ type: 'string' as const, const: 42 },
@@ -340,6 +379,7 @@ export default spec('schema-form', a => {
 
 		conflictingConstTests(a, mode);
 		nullConstTests(a, mode);
+		numericDefaultTests(a, mode);
 
 		for (const qty of [
 			{ type: 'integer' as const, const: 1 },

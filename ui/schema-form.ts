@@ -257,7 +257,6 @@ function getField(name: string, p: JsonSchema, required = false) {
 			rules.push(stringLength('minlength', p.minLength));
 		addSchemaRules(rules, p);
 		if (required) rules.push(validation.required);
-		if (p.default && !p.enum) input.value = p.default;
 
 		if (rules.length) input.rules = rules;
 
