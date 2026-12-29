@@ -194,17 +194,22 @@ function booleanField(name: string, p: JsonSchema) {
 	return checkbox;
 }
 
-function constRule({ type, enum: options, const: expected }: JsonSchema): validation.Validator | undefined {
+function addValueRules(rules: validation.Validator[], { type, enum: options, const: expected }: JsonSchema) {
+	if (options && (type === 'number' || type === 'string'))
+		rules.push(value => ({
+			key: 'type',
+			valid: validation.empty(value) || typeof value === type,
+		}));
 	if (
 		((type === 'number' || type === 'integer') && typeof expected === 'number') ||
 		(type === 'string' && typeof expected === 'string') ||
 		(type === undefined && options &&
 			(typeof expected === 'string' || typeof expected === 'number' || typeof expected === 'boolean'))
 	)
-		return value => ({
+		rules.push(value => ({
 			key: 'const',
 			valid: validation.empty(value) || value === expected,
-		});
+		}));
 }
 
 function getField(name: string, p: JsonSchema, required = false) {
@@ -221,8 +226,7 @@ function getField(name: string, p: JsonSchema, required = false) {
 			rules.push(stringLength('minlength', p.minLength));
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
-		const constant = constRule(p);
-		if (constant) rules.push(constant);
+		addValueRules(rules, p);
 		if (p.type === 'number' || p.type === 'integer') {
 			if (p.type === 'integer')
 				rules.push(value => ({

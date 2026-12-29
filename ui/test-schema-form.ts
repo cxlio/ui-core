@@ -241,6 +241,34 @@ export default spec('schema-form', a => {
 	}
 
 	for (const mode of ['generateForm', 'JSON schema input']) {
+		(['number', 'string', undefined] as const).forEach(type => {
+			a.test(`${mode} mixed enum with ${type} type`, async (a: TestApi) => {
+				const required = type === 'number';
+				const schema = {
+					required: required ? ['choice'] : [],
+					properties: { choice: { type, enum: [2, '2'] } },
+				};
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const select = form.getElementByName('choice');
+				a.assert(select instanceof Select);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().choice));
+
+				a.equal(form.checkValidity(), !required);
+				for (const value of type === 'number' ? ['2', 2] : [2, '2']) {
+					select.value = value;
+					const valid = type === undefined || typeof value === type;
+					a.equal(form.checkValidity(), valid);
+					form.submit();
+					a.equal(submitted.length, valid ? 1 : 0);
+					if (valid) a.equal(submitted.pop(), value);
+				}
+			});
+		});
+
 		for (const [expected, invalid, required] of [
 			['approved', ['draft'], true],
 			[0, [1, '0'], false],
