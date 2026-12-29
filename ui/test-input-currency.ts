@@ -403,7 +403,17 @@ export default spec('input-currency', a => {
 				const long = new Intl.NumberFormat('en-US', {
 					style: 'currency', currency: 'USD', ...format,
 				}).format(1200);
-				for (const text of ['$1.2E4', '$12E3', '-$1.2E+4', '12e-3', '$1.2K', '-$2.5M', long]) {
+				for (const text of ['USD 25', '25 US dollars']) {
+					input.focus();
+					enter(input, text);
+					input.inputEl.blur();
+					a.equal(input.value, 25);
+					a.ok(form.checkValidity());
+				}
+				for (const text of [
+					'$1.2E4', '$12E3', '-$1.2E+4', '12e-3', '-$2.5M',
+					'$25K', '$25k', '$1.2K', '$1.2k', '$1.2 Thousand', long,
+				]) {
 					if (text === long) input.format = format;
 					const checkRejected = () => {
 						a.ok(Number.isNaN(input.value));
@@ -414,18 +424,22 @@ export default spec('input-currency', a => {
 					};
 					input.focus();
 					enter(input, text);
+					checkRejected();
 					input.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
 					checkRejected();
 					input.inputEl.blur();
 					checkRejected();
 
 					input.focus();
-					enter(input, text === long ? '1200 US dollars' : '1200');
+					enter(input, text === long ? '1200 US dollars' : '$25,000');
 					input.inputEl.blur();
+					const expected = text === long ? 1200 : 25000;
+					a.equal(input.value, expected);
+					if (text !== long) a.equal(input.inputEl.value, '$25,000.00');
 					a.ok(form.checkValidity());
 					form.requestSubmit();
 					a.equal(submitted.length, 1);
-					a.equal(submitted.pop(), native ? '1200' : 1200);
+					a.equal(submitted.pop(), native ? String(expected) : expected);
 				}
 
 				input.focus();

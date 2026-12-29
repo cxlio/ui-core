@@ -37,7 +37,7 @@ function compactPattern(locale: string, currency: string) {
 		}
 	}
 	return markers.size
-		? new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...markers].join('|')})(?![\\p{L}\\p{M}])`, 'u')
+		? new RegExp(`(?<![\\p{L}\\p{M}])(?:${[...markers].join('|')})(?![\\p{L}\\p{M}])`, 'iu')
 		: /(?!)/;
 }
 
