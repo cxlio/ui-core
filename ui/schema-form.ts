@@ -219,7 +219,12 @@ function getField(name: string, p: JsonSchema, required = false) {
 
 	if (input) {
 		const rules: validation.Validator[] = [];
-		if (p.pattern) rules.push(validation.pattern(schemaPattern(p.pattern)));
+		if (p.pattern) {
+			const match = validation.pattern(schemaPattern(p.pattern));
+			rules.push(value =>
+				typeof value === 'string' ? match(value) : { key: 'pattern', valid: true },
+			);
+		}
 		if (p.maxLength !== undefined)
 			rules.push(stringLength('maxlength', p.maxLength));
 		if (p.minLength !== undefined)

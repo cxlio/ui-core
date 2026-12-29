@@ -339,28 +339,46 @@ export default spec('schema-form', a => {
 			});
 		}
 
-		a.test(`${mode} validates untyped string enums with Unicode patterns`, async (a: TestApi) => {
-			const schema = {
-				properties: { text: { enum: ['A1', '李'], pattern: '^\\p{L}+$' } },
-			};
-			const form = mode === 'generateForm'
-				? await generateForm(schema)
-				: await mountSchema(a, JSON.stringify(schema));
-			if (mode === 'generateForm') a.dom.append(form);
-			const select = form.getElementByName('text');
-			a.assert(select instanceof Select);
-			const submitted: unknown[] = [];
-			form.addEventListener('submit', () => submitted.push(form.getFormData().text));
+		(['string', undefined] as const).forEach(type => {
+			for (const variant of ['optional', 'required', 'mixed']) {
+				const label = type ?? 'untyped';
+				a.test(`${mode} ${variant} ${label} enum with Unicode pattern`, async (a: TestApi) => {
+					const required = variant === 'required';
+					const options = variant === 'mixed' ? ['A1', '李', 2] : ['A1', '李'];
+					const schema = {
+						required: required ? ['text'] : [],
+						properties: { text: { type, enum: options, pattern: '^\\p{L}+$' } },
+					};
+					const form = mode === 'generateForm'
+						? await generateForm(schema)
+						: await mountSchema(a, JSON.stringify(schema));
+					if (mode === 'generateForm') a.dom.append(form);
+					const select = form.getElementByName('text');
+					a.assert(select instanceof Select);
+					const submitted: unknown[] = [];
+					form.addEventListener('submit', () => submitted.push(form.getFormData().text));
 
-			select.value = 'A1';
-			a.equal(form.checkValidity(), false);
-			form.submit();
-			a.equal(submitted.length, 0);
-			select.value = '李';
-			a.equal(form.checkValidity(), true);
-			form.submit();
-			a.equal(submitted.length, 1);
-			a.equal(submitted[0], '李');
+					function attempt(valid: boolean, expected?: string | number) {
+						const before = submitted.length;
+						a.equal(form.checkValidity(), valid);
+						form.submit();
+						a.equal(submitted.length, before + Number(valid));
+						if (valid) a.equal(submitted[before], expected);
+					}
+
+					attempt(!required);
+					select.value = 'A1';
+					attempt(false);
+					select.value = '李';
+					attempt(true, '李');
+					select.value = undefined;
+					attempt(!required);
+					if (variant === 'mixed') {
+						select.value = 2;
+						attempt(type === undefined, 2);
+					}
+				});
+			}
 		});
 
 		for (const [constraints, invalid, valid, optional = false] of [
