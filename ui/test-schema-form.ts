@@ -339,6 +339,46 @@ export default spec('schema-form', a => {
 			});
 		}
 
+		[
+			{
+				label: 'numeric limits',
+				choice: {
+					enum: ['auto', true, '9', 0, 1, 2, 3, 4, 6, 7],
+					minimum: 2, maximum: 6, exclusiveMaximum: 6, multipleOf: 2,
+				},
+				accepted: ['auto', true, '9', 2, 4],
+			},
+			{
+				label: 'exclusive minimum and inclusive maximum',
+				choice: { enum: [1, 2, 3, 'auto'], exclusiveMinimum: 1, maximum: 2 },
+				accepted: [2, 'auto'],
+			},
+		].forEach(({ label, choice, accepted }) => {
+			for (const required of [false, true]) {
+				const presence = required ? 'required' : 'optional';
+				a.test(`${mode} ${presence} untyped enum ${label}`, async (a: TestApi) => {
+					const schema = { required: required ? ['choice'] : [], properties: { choice } };
+					const form = mode === 'generateForm'
+						? await generateForm(schema)
+						: await mountSchema(a, JSON.stringify(schema));
+					if (mode === 'generateForm') a.dom.append(form);
+					const select = form.getElementByName('choice');
+					a.assert(select instanceof Select);
+					const submitted: unknown[] = [];
+					form.addEventListener('submit', () => submitted.push(form.getFormData().choice));
+
+					for (const value of [...choice.enum, undefined, 2]) {
+						select.value = value;
+						const valid = value === undefined ? !required : accepted.some(option => option === value);
+						a.equal(form.checkValidity(), valid);
+						form.submit();
+						a.equal(submitted.length, Number(valid));
+						if (valid) a.equal(submitted.pop(), value);
+					}
+				});
+			}
+		});
+
 		(['string', undefined] as const).forEach(type => {
 			for (const required of [false, true]) {
 				const label = required ? 'required' : 'optional';

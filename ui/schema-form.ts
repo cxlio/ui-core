@@ -209,6 +209,33 @@ function addValueRules(rules: validation.Validator[], { type, enum: options, con
 		}));
 }
 
+function addSchemaRules(rules: validation.Validator[], p: JsonSchema) {
+	const untypedEnum = p.type === undefined && p.enum !== undefined;
+	function numeric(rule: validation.Validator): validation.Validator {
+		return untypedEnum
+			? value => rule(typeof value === 'number' ? value : undefined)
+			: rule;
+	}
+
+	if (p.maximum !== undefined) rules.push(numeric(validation.max(p.maximum)));
+	if (p.minimum !== undefined) rules.push(numeric(validation.min(p.minimum)));
+	addValueRules(rules, p);
+	if (untypedEnum || p.type === 'number' || p.type === 'integer') {
+		if (p.type === 'integer')
+			rules.push(value => ({
+				key: 'integer',
+				valid: validation.empty(value) || Number.isInteger(value),
+			}));
+		const { exclusiveMinimum, exclusiveMaximum, multipleOf: step } = p;
+		if (Number.isFinite(exclusiveMinimum))
+			rules.push(numeric(validation.greaterThan(exclusiveMinimum)));
+		if (Number.isFinite(exclusiveMaximum))
+			rules.push(numeric(validation.lessThan(exclusiveMaximum)));
+		if (step !== undefined && Number.isFinite(step) && step > 0)
+			rules.push(numeric(multipleOf(step)));
+	}
+}
+
 function getField(name: string, p: JsonSchema, required = false) {
 	if (p.type === 'boolean') return booleanField(name, p);
 
@@ -226,23 +253,7 @@ function getField(name: string, p: JsonSchema, required = false) {
 			rules.push(stringLength('maxlength', p.maxLength));
 		if (p.minLength !== undefined)
 			rules.push(stringLength('minlength', p.minLength));
-		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
-		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
-		addValueRules(rules, p);
-		if (p.type === 'number' || p.type === 'integer') {
-			if (p.type === 'integer')
-				rules.push(value => ({
-					key: 'integer',
-					valid: validation.empty(value) || Number.isInteger(value),
-				}));
-			const { exclusiveMinimum, exclusiveMaximum, multipleOf: step } = p;
-			if (Number.isFinite(exclusiveMinimum))
-				rules.push(validation.greaterThan(exclusiveMinimum));
-			if (Number.isFinite(exclusiveMaximum))
-				rules.push(validation.lessThan(exclusiveMaximum));
-			if (step !== undefined && Number.isFinite(step) && step > 0)
-				rules.push(multipleOf(step));
-		}
+		addSchemaRules(rules, p);
 		if (required) rules.push(validation.required);
 		if (p.default && !p.enum) input.value = p.default;
 
