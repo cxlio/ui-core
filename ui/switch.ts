@@ -3,8 +3,9 @@ import {
 	component,
 	create,
 	internals,
-	styleAttribute,
+	setAttribute,
 } from './component.js';
+import { appliedLoads } from './form-load.js';
 import { Input } from './input.js';
 import { buttonBehavior } from './button.js';
 import { role } from './a11y.js';
@@ -76,7 +77,25 @@ export class Switch extends Input {
 	static {
 		component(Switch, {
 			tagName: 'c-switch',
-			init: [attribute('value'), styleAttribute('checked')],
+			init: [
+				attribute('value', {
+					persist: el => {
+						if (!(el instanceof Switch)) return;
+						const state = appliedLoads.get(el)?.provisional;
+						if (state) state.valueEdited = true;
+					},
+				}),
+				attribute('checked', {
+					observe: true,
+					persist: (el, name, checked) => {
+						if (el instanceof Switch) {
+							const state = appliedLoads.get(el)?.provisional;
+							if (state && checked !== state.matched) state.checked = undefined;
+						}
+						setAttribute(el, name, checked);
+					},
+				}),
+			],
 			augment: [
 				role('switch'),
 				buttonBehavior,

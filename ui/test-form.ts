@@ -979,6 +979,161 @@ export default spec('form-enter', a => {
 		a.equal(member.checked, true);
 	});
 
+	[false, true].forEach(staggered => {
+		a.test('preloaded repeated switches ' + (staggered ? 'staggered' : 'together'), a => {
+			const form = new Form();
+			a.dom.append(form);
+			form.setFormData({ news: 'b' });
+			const first = create(Switch, { name: 'news', value: 'a', checked: true });
+			const second = create(Switch, { name: 'news', value: 'b' });
+			if (staggered) {
+				form.append(first);
+				a.equal(first.checked, false);
+				a.equal(first.value, 'a');
+				form.append(second);
+			} else form.append(first, second);
+			a.equal(first.value, 'b');
+			a.equal(first.checked, true);
+			a.equal(second.value, 'b');
+			a.equal(second.checked, false);
+			a.equal(form.getFormData().news, 'b');
+
+			first.checked = false;
+			second.remove();
+			form.append(second);
+			a.equal(first.checked, false);
+		});
+	});
+
+	a.test('late switch registration preserves edits to the first switch', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a' });
+		form.append(first);
+		first.checked = true;
+		first.value = 'edited';
+		form.append(create(Switch, { name: 'news' }));
+		a.equal(first.checked, true);
+		a.equal(form.getFormData().news, 'edited');
+	});
+
+	a.test('editing a switch value and changing it back preserves the edit', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		form.append(first);
+		first.value = 'edited';
+		first.value = 'a';
+		form.append(create(Switch, { name: 'news' }));
+		a.equal(first.checked, true);
+		a.equal(form.getFormData().news, 'a');
+	});
+
+	a.test('a switch moved during reconciliation keeps its new form load', a => {
+		const form = new Form();
+		const other = new Form();
+		a.dom.append(form, other);
+		form.setFormData({ news: 'b' });
+		other.setFormData({ news: 'new' });
+		other.append(create(Switch, { name: 'news' }));
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		const second = create(Switch, { name: 'news', value: 'c', checked: true });
+		form.append(first);
+		first.addEventListener('change', () => other.append(second), { once: true });
+		form.append(second);
+		a.equal(other.getFormData().news, 'new');
+		second.value = 'edited';
+		second.remove();
+		other.append(second);
+		a.equal(other.getFormData().news, 'edited');
+	});
+
+	a.test('switch edits while detached survive reconnect alongside a sibling', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		form.append(first);
+		first.remove();
+		first.checked = true;
+		first.checked = false;
+		first.value = 'edited';
+		first.value = 'a';
+		form.append(create(Switch, { name: 'news' }), first);
+		a.equal(first.checked, false);
+		a.equal(first.value, 'a');
+		a.equal(form.getFormData().news, undefined);
+	});
+
+	a.test('two toggles before a sibling registers keep the switch off', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		form.append(first);
+		first.checked = true;
+		first.checked = false;
+		form.append(create(Switch, { name: 'news' }));
+		a.equal(first.checked, false);
+		a.equal(form.getFormData().news, undefined);
+	});
+
+	a.test('a change listener can replace data during switch registration', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		const second = create(Switch, { name: 'news', value: 'c' });
+		form.append(first);
+		first.addEventListener('change', () => form.setFormData({ news: 'new' }), { once: true });
+		form.append(second);
+		a.equal(first.value, 'new');
+		a.equal(second.value, 'c');
+		a.equal(form.getFormData().news, 'new');
+	});
+
+	a.test('a change listener can replace data during unique switch population', a => {
+		const form = new Form();
+		a.dom.append(form);
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		const title = create(InputText, { name: 'title' });
+		form.append(first, title);
+		first.addEventListener('change', () => form.setFormData({ news: 'c', title: 'new' }), { once: true });
+		form.setFormData({ news: 'b', title: 'old' });
+		form.append(create(Switch, { name: 'news' }));
+		a.equal(first.value, 'c');
+		a.equal(first.checked, false);
+		a.equal(title.value, 'new');
+	});
+
+	a.test('a change listener can register the second switch during population', a => {
+		const form = new Form();
+		a.dom.append(form);
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		const second = create(Switch, { name: 'news', value: 'c' });
+		form.append(first);
+		first.addEventListener('change', () => form.append(second), { once: true });
+		form.setFormData({ news: 'b' });
+		a.equal(first.value, 'b');
+		a.equal(first.checked, true);
+		a.equal(second.value, 'b');
+		a.equal(form.getFormData().news, 'b');
+	});
+
+	a.test('replacement data supersedes provisional switch restoration', a => {
+		const form = new Form();
+		a.dom.append(form);
+		form.setFormData({ news: 'b' });
+		const first = create(Switch, { name: 'news', value: 'a', checked: true });
+		form.append(first);
+		form.setFormData({ news: 'c' });
+		form.append(create(Switch, { name: 'news' }));
+		a.equal(first.checked, false);
+		a.equal(first.value, 'c');
+	});
+
 	a.test('repeated switch names retain ordinary value assignment', a => {
 		const form = new Form();
 		a.dom.append(form);

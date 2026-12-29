@@ -94,6 +94,7 @@ export class Form extends Component {
 
 	protected initialValue?: FormValue;
 	#load = Symbol();
+	#switchNames = new Set<string>();
 	#arrayMatches = new Map<string, 'exact' | 'member'>();
 
 	static {
@@ -133,6 +134,12 @@ export class Form extends Component {
 						if (ev.type !== 'connect') return;
 						const target = ev.target;
 						const name = target.name;
+						if (name && host.#switchNames.has(name)) {
+							const load = host.#load;
+							host.#reconcileSwitches(target, name);
+							if (host.#load !== load || target.name !== name || findForm(target) !== host)
+								return;
+						}
 						const value = host.initialValue;
 						const applied = appliedLoads.get(target);
 						if (applied?.load === host.#load && applied.name === name) {
@@ -211,8 +218,10 @@ export class Form extends Component {
 	 */
 	setFormData(data: FormValue) {
 		this.initialValue = data;
-		this.#load = Symbol();
+		const load = Symbol();
+		this.#load = load;
 		this.#arrayMatches.clear();
+		this.#switchNames.clear();
 		for (const key in data) {
 			let first = true;
 			let value: unknown;
@@ -230,6 +239,7 @@ export class Form extends Component {
 					}
 				}
 				this.#populate(el, value, first);
+				if (this.#load !== load) return;
 				first = false;
 			}
 		}
@@ -272,21 +282,48 @@ export class Form extends Component {
 		}
 	}
 
+	#reconcileSwitches(target: Input, name: string) {
+		if (this.#hasUniqueName(target)) return;
+		for (const input of this.elements) {
+			if (input.name !== name) continue;
+			const applied = appliedLoads.get(input);
+			if (applied?.load !== this.#load || applied.name !== name || !applied.provisional)
+				continue;
+			const state = applied.provisional;
+			delete applied.provisional;
+			if (!state.valueEdited) input.value = state.data;
+			if (this.#load !== applied.load || findForm(input) !== this || input.name !== name)
+				return;
+			if (state.checked !== undefined && input.checked === state.matched)
+				input.checked = state.checked;
+			if (this.#load !== applied.load) return;
+		}
+	}
+
 	#hasUniqueName(input: Input) {
 		for (const other of this.elements)
 			if (other !== input && other.name === input.name) return false;
 		return true;
 	}
 
+	#populateSwitch(input: Input, name: string, data: Input['value']) {
+		if (!name) return;
+		const load = this.#load;
+		this.#switchNames.add(name);
+		const matched = data !== undefined && input.value === data;
+		const provisional = { checked: input.checked, matched, data };
+		appliedLoads.set(input, { load, name, member: false, provisional });
+		input.checked = matched;
+	}
+
 	#populate(input: Input, value: Input['value'], first = true) {
 		const name = input.name;
 		if (name === undefined) return;
+		const load = this.#load;
 		let member = false;
-		if (
-			input.localName === 'c-radio' ||
-			input.localName === 'c-checkbox' ||
-			(input.localName === 'c-switch' && this.#hasUniqueName(input))
-		) {
+		if (input.localName === 'c-switch' && this.#hasUniqueName(input))
+			return this.#populateSwitch(input, name, value);
+		if (input.localName === 'c-radio' || input.localName === 'c-checkbox') {
 			const exact = value !== undefined && input.value === value;
 			if (name && input.localName === 'c-checkbox' && Array.isArray(value)) {
 				const match = this.#arrayMatches.get(name);
@@ -303,6 +340,7 @@ export class Form extends Component {
 			if (name) input.checked = exact || member;
 		} else if (first) input.value = value;
 		else return;
-		appliedLoads.set(input, { load: this.#load, name, member });
+		if (this.#load === load)
+			appliedLoads.set(input, { load, name, member });
 	}
 }
