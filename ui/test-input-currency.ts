@@ -434,10 +434,12 @@ export default spec('input-currency', a => {
 		});
 
 		([
-			['sv', 'sv-SE', 'SEK', ','],
-			['ar', 'ar-EG-u-nu-arab', 'EGP', '٫'],
-		] as const).forEach(([locale, localeName, currency, decimalSeparator]) => {
-			a.test(`rejects ${locale} exponent pastes in ${native ? 'native' : 'custom'} forms`, async a => {
+			['sv', 'sv-SE', 'SEK', ',', 12000, 'exponent'],
+			['ar', 'ar-EG-u-nu-arab', 'EGP', '٫', 12000, 'exponent'],
+			['fr', 'fr-FR', 'EUR', ',', 1200, 'compact'],
+			['pl', 'pl-PL', 'PLN', ',', 2000, 'compact'],
+		] as const).forEach(([locale, localeName, currency, decimalSeparator, amount, kind]) => {
+			a.test(`rejects ${locale} ${kind} pastes in ${native ? 'native' : 'custom'} forms`, async a => {
 				const previous = content.registeredLocales[locale];
 				content.register({
 					...content.locale.value,
@@ -459,12 +461,22 @@ export default spec('input-currency', a => {
 							? form.getFormData().amount
 							: new FormData(form).get('amount'));
 					});
-					const display = (notation: Intl.NumberFormatOptions['notation']) =>
-						new Intl.NumberFormat(localeName, { style: 'currency', currency, notation }).format(12000);
-					for (const notation of ['scientific', 'engineering'] as const) {
-						const text = display(notation);
+					const long = { compactDisplay: 'long', currencyDisplay: 'name' } as const;
+					const cases = kind === 'exponent'
+						? ['scientific', 'engineering'] as const
+						: ['standard', 'compact'] as const;
+					for (const mode of cases) {
+						const compact = kind === 'compact';
+						if (compact) input.format = { ...long, notation: mode };
+						await frame();
+						const display = (notation: Intl.NumberFormatOptions['notation']) =>
+							new Intl.NumberFormat(localeName, {
+								style: 'currency', currency, notation, ...(compact && long),
+							}).format(amount);
+						const text = display(compact ? 'compact' : mode);
 						input.focus();
 						enter(input, text);
+						a.ok(Number.isNaN(input.value));
 						input.inputEl.blur();
 						a.equal(input.inputEl.value, text);
 						a.equal(form.checkValidity(), false);
@@ -476,7 +488,7 @@ export default spec('input-currency', a => {
 						input.inputEl.blur();
 						a.ok(form.checkValidity());
 						form.requestSubmit();
-						a.equal(submitted.pop(), native ? '12000' : 12000);
+						a.equal(submitted.pop(), native ? String(amount) : amount);
 					}
 				} finally {
 					if (previous) content.register(previous);
