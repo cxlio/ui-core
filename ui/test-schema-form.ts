@@ -49,6 +49,60 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 	};
 }
 
+function sharedQuantityTests(a: TestApi, key: 'definitions' | '$defs') {
+	const directMode = key === 'definitions' ? 'object schema input' : 'JSON schema input';
+	for (const [mode, chained] of [
+		[directMode, false],
+		['generateForm', true],
+		['JSON schema input', true],
+	] as const) {
+		const path = chained ? 'chained' : 'direct';
+		a.test(`${mode} validates shared ${path} ${key} fields independently`, async (a: TestApi) => {
+			const $ref = `#/${key}/${chained ? 'alias' : 'qty'}`;
+			const qty = { type: 'integer', minimum: 1 };
+			const form = await mountForm(a, mode, {
+				type: 'object',
+				[key]: {
+					qty: chained ? qty : { ...qty, multipleOf: 1.5, exclusiveMaximum: 9 },
+					alias: { $ref: `#/${key}/qty` },
+				},
+				required: chained ? ['units', 'boxes'] : [],
+				properties: { units: { $ref }, boxes: { $ref } },
+			});
+			const units = form.getElementByName('units');
+			const boxes = form.getElementByName('boxes');
+			a.assert(units instanceof InputNumber);
+			a.assert(boxes instanceof InputNumber);
+			a.assert(units !== boxes);
+			for (const name of ['units', 'boxes'])
+				a.equal([...form.elements].filter(el => el.name === name).length, 1);
+
+			const submitted: ReturnType<Form['getFormData']>[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData()));
+			const edit = (input: InputNumber, value: number | string) => {
+				input.inputEl.value = String(value);
+				input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			const [unitCount, boxCount] = chained ? [1, 2] : [6, 3];
+			edit(boxes, boxCount);
+			for (const input of [units, boxes]) {
+				for (const value of chained ? ['', 0, 1.5] : [0, 1.5, 2, 9]) {
+					edit(input, value);
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+				edit(input, input === units ? unitCount : boxCount);
+			}
+			a.equal(form.checkValidity(), true);
+			form.submit();
+			a.equal(submitted.length, 1);
+			a.equal(submitted[0]?.units, unitCount);
+			a.equal(submitted[0]?.boxes, boxCount);
+		});
+	}
+}
+
 function sharedIdTests(a: TestApi, key: string) {
 	for (const mode of ['generateForm', 'object schema input']) {
 		a.test(`${mode} resolves shared ${key} IDs per root`, async (a: TestApi) => {
@@ -971,45 +1025,44 @@ export default spec('schema-form', a => {
 	for (const key of ['definitions', '$defs'] as const) {
 		sharedIdTests(a, key);
 
-		a.test(`shared ${key} fields validate independently`, async (a: TestApi) => {
-			const $ref = `#/${key}/qty`;
-			const schema = {
-				type: 'object' as const,
-				[key]: { qty: { type: 'integer', minimum: 1, multipleOf: 1.5, exclusiveMaximum: 9 } },
-				properties: { units: { $ref }, boxes: { $ref } },
-			};
-			const form = await mountSchema(a, key === 'definitions' ? schema : JSON.stringify(schema));
-			const units = form.getElementByName('units');
-			const boxes = form.getElementByName('boxes');
-			a.assert(units instanceof InputNumber);
-			a.assert(boxes instanceof InputNumber);
-			a.assert(units !== boxes);
-			for (const name of ['units', 'boxes'])
-				a.equal([...form.elements].filter(el => el.name === name).length, 1);
-
-			const submitted: ReturnType<Form['getFormData']>[] = [];
-			form.addEventListener('submit', () => submitted.push(form.getFormData()));
-			const edit = (input: InputNumber, value: number) => {
-				input.inputEl.value = String(value);
-				input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-			};
-			edit(boxes, 3);
-			for (const input of [units, boxes]) {
-				for (const value of [0, 1.5, 2, 9]) {
-					edit(input, value);
-					a.equal(form.checkValidity(), false);
-					form.submit();
-					a.equal(submitted.length, 0);
-				}
-				edit(input, input === units ? 6 : 3);
-			}
-			a.equal(form.checkValidity(), true);
-			form.submit();
-			a.equal(submitted.length, 1);
-			a.equal(submitted[0]?.units, 6);
-			a.equal(submitted[0]?.boxes, 3);
-		});
+		sharedQuantityTests(a, key);
 	}
+
+	a.test('broken and cyclic local aliases leave siblings usable', async (a: TestApi) => {
+		const original = window.fetch;
+		const requests: string[] = [];
+		try {
+			window.fetch = async url => {
+				requests.push(String(url));
+				throw new Error('Unexpected fetch');
+			};
+			const form = await generateForm({
+				definitions: {
+					self: { $ref: '#/definitions/self' },
+					left: { $ref: '#/definitions/right' },
+					right: { $ref: '#/definitions/left' },
+					broken: { $ref: '#/definitions/missing' },
+				},
+				properties: {
+					self: { $ref: '#/definitions/self' },
+					cycle: { $ref: '#/definitions/left' },
+					missing: { $ref: '#/definitions/broken' },
+					name: { type: 'string' },
+				},
+				required: ['name'],
+			});
+			a.dom.append(form);
+			a.equal(requests.length, 0);
+			a.equal([...form.elements].length, 1);
+			const name = form.getElementByName('name');
+			a.assert(name instanceof InputText);
+			name.value = 'Ada';
+			a.equal(form.checkValidity(), true);
+			a.equal(form.getFormData().name, 'Ada');
+		} finally {
+			window.fetch = original;
+		}
+	});
 
 	a.test('ID and remote references survive missing siblings', async (a: TestApi) => {
 		const original = window.fetch;

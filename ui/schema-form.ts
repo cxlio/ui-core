@@ -129,6 +129,24 @@ async function resolveReference({
 	return (references[href] = result);
 }
 
+async function resolveProperty(
+	href: string,
+	baseHref: string,
+	references: References,
+): Promise<Definition> {
+	let target = await resolveReference({ href, baseHref, references });
+	if (!href.startsWith('#')) return target;
+
+	const seen = new Set([href]);
+	while (typeof target !== 'boolean' && target.$ref?.startsWith('#')) {
+		href = target.$ref;
+		if (seen.has(href)) return true;
+		seen.add(href);
+		target = await resolveReference({ href, baseHref, references });
+	}
+	return target;
+}
+
 async function loadSchema(url: string, references: References) {
 	const json = (references[url] ??= await loadJson(url));
 
@@ -321,12 +339,7 @@ export async function generateForm(schema: JsonSchema) {
 
 			if (!p || p === true) continue;
 
-			if (p.$ref)
-				p = await resolveReference({
-					href: p.$ref,
-					references,
-					baseHref,
-				});
+			if (p.$ref) p = await resolveProperty(p.$ref, baseHref, references);
 
 			if (!p || p === true) continue;
 
