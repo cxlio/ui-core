@@ -31,7 +31,7 @@ export default spec('schema-form', a => {
 		const form = await generateForm({
 			required: ['qty'],
 			properties: {
-				qty: { type: 'integer', minimum: 0 },
+				qty: { type: 'integer', minimum: 0, multipleOf: 0.5 },
 				note: { type: 'string' },
 			},
 		});
@@ -145,7 +145,7 @@ export default spec('schema-form', a => {
 			const $ref = `#/${key}/qty`;
 			const schema = {
 				type: 'object' as const,
-				[key]: { qty: { type: 'integer', minimum: 1 } },
+				[key]: { qty: { type: 'integer', minimum: 1, multipleOf: 1.5 } },
 				properties: { units: { $ref }, boxes: { $ref } },
 			};
 			const form = await mountSchema(a, key === 'definitions' ? schema : JSON.stringify(schema));
@@ -163,21 +163,21 @@ export default spec('schema-form', a => {
 				input.inputEl.value = String(value);
 				input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 			};
-			edit(boxes, 2);
+			edit(boxes, 3);
 			for (const input of [units, boxes]) {
-				for (const value of [0, 1.5]) {
+				for (const value of [0, 1.5, 2]) {
 					edit(input, value);
 					a.equal(form.checkValidity(), false);
 					form.submit();
 					a.equal(submitted.length, 0);
 				}
-				edit(input, input === units ? 1 : 2);
+				edit(input, input === units ? 6 : 3);
 			}
 			a.equal(form.checkValidity(), true);
 			form.submit();
 			a.equal(submitted.length, 1);
-			a.equal(submitted[0]?.units, 1);
-			a.equal(submitted[0]?.boxes, 2);
+			a.equal(submitted[0]?.units, 6);
+			a.equal(submitted[0]?.boxes, 3);
 		});
 	}
 
@@ -255,8 +255,25 @@ export default spec('schema-form', a => {
 		a.equal(submitted[0], 'Ada');
 	});
 
+	a.test('ignores unusable multipleOf without coercion', async (a: TestApi) => {
+		const form = await mountSchema(a, JSON.stringify({
+			properties: { qty: { type: 'number', multipleOf: { toString: null } } },
+		}));
+		const input = form.getElementByName('qty');
+		a.assert(input instanceof InputNumber);
+		input.value = 7;
+		a.equal(form.checkValidity(), true);
+	});
+
 	for (const type of ['number', 'integer'] as const) {
 		for (const [bounds, invalid, valid] of [
+			[{ minimum: 1, multipleOf: 6 }, [7, 0], [6, 12]],
+			[
+				{ multipleOf: 0.1 },
+				type === 'integer' ? [0.3, 0.31] : [0.31, 0.30000000000000004],
+				type === 'integer' ? [0, 1] : [0, 0.3, -0.3],
+			],
+			[{ multipleOf: 2e-7 }, [3e-7], type === 'integer' ? [1] : [6e-7]],
 			[{ minimum: 5, maximum: 10 }, [4, 11], [7, 5, 10]],
 			[{ minimum: 0 }, [-1], [0]],
 			[{ maximum: 0 }, [1], [0]],

@@ -128,6 +128,32 @@ function field(name: string, p: JsonSchema, body: Node) {
 	return result;
 }
 
+function decimalFraction(value: number) {
+	if (Number.isInteger(value)) return { numerator: BigInt(value), denominator: 1n };
+
+	const [mantissa = '', exponent = '0'] = String(value).split('e');
+	const [whole = '', fraction = ''] = mantissa.split('.');
+	return {
+		numerator: BigInt(whole + fraction),
+		denominator: 10n ** BigInt(fraction.length - Number(exponent)),
+	};
+}
+
+function multipleOf(step: number): validation.Validator {
+	const divisor = decimalFraction(step);
+	return value => {
+		if (validation.empty(value)) return { key: 'multipleOf', valid: true };
+		if (typeof value !== 'number' || !Number.isFinite(value))
+			return { key: 'multipleOf', valid: false };
+
+		const { numerator, denominator } = decimalFraction(value);
+		return {
+			key: 'multipleOf',
+			valid: (numerator * divisor.denominator) % (denominator * divisor.numerator) === 0n,
+		};
+	};
+}
+
 function getField(name: string, p: JsonSchema, required = false) {
 	if (p.type === 'boolean') {
 		const checkbox = tsx(
@@ -153,6 +179,14 @@ function getField(name: string, p: JsonSchema, required = false) {
 				key: 'integer',
 				valid: validation.empty(value) || Number.isInteger(value),
 			}));
+		if (
+			(p.type === 'number' || p.type === 'integer') &&
+			!p.enum &&
+			p.multipleOf !== undefined &&
+			Number.isFinite(p.multipleOf) &&
+			p.multipleOf > 0
+		)
+			rules.push(multipleOf(p.multipleOf));
 		if (required) rules.push(validation.required);
 		if (p.default) input.value = p.default;
 
