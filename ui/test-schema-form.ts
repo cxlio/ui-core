@@ -105,6 +105,47 @@ function sharedQuantityTests(a: TestApi, key: 'definitions' | '$defs') {
 
 function nestedAliasTests(a: TestApi, key: string) {
 	for (const mode of ['generateForm', 'object schema input', 'JSON schema input']) {
+		a.test(`${mode} scopes direct and aliased ${key} refs to the property ID`, async (a: TestApi) => {
+			const original = window.fetch;
+			let requests = 0;
+			try {
+				window.fetch = async () => {
+					requests++;
+					return new Response(null, { status: 404 });
+				};
+				const $ref = `#/${key}/qty`;
+				const qty = {
+					$id: 'child',
+					$ref,
+					[key]: { qty: { type: 'integer', minimum: 1 } },
+				};
+				const alias = { $ref: '#/properties/qty' };
+				for (const fields of [{ qty, alias }, { alias, qty }]) {
+					const schema = {
+						$id: 'https://example.org/root',
+						[key]: { qty: { type: 'string' } },
+						properties: { ...fields, malformed: { $id: 'http://[', $ref }, root: { $ref } },
+					};
+					const before = JSON.stringify(schema);
+					const form = await mountForm(a, mode, schema);
+					a.assert(form.getElementByName('malformed') instanceof InputText);
+					a.assert(form.getElementByName('root') instanceof InputText);
+					for (const name of ['qty', 'alias']) {
+						const input = form.getElementByName(name);
+						a.assert(input instanceof InputNumber);
+						input.value = 0;
+						a.equal(form.checkValidity(), false);
+						input.value = 1;
+						a.equal(form.checkValidity(), true);
+					}
+					a.equal(JSON.stringify(schema), before);
+					a.equal(requests, 0);
+				}
+			} finally {
+				window.fetch = original;
+			}
+		});
+
 		a.test(`${mode} recovers nested ${key} aliases after a failed fetch`, async (a: TestApi) => {
 			const original = window.fetch;
 			let requests = 0;

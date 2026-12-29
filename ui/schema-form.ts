@@ -345,7 +345,10 @@ export async function generateForm(schema: JsonSchema) {
 
 			if (!p || p === true) continue;
 
-			if (p.$ref) p = await resolveProperty(p.$ref, baseHref, references, pointers);
+			if (p.$ref) {
+				const base = p.$ref.startsWith('#') ? registerId(p, baseHref, references) : baseHref;
+				p = await resolveProperty(p.$ref, base, references, pointers);
+			}
 
 			if (!p || p === true) continue;
 
