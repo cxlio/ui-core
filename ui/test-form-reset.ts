@@ -96,6 +96,51 @@ export default spec('form-reset', a => {
 		});
 	}
 
+	a.testElement('resets without submitting via an untyped button', async a => {
+		a.dom.style.cssText = 'position:fixed;top:0;left:0;z-index:1';
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		input.defaultValue = 'initial';
+		const custom = create(InputText, { value: 'initial' });
+		const reset = new FormReset();
+		const button = document.createElement('button');
+		const span = document.createElement('span');
+		span.textContent = 'Reset';
+		reset.append(button);
+		form.append(input, custom, reset);
+		a.dom.append(form);
+
+		let resets = 0;
+		let submits = 0;
+		form.addEventListener('submit', ev => {
+			submits++;
+			ev.preventDefault();
+		});
+		form.addEventListener('reset', ev => {
+			if (++resets === 1) ev.preventDefault();
+		});
+
+		for (const action of ['direct', 'nested', 'Enter', 'Space']) {
+			button.replaceChildren(action === 'direct' ? 'Reset' : span);
+			input.value = custom.value = 'changed';
+			custom.touched = true;
+			resets = 0;
+			for (const canceled of [true, false]) {
+				if (action === 'direct' || action === 'nested')
+					await a.action({
+						type: 'click',
+						element: action === 'direct' ? button : span,
+					});
+				else await a.action({ type: 'press', element: button, value: action });
+				a.equal(resets, canceled ? 1 : 2);
+				a.equal(submits, 0);
+				a.equal(input.value, canceled ? 'changed' : 'initial');
+				a.equal(custom.value, input.value);
+				a.equal(custom.touched, canceled);
+			}
+		}
+	});
+
 	a.testElement('supports Enter and Space through a slotted button', async a => {
 		a.dom.style.cssText = 'position:fixed;top:400px;right:0;z-index:1';
 		const form = new Form();

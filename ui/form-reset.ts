@@ -37,13 +37,19 @@ component(FormReset, {
 		displayContents,
 		Slot,
 		$ =>
-			onAction($).tap(({ target }) => {
+			onAction($).tap(ev => {
 				const form = findForm($);
-				if (
-					form instanceof HTMLFormElement &&
-					isNativeFormAction(target, form, 'reset')
-				)
-					return;
+				const { target } = ev;
+				if (form instanceof HTMLFormElement && target instanceof Element) {
+					if (isNativeFormAction(target, form, 'reset')) return;
+					const button = target.closest('button');
+					if (
+						button?.form === form &&
+						!button.hasAttribute('type') &&
+						$.contains(button)
+					)
+						ev.preventDefault();
+				}
 				form?.reset();
 			}),
 	],
