@@ -265,7 +265,9 @@ function localReferenceTests(a: TestApi, mode: string) {
 					if (remote) return Response.json(remote);
 					return new Response(null, { status: 404 });
 				};
+				const before = JSON.stringify(schema);
 				const form = await mountForm(a, mode, schema);
+				a.equal(JSON.stringify(schema), before);
 				a.equal(requests, remote ? 1 : 0);
 				const qty = form.getElementByName('qty');
 				const note = form.getElementByName('note');
@@ -289,6 +291,31 @@ function localReferenceTests(a: TestApi, mode: string) {
 	}
 
 	for (const key of ['definitions', '$defs']) {
+		const qty = { $id: 'nested/item', $ref: 'qty' };
+		const note = { $ref: 'qty' };
+		for (const properties of [{ qty, note }, { note, qty }]) {
+			checkQuantity(`scopes relative ${key} refs with ${Object.keys(properties)[0]} first`, {
+				$id: 'https://example.org/root',
+				[key]: {
+					text: { $id: 'qty', type: 'string' },
+					count: { $id: 'nested/qty', type: 'integer', minimum: 1 },
+				},
+				required: ['qty'],
+				properties,
+			});
+		}
+		checkQuantity(`preserves absolute ${key} refs and falls back for invalid property IDs`, {
+			$id: 'https://example.org/root',
+			[key]: {
+				text: { $id: 'note', type: 'string' },
+				count: { $id: 'qty', type: 'integer', minimum: 1 },
+			},
+			required: ['qty'],
+			properties: {
+				qty: { $id: 'nested/item', $ref: 'https://example.org/qty' },
+				note: { $id: 'http://[', $ref: 'note' },
+			},
+		});
 		checkQuantity(`skips an invalid unused ${key} ID`, {
 			$id: 'https://example.org/root',
 			[key]: {
