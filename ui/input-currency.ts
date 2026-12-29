@@ -73,6 +73,12 @@ function hasInteriorMarker(value: string, currency: string, markers: Set<string 
 	return false;
 }
 
+function hasMarkedRange(value: string, currency: string, token: string) {
+	if (!/\d[^\d−-]*[−-]\D*\d/.test(value) && !/\d\D*\bto\b\D*\d/i.test(value)) return false;
+	return /\p{Sc}/u.test(value) || (token && value.includes(token)) ||
+		value.toUpperCase().includes(currency.toUpperCase());
+}
+
 function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
 	if (!/\s/.test(value)) return false;
 	let text = value;
@@ -323,9 +329,7 @@ export class InputCurrency extends NumericInput {
 							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
-							if (/\d[^\d−-]*[−-]\D*\d/.test(value) &&
-								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)) ||
-									value.toUpperCase().includes(currency.toUpperCase()))) return NaN;
+							if (hasMarkedRange(value, currency, currencyToken)) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
 							const parenthesized = value.includes('(');
 							if (hasInteriorMarker(value, currency, markers)) return NaN;
