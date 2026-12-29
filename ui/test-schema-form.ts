@@ -26,6 +26,51 @@ async function mountSchema(a: TestApi, schema: SchemaForm['schema']) {
 	return form;
 }
 
+function conflictingConstTests(a: TestApi, mode: string) {
+	for (const field of [
+		{ type: 'string' as const, const: 42 },
+		{ type: 'number' as const, const: '42' },
+		{ type: 'integer' as const, enum: [0, 1], const: false, default: 0 },
+	]) {
+		a.test(`${mode} blocks ${field.type} with conflicting const`, async (a: TestApi) => {
+			const required = field.type === 'string';
+			const schema = { required: required ? ['item'] : [], properties: { item: field } };
+			const form = mode === 'generateForm'
+				? await generateForm(schema)
+				: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+			if (mode === 'generateForm') a.dom.append(form);
+			const control = form.getElementByName('item');
+			let submissions = 0;
+			form.addEventListener('submit', () => submissions++);
+			const blocked = () => {
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submissions, 0);
+			};
+
+			if (field.enum) {
+				a.assert(control instanceof Select);
+				a.equal(control.value, 0);
+				blocked();
+				control.value = 1;
+				blocked();
+				form.reset();
+				a.equal(control.value, 0);
+			} else {
+				a.equal(form.checkValidity(), !required);
+				if (required) {
+					a.assert(control instanceof InputText);
+					control.value = '42';
+				} else {
+					a.assert(control instanceof InputNumber);
+					control.value = 42;
+				}
+			}
+			blocked();
+		});
+	}
+}
+
 export default spec('schema-form', a => {
 	a.test('required quantity blocks submission until present', async (a: TestApi) => {
 		const form = await generateForm({
@@ -182,10 +227,13 @@ export default spec('schema-form', a => {
 			}
 		});
 
+		conflictingConstTests(a, mode);
+
 		for (const qty of [
 			{ type: 'integer' as const, const: 1 },
 			{ type: 'number' as const, const: 0 },
 			{ type: 'number' as const, const: 2.5 },
+			{ type: 'number' as const, const: 42 },
 			{ type: 'number' as const, const: 1.5, enum: [1.5, 2], default: 2 },
 		]) {
 			a.test(`${mode} validates numeric const ${qty.const}`, async (a: TestApi) => {
