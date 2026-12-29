@@ -3,6 +3,40 @@ import { isNativeFormAction } from './form-action.js';
 import { Button, Form, FormSubmit, InputText, create } from './index.js';
 
 export default spec('form-submit', a => {
+	for (const attr of ['id', 'name'] as const) {
+		for (const key of ['elements', 'requestSubmit']) {
+			a.testElement(`native submit with ${attr}=${key} allows retry`, a => {
+				const form = document.createElement('form');
+				const field = create(InputText, { rules: 'required' });
+				const input = document.createElement('input');
+				input.name = 'text';
+				input[attr] = key;
+				const submit = new FormSubmit();
+				const button = document.createElement('button');
+				button.type = 'button';
+				submit.append(button);
+				form.append(input, field, submit);
+				a.dom.append(form);
+
+				const deliveries: FormData[] = [];
+				form.addEventListener('submit', ev => {
+					ev.preventDefault();
+					deliveries.push(new FormData(form));
+				});
+				button.click();
+				a.equal(deliveries.length, 0);
+				a.equal(field.touched, true);
+				a.equal(document.activeElement, field.inputEl);
+				field.value = 'ok';
+				input.value = 'edited';
+				button.click();
+				a.equal(deliveries.length, 1);
+				a.equal(input[attr], key);
+				a.equal(deliveries[0]?.get(attr === 'name' ? key : 'text'), 'edited');
+			});
+		}
+	}
+
 	a.testElement('native action matching checks both owner and type', a => {
 		const form = document.createElement('form');
 		const owner = document.createElement('form');

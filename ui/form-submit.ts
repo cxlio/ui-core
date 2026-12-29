@@ -49,6 +49,11 @@ export { findForm };
  */
 export class FormSubmit extends Component {}
 
+const getElements = Object.getOwnPropertyDescriptor(
+	HTMLFormElement.prototype,
+	'elements',
+)?.get;
+
 component(FormSubmit, {
 	tagName: 'c-form-submit',
 	augment: [
@@ -65,7 +70,9 @@ component(FormSubmit, {
 								if (owner && owner !== form) return;
 								if (form instanceof HTMLFormElement) {
 									let focus: Input | undefined;
-									for (const el of form.elements)
+									const elements: HTMLFormControlsCollection =
+										getElements?.call(form) ?? form.elements;
+									for (const el of elements)
 										if (el instanceof Input) {
 											if (el.invalid) focus ??= el;
 											el.touched = true;
@@ -73,9 +80,8 @@ component(FormSubmit, {
 									focus?.focus();
 
 									if (owner) return;
-								}
-
-								form.requestSubmit();
+									HTMLFormElement.prototype.requestSubmit.call(form);
+								} else form.requestSubmit();
 							}),
 						)
 					: EMPTY;

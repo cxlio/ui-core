@@ -2,6 +2,34 @@ import { spec } from '@cxl/spec';
 import { Button, Form, FormReset, InputText, create } from './index.js';
 
 export default spec('form-reset', a => {
+	for (const attr of ['id', 'name'] as const) {
+		a.testElement(`native reset with ${attr}=reset allows retry`, a => {
+			const form = document.createElement('form');
+			const input = document.createElement('input');
+			input.defaultValue = 'initial';
+			const reset = new FormReset();
+			const button = document.createElement('button');
+			button.type = 'button';
+			button[attr] = 'reset';
+			reset.append(button);
+			form.append(input, reset);
+			a.dom.append(form);
+			input.value = 'edited';
+
+			let resets = 0;
+			form.addEventListener('reset', ev => {
+				if (++resets === 1) ev.preventDefault();
+			});
+			button.click();
+			a.equal(resets, 1);
+			a.equal(input.value, 'edited');
+			button.click();
+			a.equal(resets, 2);
+			a.equal(input.value, 'initial');
+			a.equal(button[attr], 'reset');
+		});
+	}
+
 	a.test('registers a slotted display-contents wrapper', a => {
 		const reset = a.element('c-form-reset');
 		a.ok(reset instanceof FormReset);

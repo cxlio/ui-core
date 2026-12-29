@@ -92,7 +92,8 @@ component(FormReset, {
 				const form = findForm($);
 				const { target } = ev;
 				if (nativeFormActionOwner(target, 'reset')) return;
-				if (form instanceof HTMLFormElement && target instanceof Element) {
+				if (!(form instanceof HTMLFormElement)) return form?.reset();
+				if (target instanceof Element) {
 					const button = target.closest('button');
 					if (
 						button?.form === form &&
@@ -101,7 +102,7 @@ component(FormReset, {
 					)
 						ev.preventDefault();
 				}
-				form?.reset();
+				HTMLFormElement.prototype.reset.call(form);
 			}),
 	],
 });
