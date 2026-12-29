@@ -1,3 +1,4 @@
+import { getSchemaInput } from './schema-input.js';
 import { spec } from '@cxl/spec';
 import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Subject, Switch, TextArea, create } from './index.js';
 
@@ -259,8 +260,99 @@ export default spec('form-enter', a => {
 		});
 	}
 
-	for (const value of ['abc', '1e999']) {
+	const corrected = '9007199254740991';
+	a.test('integer precision', a => {
+		const exact = '1000000000000000128';
+
+		for (const text of ['9007199254740993', '-9007199254740993', '1000000000000000100']) {
+			a.test(`c-form rejects rounded integer ${text} until corrected`, a => {
+				const form = new Form();
+				const input = create(InputNumber, { name: 'qty' });
+				const el = input.inputEl;
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+				form.append(input);
+				a.dom.append(form);
+				el.focus();
+				el.value = text;
+				for (const type of ['input', 'change']) {
+					el.dispatchEvent(new Event(type, { bubbles: true }));
+					a.equal(el.value, text);
+					a.equal(form.checkValidity(), false);
+				}
+				el.blur();
+				a.equal(el.value, text);
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submitted.length, 0);
+				el.value = corrected;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equalValues(submitted, [Number(corrected)]);
+			});
+		}
+
+		for (const tag of ['form', 'c-form']) {
+			a.test(`${tag} round trips exact numbers`, a => {
+				const form = tag === 'form' ? document.createElement('form') : new Form();
+				const input = create(InputNumber, { name: 'qty' });
+				const el = input.inputEl;
+				form.append(input);
+				a.dom.append(form);
+				let submitted: unknown;
+				form.addEventListener('submit', event => {
+					event.preventDefault();
+					submitted = form instanceof Form
+						? form.getFormData().qty
+						: new FormData(form).get('qty');
+				});
+				for (const text of ['9007199254740993', corrected, '9007199254740992', '+00012', '1e3', '8.125', exact]) {
+					el.focus();
+					el.value = text;
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					el.blur();
+					if (text === '9007199254740993') {
+						a.equal(form.checkValidity(), false);
+						continue;
+					}
+					const display = text === exact ? exact : String(Number(text));
+					a.equal(el.value, display);
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					a.equal(form.checkValidity(), true);
+					form.requestSubmit();
+					a.equal(submitted, form instanceof Form ? Number(text) : display);
+				}
+				input.value = 1;
+				input.value = Number(exact);
+				a.equal(el.value, exact);
+				a.equal(form.checkValidity(), true);
+			});
+		}
+
+		for (const type of ['standalone', 'number', 'integer'] as const) {
+			a.test(`${type} validates integer edits but accepts numeric assignments`, a => {
+				const input = type === 'standalone' ? new InputNumber() :
+					getSchemaInput({ type }, 'qty', 1) as InputNumber;
+				a.dom.append(input);
+				const el = input.inputEl;
+				el.value = ' +009007199254740993 ';
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(input.invalid, true);
+				el.value = '12';
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(input.invalid, false);
+				input.value = Number(exact);
+				a.equal(input.value, Number(exact));
+				a.equal(el.value, exact);
+				a.equal(input.invalid, false);
+			});
+		}
+	});
+
+	for (const value of ['abc', '1e999', '1234567890123456789']) {
 		a.test(`c-form blocks initial and updated number attributes of ${value}`, a => {
+			const recovery = value === '1234567890123456789' ? corrected : '0';
 			const form = new Form();
 			form.innerHTML = `<c-input-number name="qty" value="${value}"></c-input-number>`;
 			a.dom.append(form);
@@ -272,10 +364,10 @@ export default spec('form-enter', a => {
 				a.equal(input.invalid, true);
 				form.submit();
 				a.equal(submitted.length, 0);
-				input.setAttribute('value', '0');
+				input.setAttribute('value', recovery);
 				a.equal(input.invalid, false);
 				form.submit();
-				a.equalValues(submitted, [0]);
+				a.equalValues(submitted, [Number(recovery)]);
 			}
 
 			checkRecovery();

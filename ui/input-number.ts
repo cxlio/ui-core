@@ -49,6 +49,10 @@ export abstract class InputNumberBase extends NumericInput {
 			],
 		});
 	}
+
+	protected setFormValue(value: number | undefined) {
+		super.setFormValue(value, exactIntegerText(value));
+	}
 }
 
 /**
@@ -87,7 +91,23 @@ component(InputNumber, {
 function parseNumber(str: string | null) {
 	if (!str?.trim()) return undefined;
 	const value = Number(str);
-	return Number.isFinite(value) ? value : NaN;
+	if (!Number.isFinite(value)) return NaN;
+	if (
+		Math.abs(value) > Number.MAX_SAFE_INTEGER &&
+		/^[+-]?\d+$/.test(str.trim()) &&
+		BigInt(str) !== BigInt(value)
+	)
+		return NaN;
+	return value;
+}
+
+function exactIntegerText(value: number | undefined) {
+	if (
+		value !== undefined &&
+		Math.abs(value) > Number.MAX_SAFE_INTEGER &&
+		Math.abs(value) < 1e21
+	)
+		return BigInt(value).toString();
 }
 
 /**
@@ -95,5 +115,5 @@ function parseNumber(str: string | null) {
  * Converts undefined or NaN to an empty string, and valid numbers to their string equivalents.
  */
 function defaultFormatter(n: number | undefined) {
-	return n === undefined || isNaN(n) ? '' : n.toString();
+	return n === undefined || isNaN(n) ? '' : exactIntegerText(n) ?? n.toString();
 }
