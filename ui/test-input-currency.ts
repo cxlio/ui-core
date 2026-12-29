@@ -1313,6 +1313,17 @@ export default spec('input-currency', a => {
 			}
 			input.format = undefined;
 			await frame();
+			accept('Total: $125.00', 125);
+			accept('Total: -$125.00', -125);
+			accept('Total: ($125.00)', -125);
+			for (const text of ['Total: −$125.00', 'Total: $−125.00', 'Total: −USD 125.00', 'Total: USD −125.00']) {
+				accept(text, -125);
+				a.equal(input.inputEl.value, '-$125.00');
+			}
+			reject('Total: JPY 125');
+			reject('Total: −JPY 125');
+			accept('Total: −$125.00', -125);
+
 			accept('$99 every month', 99);
 			accept('$1,234.56', 1234.56);
 			for (const text of ['₹12500', '€125.00', '125 €', '125 ₽']) {
