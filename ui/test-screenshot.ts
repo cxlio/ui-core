@@ -1,3 +1,4 @@
+import { materialIcons } from './test-material-icons.js';
 import { schedule } from './test-schedule.js';
 import { TestApi, spec } from '@cxl/spec';
 
@@ -203,17 +204,22 @@ const screenshots = spec('ui', async a => {
 		}
 	});
 
-	const filledPersonUrl =
-		'https://cdn.jsdelivr.net/gh/google/material-design-icons@941fa95/symbols/web/person/materialsymbolsoutlined/person_fill1_24px.svg';
-	const filledPersonSvg =
-		'<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z"/></svg>';
+	const missingIcons = new Set<string>();
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = async (input, init) => {
-		if (input === filledPersonUrl) return new Response(filledPersonSvg);
-		return originalFetch.call(globalThis, input, init);
+		const url = input instanceof Request ? input.url : String(input);
+		if (!url.startsWith('https://cdn.jsdelivr.net/gh/google/material-design-icons@'))
+			return originalFetch.call(globalThis, input, init);
+
+		const svg = materialIcons.get(url);
+		if (svg) return new Response(svg);
+		missingIcons.add(url);
+		return Response.error();
 	};
 	a.afterAll(() => {
 		globalThis.fetch = originalFetch;
+		if (missingIcons.size)
+			throw new Error(`Missing Material icon fixtures: ${[...missingIcons].join(', ')}`);
 	});
 
 	// Register icons to avoid network requests.
