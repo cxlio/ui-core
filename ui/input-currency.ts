@@ -46,6 +46,7 @@ const nameSamples = [-9876543210.5, 0, 1, 2, 3, 5, 11, 21, 1000000];
 function currencyMarkers(symbols: Intl.NumberFormat) {
 	const { locale, currency, currencyDisplay } = symbols.resolvedOptions();
 	const markers = new Set<string>();
+	const currencySymbols = new Set<string>();
 	for (const display of ['symbol', 'narrowSymbol', 'name'] as const) {
 		const formatter = display === currencyDisplay ? symbols : new Intl.NumberFormat(locale, {
 			style: 'currency', currency, currencyDisplay: display,
@@ -56,6 +57,7 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 				?.value.replace(/\p{Bidi_Control}/gu, '');
 			if (!marker) continue;
 			markers.add(marker);
+			if (display !== 'name') currencySymbols.add(marker);
 		}
 	}
 	if (currency) markers.add(currency);
@@ -64,7 +66,16 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 		const end = /[\p{L}\p{M}]$/u.test(marker) ? '(?:(?![\\p{L}\\p{M}])|(?=x[^\\p{L}\\p{M}]))' : '';
 		return start + marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + end;
 	});
-	return new RegExp(alternatives.join('|'), 'giu');
+	return { pattern: new RegExp(alternatives.join('|'), 'giu'), currencySymbols };
+}
+
+function symbolAccountingAmount(text: string, symbols: Set<string>) {
+	const match = /^([^()]*)\(([^()]*)\)([^()]*)$/.exec(text);
+	if (!match) return;
+	const prefix = (match[1] ?? '').trim();
+	const suffix = (match[3] ?? '').trim();
+	if (prefix && suffix) return;
+	if (symbols.has(prefix || suffix)) return match[2];
 }
 
 function hasInteriorMarker(value: string, markers: RegExp) {
@@ -302,6 +313,7 @@ export class InputCurrency extends NumericInput {
 					let locale = content.locale.value;
 					let currencyToken = '';
 					let markers: RegExp;
+					let currencySymbols: Set<string>;
 					let compact: RegExp | undefined;
 					let exponent = 'E';
 					let minusSign = '-';
@@ -327,7 +339,7 @@ export class InputCurrency extends NumericInput {
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
 						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
-						markers = currencyMarkers(symbols);
+						({ pattern: markers, currencySymbols } = currencyMarkers(symbols));
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -370,6 +382,18 @@ export class InputCurrency extends NumericInput {
 						if (!/\d/.test(text) || !/\p{L}/u.test(text)) return false;
 						compact ??= compactPattern(locale.localeName, currency);
 						return compact.test(text);
+					}
+
+					function stripCurrency(value: string, text: string, currency: string, separator: string) {
+						const parenthesized = value.includes('(');
+						const wrapped = parenthesized ? symbolAccountingAmount(text, currencySymbols) : undefined;
+						if (wrapped !== undefined) {
+							if (!isSingleAmount(wrapped, separator, group)) return;
+							return `(${wrapped})`;
+						}
+						const unmarked = value.replace(currencyToken, '');
+						if (hasCompactMarker(unmarked, currency)) return;
+						return parenthesized && currencyToken === currency.toUpperCase() ? value : unmarked;
 					}
 
 					const activeGroup = () => $.format?.useGrouping === false ? undefined : group;
@@ -428,13 +452,10 @@ export class InputCurrency extends NumericInput {
 								if (prefix.match(markers)?.[0] === prefix)
 									value = value.replace('−', '-');
 							}
-							const parenthesized = value.includes('(');
-							const unmarked = value.replace(currencyToken, '');
-							if (hasCompactMarker(unmarked, currency)) return NaN;
-							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
-							if (!codedAccounting) value = unmarked;
+							const numericText = stripCurrency(value, text, currency, separator);
+							if (numericText === undefined) return NaN;
 							const number = normalizeNumber(
-								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
+								exponent === 'E' ? numericText : numericText.replaceAll(exponent, 'E'),
 								separator,
 								minusSign,
 								acceptsTrailingMinus(text, separator),

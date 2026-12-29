@@ -1376,6 +1376,11 @@ export default spec('input-currency', a => {
 					['en', '$20 per 5 users', '$99.00', 99],
 					['en', 'USD 99 for 12 months', '$99.00', 99],
 					['en', '$99 PER 12 months', '$1,299.00', 1299],
+					['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'code'],
+					['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'name'],
+					['en', 'K (1K)', 'K (100)', -100, 'MMK', 'code'],
+					['en', '$ (100 200)', '$100', 100, 'USD', 'code'],
+					['en', '(100 200) $', '$100', 100, 'USD', 'name'],
 					['en', '$125 × 3', '$125', 125],
 					['en', '$125 x 3', '$125', 125],
 					['en', '100 $ 200', '$−100', -100, 'USD', 'code'],
@@ -1560,6 +1565,13 @@ export default spec('input-currency', a => {
 				input.format = { currency: 'USD', currencyDisplay };
 				await frame();
 				for (const [text, amount] of [
+					['$ (1,234.56)', -1234.56],
+					['$(1,234.56)', -1234.56],
+					['(1,234.56) $', -1234.56],
+					['(1,234.56)$', -1234.56],
+					['$1,234.56', 1234.56],
+					['($1,234.56)', -1234.56],
+					['USD (1,234.56)', -1234.56],
 					['$−100', -100],
 					[' $ −100', -100],
 					['\u200e$−100', -100],
@@ -1576,6 +1588,12 @@ export default spec('input-currency', a => {
 				await frame();
 				checkPaste('$−100', -100);
 				checkPaste('CA$−100', -100);
+				checkPaste('CA$ (100)', -100);
+				checkPaste('(100) $', -100);
+				input.format = { currency: 'MMK', currencyDisplay };
+				await frame();
+				checkPaste('K (100)', -100);
+				checkPaste('(100) K', -100);
 				checkPaste('12−3', 123);
 			}
 
