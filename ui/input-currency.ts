@@ -115,6 +115,8 @@ function isSingleAmount(text: string, decimalSeparator: string, group?: string) 
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
 
 const currencyBySymbol: Record<string, string> = {
+	'A$': 'AUD', 'CA$': 'CAD', 'EC$': 'XCD', 'HK$': 'HKD', 'MX$': 'MXN',
+	'NT$': 'TWD', 'NZ$': 'NZD', 'R$': 'BRL', 'US$': 'USD',
 	'؋': 'AFN', '֏': 'AMD', '₼': 'AZN', '৳': 'BDT', '₡': 'CRC',
 	'€': 'EUR', '₾': 'GEL', '₪': 'ILS', '₹': 'INR', '⃀': 'KGS',
 	'៛': 'KHR', '₸': 'KZT', '₭': 'LAK', '₮': 'MNT', '₦': 'NGN',
@@ -128,9 +130,11 @@ function hasForeignSymbol(text: string, currency: string) {
 	if (!amount) return false;
 	const prefix = text.slice(0, amount.index);
 	const suffix = text.slice(amount.index + amount[0].length);
-	for (const symbol of prefix + suffix) {
-		const code = currencyBySymbol[symbol];
-		if (code && code !== currency.toUpperCase()) return true;
+	for (const part of [prefix, suffix]) {
+		for (const symbol of part.match(/(?<![\p{L}\p{M}_])[A-Z]{1,2}\$|\p{Sc}/gu) ?? []) {
+			const code = currencyBySymbol[symbol];
+			if (code && code !== currency.toUpperCase()) return true;
+		}
 	}
 	return false;
 }

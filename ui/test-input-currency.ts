@@ -1234,9 +1234,30 @@ export default spec('input-currency', a => {
 				reject(text);
 				accept('$125.00', 125);
 			}
+			for (const currencyDisplay of ['symbol', 'narrowSymbol', 'code', 'name'] as const) {
+				input.format = { currency: 'USD', currencyDisplay };
+				await frame();
+				reject('CA$125.00');
+				reject('A$125.00');
+				reject('125.00 CA$');
+				accept('$125.00', 125);
+				input.format = { currency: 'CAD', currencyDisplay };
+				await frame();
+				accept('CA$125.00', 125);
+				input.format = { currency: 'AUD', currencyDisplay };
+				await frame();
+				accept('A$125.00', 125);
+			}
+			input.format = undefined;
+			await frame();
 			accept('¥125', 125);
 			input.hidesymbol = true;
 			await frame();
+			reject('(CA$125.00)');
+			reject('-A$125.00');
+			enter(input, '');
+			a.equal(input.value, undefined);
+			a.ok(form.checkValidity());
 			reject('₹12500');
 			input.format = { currency: 'INR' };
 			await frame();
