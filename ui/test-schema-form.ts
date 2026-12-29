@@ -47,6 +47,16 @@ export default spec('schema-form', a => {
 			[{ minimum: 5, maximum: 10 }, [4, 11], [7, 5, 10]],
 			[{ minimum: 0 }, [-1], [0]],
 			[{ maximum: 0 }, [1], [0]],
+			[
+				{ minimum: 0, maximum: 10 },
+				type === 'integer' ? [11, 2.5] : [11],
+				type === 'integer' ? [2, 0, 10] : [2.5],
+			],
+			[
+				{},
+				type === 'integer' ? [-1.5] : [],
+				type === 'integer' ? [-1] : [-1.5],
+			],
 		] as const) {
 			a.test(`generated ${type} honors ${JSON.stringify(bounds)}`, async (a: TestApi) => {
 				const form = await generateForm({

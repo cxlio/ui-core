@@ -144,12 +144,17 @@ function getField(name: string, p: JsonSchema) {
 	const input = getSchemaInput(p, name);
 
 	if (input) {
-		const rules = [];
+		const rules: validation.Validator[] = [];
 		if (p.pattern) rules.push(validation.pattern(p.pattern));
 		if (p.maxLength) rules.push(validation.maxlength(p.maxLength));
 		if (p.minLength) rules.push(validation.minlength(p.minLength));
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
+		if (p.type === 'integer' && !p.enum)
+			rules.push(value => ({
+				key: 'integer',
+				valid: validation.empty(value) || Number.isInteger(value),
+			}));
 		if (p.required) rules.push(validation.required);
 		if (p.default) input.value = p.default;
 
