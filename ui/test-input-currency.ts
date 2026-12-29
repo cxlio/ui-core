@@ -281,6 +281,7 @@ export default spec('input-currency', a => {
 			['gb', 'GBP', '£'], ['ca', 'CAD', '$'],
 		] as const).forEach(([locale, currency, symbol]) => {
 			const commaDecimal = locale === 'fr' || locale === 'de';
+			const [foreign, local] = commaDecimal ? ['.', ','] : [',', '.'];
 			a.test(`rejects foreign separators in optional ${locale} ${currency} (native=${native})`, async a => {
 				const form = native ? document.createElement('form') : new Form();
 				const input = create(InputCurrency, { locale, name: 'amount' });
@@ -296,13 +297,7 @@ export default spec('input-currency', a => {
 						: new FormData(form).get('amount'));
 				});
 
-				for (const text of commaDecimal ? [
-					'12.50', '-0.99', `12.5 ${symbol}`, '1,234.56', '-2,500.00', `1,234,567.8 ${symbol}`,
-					'1\u202f234.56', '-2 500.00', '1\u00a0234.5',
-				] : [
-					'12,50', '12,5', '-0,99', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
-					'1.234,56', '-2.500,00', '1.234,5',
-				]) {
+				function reject(text: string) {
 					input.focus();
 					enter(input, text);
 					const checkRejected = () => {
@@ -314,9 +309,36 @@ export default spec('input-currency', a => {
 						a.equal(submitted.length, 0);
 					};
 					checkRejected();
+					enter(input, text, 'change');
 					input.inputEl.blur();
 					checkRejected();
+				}
 
+				for (const sign of ['', '-']) {
+					reject(sign + foreign + '50');
+					reject(commaDecimal ? `${sign}.5 ${symbol}` : `${sign}${symbol},5`);
+					input.focus();
+					enter(input, sign + local + '50');
+					input.inputEl.blur();
+					const expected = sign ? -0.5 : 0.5;
+					a.equal(input.value, expected);
+					a.equal(input.inputEl.value, new Intl.NumberFormat(
+						content.registeredLocales[locale]?.localeName, { style: 'currency', currency },
+					).format(expected));
+					a.ok(form.checkValidity());
+					form.requestSubmit();
+					a.equal(submitted.length, 1);
+					a.equal(submitted.pop(), native ? String(expected) : expected);
+				}
+
+				for (const text of commaDecimal ? [
+					'12.50', '-0.99', `12.5 ${symbol}`, '1,234.56', '-2,500.00', `1,234,567.8 ${symbol}`,
+					'1\u202f234.56', '-2 500.00', '1\u00a0234.5',
+				] : [
+					'12,50', '12,5', '-0,99', '0,99', '-12,50', `${symbol}12,5`, `${symbol}12,50`, `${symbol}1.234,56`,
+					'1.234,56', '-2.500,00', '1.234,5',
+				]) {
+					reject(text);
 					input.focus();
 					const grouped = commaDecimal
 						? /\d[, \u00a0\u202f]\d/.test(text)
