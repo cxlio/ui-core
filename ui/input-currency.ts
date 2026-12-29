@@ -456,6 +456,13 @@ export class InputCurrency extends NumericInput {
 						return compact.test(text);
 					}
 
+					function invalidUnmarkedAmount(prefix: string, suffix: string, amount: string) {
+						const quantity = amount.trim().replaceAll(decimal, '.').replaceAll(group ?? ',', ',');
+						return /\p{Sc}/u.test(amount) || (!suffix.trim()
+							&& /^[.,]?\d+(?:[.,\s]\d+)*\s*\p{L}[\p{L}\p{M}]*$/u.test(quantity)
+							&& /\d/.test(prefix) && prefix.search(markers) !== -1);
+					}
+
 					function validateAmount(value: string, text: string, currency: string, separator: string) {
 						function foreign(source: string) {
 							return hasForeignCode(source, currency, separator, markers)
@@ -488,7 +495,7 @@ export class InputCurrency extends NumericInput {
 							}
 							if (foreignAccounting(amount, prefix, suffix)) return;
 							const marker = amount.match(markers)?.[0];
-							if (!marker && /\p{Sc}/u.test(amount)) return;
+							if (!marker && invalidUnmarkedAmount(prefix, suffix, amount)) return;
 							const labels = marker ? [prefix, suffix] : accountingLabels(prefix, suffix, markers, currencySymbols);
 							if (!labels) continue;
 							const numeric = marker ? amount.replace(marker, '') : amount;
