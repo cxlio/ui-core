@@ -923,6 +923,8 @@ export default spec('input-currency', a => {
 		input.hidesymbol = false;
 		input.format = { currency: 'JPY' };
 		await frame();
+		enter(input, 'JPY 100-200');
+		a.ok(Number.isNaN(input.value));
 		enter(input, '1234.56');
 		a.equal(input.value, 1235);
 		a.equal(input.inputValue, '¥1,235');
@@ -1180,6 +1182,9 @@ export default spec('input-currency', a => {
 					['en', 'USD (100.00 200.00)', 'USD (100)', -100],
 					['en', 'USD (100 - 200)', 'USD (100)', -100],
 					['en', '(100−200) USD', '(200) USD', -200],
+					['en', 'USD 100-200', 'USD −100', -100],
+					['en', '$100−200', '−$100', -100],
+					['de', '100 − 200 EUR', '−200 EUR', -200],
 					['en', '$100 - 200', '-$100', -100],
 					['en', '100-$200', '$200', 200],
 					['de', '100-200 €', '200 €', 200],

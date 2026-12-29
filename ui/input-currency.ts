@@ -281,17 +281,16 @@ export class InputCurrency extends NumericInput {
 						},
 						toValue: value => {
 							if ($.inputEl.matches(':focus')) editRevision++;
+							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
-							if (/\d[^\d-]*-\D*\d/.test(value) &&
-								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)))) return NaN;
+							if (/\d[^\d−-]*[−-]\D*\d/.test(value) &&
+								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)) ||
+									value.toUpperCase().includes(currency.toUpperCase()))) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
 							value = value.replace(currencyToken, '');
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
-								compact ??= compactPattern(
-									locale.localeName,
-									$.format?.currency ?? locale.currencyCode,
-								);
+								compact ??= compactPattern(locale.localeName, currency);
 								if (compact.test(value)) return NaN;
 							}
 							const number = normalizeNumber(
@@ -301,7 +300,7 @@ export class InputCurrency extends NumericInput {
 									: locale.decimalSeparator,
 								minusSign,
 								trailingMinus,
-								$.format?.currency ?? locale.currencyCode,
+								currency,
 								group,
 							);
 							if (number === undefined) return undefined;
