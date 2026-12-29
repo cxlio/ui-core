@@ -54,7 +54,7 @@ export default spec('schema-form', a => {
 		a.equal(submitted.length, 1);
 		a.equal(submitted[0], 0);
 
-		for (const value of ['', '1.5', '-1']) {
+		for (const value of ['', '1.5', '1.0000000000000001', '-1']) {
 			edit(value);
 			a.equal(form.checkValidity(), false);
 			form.submit();
@@ -314,7 +314,7 @@ export default spec('schema-form', a => {
 		const submitted: unknown[] = [];
 		form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
 
-		for (const value of ['', '-1', '0', '0.5', '1']) {
+		for (const value of ['', '-1', '0', '0.5', '1.0000000000000001', '1']) {
 			input.inputEl.value = value;
 			input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 			a.equal(form.checkValidity(), value === '1');

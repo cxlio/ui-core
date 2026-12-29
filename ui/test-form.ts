@@ -360,6 +360,51 @@ export default spec('form-enter', a => {
 				});
 			}
 
+			a.test(`${tag} blocks rounded fractions in schema integer edits`, a => {
+				const form = tag === 'form' ? document.createElement('form') : new Form();
+				const input = getSchemaInput({ type: 'integer' }, 'qty', 1) as InputNumber;
+				const el = input.inputEl;
+				form.append(input);
+				a.dom.append(form);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', event => {
+					event.preventDefault();
+					submitted.push(form instanceof Form
+						? form.getFormData().qty
+						: new FormData(form).get('qty'));
+				});
+
+				function edit(text: string) {
+					el.focus();
+					el.value = text;
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					el.dispatchEvent(new Event('change', { bubbles: true }));
+					el.blur();
+				}
+
+				for (const [fraction, correction] of [
+					['1.0000000000000001', '1.0'],
+					[' -10000000000000001E-16 ', '15e1'],
+					['4503599627370496.5', '0.0e99'],
+					['9007199254740992.5', '9007199254740992.0'],
+				] as const) {
+					edit(fraction);
+					a.equal(el.value, fraction);
+					a.equal(form.checkValidity(), false);
+					form.requestSubmit();
+					a.equal(submitted.length, 0);
+					edit(correction);
+					a.equal(form.checkValidity(), true);
+					form.requestSubmit();
+					const value = Number(correction);
+					a.equal(submitted.pop(), form instanceof Form ? value : String(value));
+				}
+				edit('1.0000000000000001');
+				input.value = 1;
+				a.equal(form.checkValidity(), true);
+				a.equal(el.value, '1');
+			});
+
 			a.test(`${tag} round trips exact numbers`, a => {
 				const form = tag === 'form' ? document.createElement('form') : new Form();
 				const input = create(InputNumber, { name: 'qty' });
@@ -402,6 +447,9 @@ export default spec('form-enter', a => {
 					getSchemaInput({ type }, 'qty', 1) as InputNumber;
 				a.dom.append(input);
 				const el = input.inputEl;
+				el.value = '1.0000000000000001';
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(input.invalid, type === 'integer');
 				el.value = '1e-400';
 				el.dispatchEvent(new Event('input', { bubbles: true }));
 				a.equal(input.invalid, true);
