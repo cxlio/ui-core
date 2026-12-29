@@ -22,6 +22,7 @@ function compactPattern(locale: string, currency: string) {
 	const markers = new Set<string>();
 	for (const [display, coefficients] of [
 		[{}, [1]],
+		[{ compactDisplay: 'short', currencyDisplay: 'name' }, [1, 1.2, 2, 3, 5]],
 		[{ compactDisplay: 'long', currencyDisplay: 'name' }, [1, 1.2, 2, 3, 5]],
 	] as const) {
 		const formatter = new Intl.NumberFormat(locale, {

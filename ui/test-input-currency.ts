@@ -442,8 +442,9 @@ export default spec('input-currency', a => {
 		([
 			['sv', 'sv-SE', 'SEK', ',', 12000, 'exponent'],
 			['ar', 'ar-EG-u-nu-arab', 'EGP', '٫', 12000, 'exponent'],
-			['fr', 'fr-FR', 'EUR', ',', 1200, 'compact'],
-			['pl', 'pl-PL', 'PLN', ',', 2000, 'compact'],
+			['fr', 'fr-FR', 'EUR', ',', 1200, 'long'],
+			['pl', 'pl-PL', 'PLN', ',', 2000, 'long'],
+			['ro', 'ro-RO', 'RON', ',', 2000, 'short'],
 		] as const).forEach(([locale, localeName, currency, decimalSeparator, amount, kind]) => {
 			a.test(`rejects ${locale} ${kind} pastes in ${native ? 'native' : 'custom'} forms`, async a => {
 				const previous = content.registeredLocales[locale];
@@ -467,17 +468,19 @@ export default spec('input-currency', a => {
 							? form.getFormData().amount
 							: new FormData(form).get('amount'));
 					});
-					const long = { compactDisplay: 'long', currencyDisplay: 'name' } as const;
+					const compact = kind !== 'exponent';
+					const displayOptions = compact
+						? { compactDisplay: kind, currencyDisplay: 'name' } as const
+						: {};
 					const cases = kind === 'exponent'
 						? ['scientific', 'engineering'] as const
 						: ['standard', 'compact'] as const;
 					for (const mode of cases) {
-						const compact = kind === 'compact';
-						if (compact) input.format = { ...long, notation: mode };
+						if (compact) input.format = { ...displayOptions, notation: mode };
 						await frame();
 						const display = (notation: Intl.NumberFormatOptions['notation']) =>
 							new Intl.NumberFormat(localeName, {
-								style: 'currency', currency, notation, ...(compact && long),
+								style: 'currency', currency, notation, ...displayOptions,
 							}).format(amount);
 						const text = display(compact ? 'compact' : mode);
 						input.focus();
