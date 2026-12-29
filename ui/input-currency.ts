@@ -45,9 +45,9 @@ function currencyCodePattern(currency: string) {
 	return new RegExp(`(?<![\\p{L}\\p{M}])${currency}(?![\\p{L}\\p{M}])`, 'giu');
 }
 
-function symbolForCode(symbols: Intl.NumberFormat) {
+function alternateSymbol(symbols: Intl.NumberFormat) {
 	const { locale, currency, currencyDisplay } = symbols.resolvedOptions();
-	if (currencyDisplay !== 'code') return '';
+	if (currencyDisplay !== 'code' && currencyDisplay !== 'name') return '';
 	return new Intl.NumberFormat(locale, { style: 'currency', currency })
 		.formatToParts(1).find(part => part.type === 'currency')?.value.replace(/\p{Bidi_Control}/gu, '') ?? '';
 }
@@ -245,7 +245,7 @@ export class InputCurrency extends NumericInput {
 				$ => {
 					let locale = content.locale.value;
 					let currencyToken = '';
-					let codeSymbol = '';
+					let prefixSymbol = '';
 					let markers = new Set<string | RegExp>();
 					let compact: RegExp | undefined;
 					let exponent = 'E';
@@ -272,7 +272,7 @@ export class InputCurrency extends NumericInput {
 						group = parts.find(part => part.type === 'group')?.value;
 						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
 						markers = currencyMarkers(symbols, currencyToken);
-						codeSymbol = symbolForCode(symbols);
+						prefixSymbol = alternateSymbol(symbols);
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -355,10 +355,10 @@ export class InputCurrency extends NumericInput {
 							if (hasCompactMarker(unmarked, currency)) return NaN;
 							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
 							if (!codedAccounting) value = unmarked;
-							const sign = codeSymbol ? value.indexOf('−') : -1;
+							const sign = prefixSymbol ? value.indexOf('−') : -1;
 							if (sign > 0) {
 								const prefix = value.slice(0, sign).replace(/\p{Bidi_Control}/gu, '').trim();
-								if (prefix === codeSymbol)
+								if (prefix === prefixSymbol)
 									value = value.replace('−', '-');
 							}
 							const number = normalizeNumber(

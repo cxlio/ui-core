@@ -1367,17 +1367,20 @@ export default spec('input-currency', a => {
 				['$1,234.56', 1234.56],
 			] as const) checkPaste(text, amount);
 
-			input.format = { currency: 'USD', currencyDisplay: 'code' };
-			await frame();
-			for (const [text, amount] of [
-				['$−100', -100],
-				['\u200e$−100', -100],
-				['$\u200f −100', -100],
-				['$-100', -100],
-				['USD −100', -100],
-				['$100', 100],
-				['12−3', 123],
-			] as const) checkPaste(text, amount);
+			for (const currencyDisplay of ['code', 'name'] as const) {
+				input.format = { currency: 'USD', currencyDisplay };
+				await frame();
+				for (const [text, amount] of [
+					['$−100', -100],
+					[' $ −100', -100],
+					['\u200e$−100', -100],
+					['$\u200f −100', -100],
+					['$-100', -100],
+					['USD −100', -100],
+					['$100', 100],
+					['12−3', 123],
+				] as const) checkPaste(text, amount);
+			}
 
 			for (const useGrouping of [true, false]) {
 				input.format = { numberingSystem: 'arab', useGrouping };
