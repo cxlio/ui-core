@@ -105,7 +105,7 @@ function parseNumber(str: string | null, rejectRoundedFractions = false) {
 
 function lostPrecision(text: string, value: number, rejectRoundedFractions = false) {
 	const match = /^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text.trim());
-	if (!match) return false;
+	if (!match) return /^0[xob]/i.test(text.trim()) && BigInt(text) !== BigInt(value);
 	const [, whole, fraction = '', exponent = '0'] = match;
 	const digits = (whole + fraction).replace(/^0+/, '');
 	const point = digits.length - fraction.length + Number(exponent);

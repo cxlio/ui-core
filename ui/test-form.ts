@@ -316,38 +316,50 @@ export default spec('form-enter', a => {
 					form.append(input);
 					a.dom.append(form);
 					let submitted: unknown;
+					let submits = 0;
 					form.addEventListener('submit', event => {
 						event.preventDefault();
+						submits++;
 						submitted = form instanceof Form
 							? form.getFormData().qty
 							: new FormData(form).get('qty');
 					});
 
 					function enter(text: string) {
-						submitted = undefined;
+						submits = 0;
 						if (mode === 'attribute') input.setAttribute('value', text);
 						else {
 							el.focus();
 							el.value = text;
 							el.dispatchEvent(new Event('input', { bubbles: true }));
+							el.dispatchEvent(new Event('change', { bubbles: true }));
 							el.blur();
 						}
 						form.requestSubmit();
+					}
+
+					function checkExact(text: string) {
+						enter(text);
+						a.equal(form.checkValidity(), true);
+						a.equal(submits, 1);
+						a.equal(submitted, form instanceof Form ? 9007199254740992 : '9007199254740992');
 					}
 
 					for (const text of [
 						'9007199254740993.0', '9007199254740993e0',
 						' +009.007199254740993E+15 ', '-90071992547409930e-1',
 						'1e23', '1e999999999',
+						'0x20000000000001', '0o400000000000000001',
+						'0b1' + '0'.repeat(52) + '1',
 					]) {
 						enter(text);
 						if (mode === 'edit') a.equal(el.value, text);
 						a.equal(form.checkValidity(), false);
-						a.equal(submitted, undefined);
-						enter('9.007199254740992e15');
-						a.equal(form.checkValidity(), true);
-						a.equal(submitted, form instanceof Form ? 9007199254740992 : '9007199254740992');
+						a.equal(submits, 0);
+						checkExact(text.startsWith('0') ? '0x20000000000000' : '9.007199254740992e15');
 					}
+					checkExact(' 0O400000000000000000 ');
+					checkExact('0B1' + '0'.repeat(53));
 					enter('9007199254740992.5');
 					a.equal(form.checkValidity(), true);
 					input.value = 1e23;
@@ -455,7 +467,7 @@ export default spec('form-enter', a => {
 				a.equal(input.invalid, true);
 				input.value = 0;
 				a.equal(input.invalid, false);
-				for (const text of [' +009007199254740993 ', '9007199254740993.0e0']) {
+				for (const text of [' +009007199254740993 ', '9007199254740993.0e0', ' 0X20000000000001 ']) {
 					el.value = text;
 					el.dispatchEvent(new Event('input', { bubbles: true }));
 					a.equal(input.invalid, true);
