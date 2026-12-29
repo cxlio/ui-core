@@ -77,8 +77,7 @@ function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
 }
 
 function isSingleAmount(text: string, decimalSeparator: string, group?: string) {
-	const amount = text.slice(text.indexOf('(') + 1, text.indexOf(')'))
-		.trim().replace(/^[-−+]|[-−]$/g, '').trim();
+	const amount = text.trim().replace(/^[-−+]|[-−]$/g, '').trim();
 	const [integer = '', fraction = '', extra] = amount.split(decimalSeparator);
 	if (extra !== undefined || /\D/.test(fraction)) return false;
 	const spaces = /[ \u00a0\u202f]/;
@@ -92,6 +91,18 @@ function isSingleAmount(text: string, decimalSeparator: string, group?: string) 
 		if (index === groups.length - 1) return /^\d{3}$/.test(part);
 		return /^\d{2,3}$/.test(part);
 	});
+}
+
+function codedAmount(text: string, currency: string, wrapped: boolean) {
+	const value = wrapped ? text.slice(1, -1).trim() : text;
+	const code = currency.toUpperCase();
+	let amount: string;
+	if (/^[A-Za-z]{3}(?![A-Za-z])/.exec(value)?.[0].toUpperCase() === code)
+		amount = value.slice(3).trim();
+	else if (/(?<![A-Za-z])[A-Za-z]{3}$/.exec(value)?.[0].toUpperCase() === code)
+		amount = value.slice(0, -3).trim();
+	else return;
+	return wrapped ? amount : /^\(([^()]*)\)$/.exec(amount)?.[1];
 }
 
 function normalizeNumber(
@@ -114,9 +125,9 @@ function normalizeNumber(
 		if (/^[^\d.,]*\d*\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 		if (/^[^\d.,]*\d{1,3}(?:[, \u00a0\u202f]\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	}
-	const code = /^([A-Za-z]{3})\s*\([^()]*\)$|^\([^()]*\)\s*([A-Za-z]{3})$/.exec(text);
-	const codedAccounting = code && (code[1] ?? code[2])?.toUpperCase() === currency.toUpperCase();
-	if (codedAccounting && !isSingleAmount(text, decimalSeparator, group)) return NaN;
+	const accounting = text.startsWith('(') && text.endsWith(')');
+	const amount = codedAmount(text, currency, accounting);
+	if (amount !== undefined && !isSingleAmount(amount, decimalSeparator, group)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')
@@ -125,8 +136,7 @@ function normalizeNumber(
 		.replace(/^([^.]*\.[^.]*)\./, '$1');
 	const number = parseFloat(normalized);
 	if (isNaN(number)) return undefined;
-	return (trailingMinus && text.endsWith('-')) || codedAccounting ||
-		(text.startsWith('(') && text.endsWith(')'))
+	return (trailingMinus && text.endsWith('-')) || accounting || amount !== undefined
 		? -Math.abs(number)
 		: number;
 }
