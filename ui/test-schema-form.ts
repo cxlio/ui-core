@@ -49,6 +49,41 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 	};
 }
 
+function sharedIdTests(a: TestApi, key: string) {
+	for (const mode of ['generateForm', 'object schema input']) {
+		a.test(`${mode} resolves shared ${key} IDs per root`, async (a: TestApi) => {
+			const definition: JsonSchema = { $id: 'quantity', type: 'integer' };
+			const original = window.fetch;
+			let requests = 0;
+			try {
+				window.fetch = async () => {
+					requests++;
+					return new Response(null, { status: 404 });
+				};
+				for (const root of ['a', 'b', 'frozen']) {
+					if (root === 'frozen') Object.freeze(definition);
+					const form = await mountForm(a, mode, {
+						$id: `https://example.org/${root}/root`,
+						[key]: { qty: definition },
+						properties: { qty: { $ref: 'quantity' } },
+						required: ['qty'],
+					});
+					a.equal(definition.$id, 'quantity');
+					a.equal(requests, 0);
+					const qty = form.getElementByName('qty');
+					a.assert(qty instanceof InputNumber);
+					const attempt = submissionAttempt(a, form, 'qty');
+					attempt(false);
+					qty.value = 2;
+					attempt(true, 2);
+				}
+			} finally {
+				window.fetch = original;
+			}
+		});
+	}
+}
+
 function pointerTests(a: TestApi, mode: string) {
 	function checkQuantity(name: string, schema: JsonSchema) {
 		a.test(`${mode} ${name}`, async (a: TestApi) => {
@@ -893,6 +928,8 @@ export default spec('schema-form', a => {
 	}
 
 	for (const key of ['definitions', '$defs'] as const) {
+		sharedIdTests(a, key);
+
 		a.test(`shared ${key} fields validate independently`, async (a: TestApi) => {
 			const $ref = `#/${key}/qty`;
 			const schema = {

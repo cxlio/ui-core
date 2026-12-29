@@ -49,7 +49,6 @@ function loadDefinitions(
 	for (const d of Object.values(defs)) {
 		if (d && d !== true && d.$id) {
 			const full = baseUrl ? new URL(d.$id, baseUrl).href : d.$id;
-			d.$id = full;
 			references[full] ??= d;
 		}
 	}
