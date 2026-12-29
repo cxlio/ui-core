@@ -27,8 +27,8 @@ export function getSchemaInput(
 			),
 		);
 
-		const numeric = p.type === 'number' || p.type === 'integer';
-		return tsx(Select, numeric ? { name } : { value, name }, ...options);
+		const typed = p.type === 'number' || p.type === 'integer' || p.type === 'string';
+		return tsx(Select, typed ? { name } : { value, name }, ...options);
 	}
 
 	if (p.type === 'string' && (value === undefined || typeof value === 'string'))

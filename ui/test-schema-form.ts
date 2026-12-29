@@ -193,6 +193,51 @@ export default spec('schema-form', a => {
 			});
 		}
 
+		for (const [label, constraints, required, mismatches] of [
+			['required text', { const: 'DELETE' }, true, ['delete', 'DELETE ']],
+			['optional text', { const: 'A' }, false, ['B']],
+			['enum', { const: 'A', enum: ['A', 'B'] as string[], default: 'B' }, false, []],
+		] as const) {
+			a.test(`${mode} validates string const on ${label}`, async (a: TestApi) => {
+				const text = { type: 'string' as const, ...constraints };
+				const schema = { required: required ? ['text'] : [], properties: { text } };
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const control = form.getElementByName('text');
+				a.assert(control instanceof InputText || control instanceof Select);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().text));
+				const reject = () => {
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				};
+
+				if (label === 'enum') {
+					a.equal(control.value, 'B');
+					reject();
+				} else {
+					a.equal(control.value, '');
+					a.equal(form.checkValidity(), !required);
+					for (const value of mismatches) {
+						control.value = value;
+						reject();
+					}
+				}
+				control.value = text.const;
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted.pop(), text.const);
+				if (label === 'enum') {
+					form.reset();
+					a.equal(control.value, 'B');
+					reject();
+				}
+			});
+		}
 	}
 
 	for (const mode of ['generateForm', 'JSON schema input']) {
