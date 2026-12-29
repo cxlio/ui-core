@@ -213,13 +213,14 @@ function hasForeignMarker(text: string, locale: string, currency: string, decima
 	let suffix = text.slice(amount.index + amount[0].length);
 	if (suffix.startsWith(decimal)) suffix = suffix.slice(decimal.length);
 	const active = currency.toUpperCase();
-	for (const side of [prefix, suffix]) {
+	for (const [index, side] of [prefix, suffix].entries()) {
 		for (const symbol of side.match(/(?<![\p{L}\p{M}_])(?:[A-Z]{1,2}\$|CN¥)|\p{Sc}/gu) ?? []) {
 			const code = currencyBySymbol[symbol];
 			if (code && code !== active) return true;
 		}
 		if (!/\p{L}/u.test(side)) continue;
-		const name = normalizeName(side, locale).replace(/^[()+− -]{1,4}|[()+− -]{1,4}$/g, '');
+		const candidate = index === 0 ? side.slice(side.lastIndexOf(':') + 1) : side;
+		const name = normalizeName(candidate, locale).replace(/^[()+− -]{1,4}|[()+− -]{1,4}$/g, '');
 		if (name === active.toLocaleLowerCase(locale)) continue;
 		const code = currencyNames(locale).get(name);
 		if (code && code !== active) return true;
