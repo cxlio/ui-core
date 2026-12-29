@@ -1166,6 +1166,20 @@ export default spec('input-currency', a => {
 		});
 	}
 
+	a.testElement('rejects a typed quantity alongside a currency amount', async a => {
+		const input = create(InputCurrency, { locale: 'en' });
+		a.dom.append(input);
+		await frame();
+		const value = '$125 (Qty. 3)';
+		await a.action({ type: 'type', element: input.inputEl, value });
+		a.ok(Number.isNaN(input.value));
+		a.ok(input.invalid);
+		a.equal(input.inputEl.value, value);
+		enter(input, '$125');
+		a.ok(!input.invalid);
+		a.equal(input.value, 125);
+	});
+
 	a.testElement('accepts keyboard entry and commits on Tab', async a => {
 		const input = create(InputCurrency, { locale: 'en' });
 		a.dom.append(input);
@@ -1605,6 +1619,13 @@ export default spec('input-currency', a => {
 					['en', 'USD 125 (3 units)', '$125', 125],
 					['en', '$125 1 item', '$125', 125],
 					['en', '$125 1 UNIT', '$125', 125],
+					['en', 'Total: $125 (Qty. 3)', '$125', 125],
+					['en', 'Total: $125 (3 pcs)', '$125', 125],
+					['en', 'QTY. 3 125 USD', '125 USD', 125, 'USD', 'code'],
+					['en', '(3 PCS) 125 US dollars', '125 US dollars', 125, 'USD', 'name'],
+					['en', '$125 (1 pc)', '$125', 125],
+					['en', '$125 (1 piece)', '$125', 125],
+					['en', '$125 (1,000 pieces)', '$125', 125],
 					['en', '$125 (Qty: 3)', '$125', 125],
 					['en', 'USD 125 quantity 3', '$125', 125],
 					['en', 'Qty: 3 125 USD', '$125', 125],
@@ -1775,6 +1796,9 @@ export default spec('input-currency', a => {
 				['125 x 3', 1253],
 				['125 quantity 3', 1253],
 				['125 (3 items)', 1253],
+				['125 (3 pcs)', 1253],
+				['125 (Qty. 3)', 125.3],
+				['$125 per piece', 125],
 				['$125 per item', 125],
 				['Qty: 3 125', 3125],
 				['($1,250.00)', -1250],
