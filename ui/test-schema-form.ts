@@ -71,6 +71,54 @@ function conflictingConstTests(a: TestApi, mode: string) {
 	}
 }
 
+function nullConstTests(a: TestApi, mode: string) {
+	for (const field of [
+		{ type: 'string' as const },
+		{ type: 'number' as const },
+		{ type: 'integer' as const, enum: [0, 1] },
+		{ enum: ['a', 1] },
+	]) {
+		for (const constrained of [true, false]) {
+			const label = constrained ? 'const: null' : 'no const';
+			a.test(`${mode} ${field.type ?? 'untyped enum'} with ${label}`, async (a: TestApi) => {
+				const item = constrained ? { ...field, const: null } : field;
+				const required = field.type === 'string' ? ['item'] : [];
+				const schema = { required, properties: { item } };
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const control = form.getElementByName('item');
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().item));
+				const attempt = (valid: boolean) => {
+					a.equal(form.checkValidity(), valid);
+					form.submit();
+					a.equal(submitted.length, Number(valid));
+				};
+
+				if (field.enum) {
+					a.assert(control instanceof Select);
+					control.value = field.type === 'integer' ? 1 : 'a';
+				} else if (field.type === 'string') {
+					a.assert(control instanceof InputText);
+					attempt(false);
+					control.value = 'null';
+				} else {
+					a.assert(control instanceof InputNumber);
+					control.value = 0;
+				}
+				attempt(!constrained);
+				if (!constrained) a.equal(submitted.pop(), control.value);
+				if (control instanceof InputNumber) {
+					control.value = undefined;
+					attempt(true);
+				}
+			});
+		}
+	}
+}
+
 function incompatibleDefaultTests(a: TestApi) {
 	for (const mode of ['generateForm', 'JSON'])
 		for (const value of [null, 42])
@@ -280,6 +328,7 @@ export default spec('schema-form', a => {
 		});
 
 		conflictingConstTests(a, mode);
+		nullConstTests(a, mode);
 
 		for (const qty of [
 			{ type: 'integer' as const, const: 1 },

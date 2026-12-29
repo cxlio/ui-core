@@ -199,7 +199,7 @@ function addValueRules(rules: validation.Validator[], { type, enum: options, con
 		}));
 	if (
 		(type === 'number' || type === 'integer' || type === 'string' || (type === undefined && options)) &&
-		(typeof expected === 'string' || typeof expected === 'number' || typeof expected === 'boolean')
+		(expected === null || typeof expected === 'string' || typeof expected === 'number' || typeof expected === 'boolean')
 	)
 		rules.push(value => ({
 			key: 'const',
