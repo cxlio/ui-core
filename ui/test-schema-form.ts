@@ -241,6 +241,44 @@ export default spec('schema-form', a => {
 	}
 
 	for (const mode of ['generateForm', 'JSON schema input']) {
+		for (const [expected, invalid, required] of [
+			['approved', ['draft'], true],
+			[0, [1, '0'], false],
+			[false, [true, 'false'], false],
+		] as const) {
+			a.test(`${mode} validates untyped enum const ${expected}`, async (a: TestApi) => {
+				const schema = {
+					required: required ? ['status'] : [],
+					properties: { status: { enum: [...invalid, expected], const: expected } },
+				};
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const select = form.getElementByName('status');
+				a.assert(select instanceof Select);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().status));
+
+				a.equal(form.checkValidity(), !required);
+				if (required) {
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+				for (const value of invalid) {
+					select.value = value;
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+				select.value = expected;
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted[0], expected);
+			});
+		}
+
 		a.test(`${mode} validates untyped string enums with Unicode patterns`, async (a: TestApi) => {
 			const schema = {
 				properties: { text: { enum: ['A1', '李'], pattern: '^\\p{L}+$' } },

@@ -194,10 +194,12 @@ function booleanField(name: string, p: JsonSchema) {
 	return checkbox;
 }
 
-function constRule({ type, const: expected }: JsonSchema): validation.Validator | undefined {
+function constRule({ type, enum: options, const: expected }: JsonSchema): validation.Validator | undefined {
 	if (
 		((type === 'number' || type === 'integer') && typeof expected === 'number') ||
-		(type === 'string' && typeof expected === 'string')
+		(type === 'string' && typeof expected === 'string') ||
+		(type === undefined && options &&
+			(typeof expected === 'string' || typeof expected === 'number' || typeof expected === 'boolean'))
 	)
 		return value => ({
 			key: 'const',
