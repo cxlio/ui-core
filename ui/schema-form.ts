@@ -41,6 +41,12 @@ async function loadJson(url: string | URL): Promise<Definition> {
 	}
 }
 
+function schemaURL(href: string, base?: string) {
+	const url = new URL(href, base);
+	if (!url.hash) url.hash = '';
+	return url;
+}
+
 function loadDefinitions(
 	defs: Record<string, Definition>,
 	baseUrl: string,
@@ -48,7 +54,7 @@ function loadDefinitions(
 ) {
 	for (const d of Object.values(defs)) {
 		if (d && d !== true && d.$id) {
-			const full = baseUrl ? new URL(d.$id, baseUrl).href : d.$id;
+			const full = schemaURL(d.$id, baseUrl).href;
 			references[full] ??= d;
 		}
 	}
@@ -93,13 +99,11 @@ async function resolveReference({
 }): Promise<Definition> {
 	let url: URL;
 	try {
-		url = new URL(href, baseHref);
+		url = schemaURL(href, baseHref);
 	} catch {
 		return true;
 	}
 
-	// Normalize trailing #
-	if (url.hash === '' || url.hash === '#') url.hash = '';
 	href = url.href;
 
 	let json = references[href];
@@ -285,9 +289,7 @@ function initSchema(
 	schemaUrl: string,
 	references: References,
 ) {
-	const url = new URL(schema.$id ?? schemaUrl, schemaUrl);
-	if (url.hash === '' || url.hash === '#') url.hash = '';
-	schemaUrl = url.href;
+	schemaUrl = schemaURL(schema.$id ?? schemaUrl, schemaUrl).href;
 	references[schemaUrl] ??= schema;
 
 	const defs = schema.$defs || schema.definitions;

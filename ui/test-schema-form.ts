@@ -84,7 +84,7 @@ function sharedIdTests(a: TestApi, key: string) {
 	}
 }
 
-function pointerTests(a: TestApi, mode: string) {
+function localReferenceTests(a: TestApi, mode: string) {
 	function checkQuantity(name: string, schema: JsonSchema) {
 		a.test(`${mode} ${name}`, async (a: TestApi) => {
 			const original = window.fetch;
@@ -106,6 +106,8 @@ function pointerTests(a: TestApi, mode: string) {
 				attempt(false);
 				qty.value = 0;
 				attempt(false);
+				qty.value = 1.5;
+				attempt(false);
 				qty.value = 2;
 				attempt(true, 2);
 				a.equal(form.getFormData().note, 'ready');
@@ -113,6 +115,20 @@ function pointerTests(a: TestApi, mode: string) {
 				window.fetch = original;
 			}
 		});
+	}
+
+	for (const key of ['definitions', '$defs']) {
+		for (const $ref of ['quantity', 'quantity#']) {
+			checkQuantity(`resolves ${key} ID quantity# via ${$ref}`, {
+				$id: 'https://example.org/root',
+				[key]: {
+					qty: { $id: 'quantity#', type: 'integer', minimum: 1 },
+					note: { $id: 'quantity#note', type: 'string' },
+				},
+				required: ['qty'],
+				properties: { qty: { $ref }, note: { $ref: 'quantity#note' } },
+			});
+		}
 	}
 
 	for (const $ref of ['#/definitions/qty', '#%2Fdefinitions%2Fqty']) {
@@ -506,7 +522,7 @@ export default spec('schema-form', a => {
 	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
 		remoteFailureTests(a, mode);
 
-		pointerTests(a, mode);
+		localReferenceTests(a, mode);
 
 		a.test(`${mode} rejects fractions rounded to a number const`, async (a: TestApi) => {
 			const schema = { properties: { qty: { type: 'number' as const, const: 1 } } };
