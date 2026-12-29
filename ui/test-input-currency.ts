@@ -1382,6 +1382,8 @@ export default spec('input-currency', a => {
 				accept('A$125.00', 125);
 				accept('AU$125.00', 125);
 				accept('Total: (AU$125)', -125);
+				accept('Total: AU$ (125)', -125);
+				accept('Total: (125) AU$', -125);
 				input.format = { currency: 'CNY', currencyDisplay };
 				await frame();
 				accept('CN¥125.00', 125);
@@ -1451,7 +1453,26 @@ export default spec('input-currency', a => {
 			reject('Total: (12,500 JPY)');
 			accept('Total: (12,500 USD)', -12500);
 			accept('Total: $1,234.56', 1234.56);
+			for (const paste of [false, true]) {
+				accept('Total: $ (125)', -125, paste);
+				accept('Total: US$ (125)', -125, paste);
+				accept('Total: (125) US$', -125, paste);
+				accept('Total: us$ (125)', -125, paste);
+				accept('Total: (125) us$', -125, paste);
+				reject('$ (abc)', paste);
+				reject('(abc) $', paste);
+				reject('Total: € (125)', paste);
+				reject('Invoice #42: CA$ (125)', paste);
+				reject('Invoice #42: (125) CA$ (ref #7)', paste);
+				accept('Invoice #42: US$ (125)', -125, paste);
+				reject('Total: 100 (125) $', paste);
+				reject('Total: $ (12 25)', paste);
+				accept('Total: (125) $', -125, paste);
+				accept('Invoice #42: (125) $ (estimated)', -125, paste);
+				accept('Total: $(1,234.50)', -1234.5, paste);
+			}
 			accept('Total: $125 (estimated)', 125);
+			accept('100€200 (estimated)', 100200);
 			reject('Total: $100 ($20)');
 			accept('Credit ($20)', -20);
 			reject('Total: JPY100 ($20)');

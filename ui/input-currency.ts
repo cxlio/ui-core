@@ -57,12 +57,15 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 				?.value.replace(/\p{Bidi_Control}/gu, '');
 			if (!marker) continue;
 			markers.add(marker);
-			if (display !== 'name') currencySymbols.add(marker);
+			if (display !== 'name') currencySymbols.add(marker.toUpperCase());
 		}
 	}
 	if (currency) markers.add(currency);
 	for (const [symbol, code] of Object.entries(currencyBySymbol))
-		if (code === currency) markers.add(symbol);
+		if (code === currency) {
+			markers.add(symbol);
+			currencySymbols.add(symbol.toUpperCase());
+		}
 	const alternatives = [...markers].sort((a, b) => b.length - a.length).map(marker => {
 		const start = /^[\p{L}\p{M}]/u.test(marker) ? '(?:(?<![\\p{L}\\p{M}])|(?<=[^\\p{L}\\p{M}]x))' : '';
 		const end = /[\p{L}\p{M}]$/u.test(marker) ? '(?:(?![\\p{L}\\p{M}])|(?=x[^\\p{L}\\p{M}]))' : '';
@@ -71,13 +74,15 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 	return { pattern: new RegExp(alternatives.join('|'), 'giu'), currencySymbols };
 }
 
-function symbolAccountingAmount(text: string, symbols: Set<string>) {
-	const match = /^([^()]*)\(([^()]*)\)([^()]*)$/.exec(text);
-	if (!match) return;
-	const prefix = (match[1] ?? '').trim();
-	const suffix = (match[3] ?? '').trim();
-	if (prefix && suffix) return;
-	if (symbols.has(prefix || suffix)) return match[2];
+function accountingLabels(prefix: string, suffix: string, markers: RegExp, symbols: Set<string>) {
+	const before = prefix.trimEnd();
+	const after = suffix.trimStart();
+	const leading = before.match(markers)?.at(-1);
+	if (leading && symbols.has(leading.toUpperCase()) && before.endsWith(leading))
+		return [before.slice(0, -leading.length), suffix];
+	const trailing = after.match(markers)?.[0];
+	if (trailing && symbols.has(trailing.toUpperCase()) && after.startsWith(trailing))
+		return [prefix, after.slice(trailing.length)];
 }
 
 function hasUnidentifiedNumber(label: string, decimal: string, group?: string) {
@@ -455,22 +460,38 @@ export class InputCurrency extends NumericInput {
 							return hasForeignCode(source, currency, separator, markers)
 								|| hasForeignMarker(source, locale.localeName, currency, separator);
 						}
+						function foreignAccounting(amount: string, prefix: string, suffix: string) {
+							const before = /(?<![\p{L}\p{M}_])(?:[A-Z]{1,2}\$|CN¥)\s*$/iu.exec(prefix);
+							const after = /^\s*(?:[A-Z]{1,2}\$|CN¥)/iu.exec(suffix);
+							return foreign(amount) || [before, after].some(match => {
+								const code = match && currencyBySymbol[match[0].trim().toUpperCase()];
+								return code && code !== currency.toUpperCase();
+							});
+						}
+						function invalidAnnotation(prefix: string, suffix: string, amount: string) {
+							const labels = accountingLabels(prefix, suffix, markers, currencySymbols);
+							return labels?.every(label => !label.trim()) && !isSingleAmount(amount, separator, group);
+						}
 						if (foreign(text)) return;
 						const marked = text.replace(markers, '$');
 						if (hasMarkedExpression(marked) || hasMultiplePrices(marked)) return;
 						for (const match of text.matchAll(/\(([^()]+)\)/g)) {
 							const [wrapped, amount] = match;
-							if (!amount || !/\d/.test(amount)) continue;
-							const labels = [text.slice(0, match.index), text.slice(match.index + wrapped.length)];
-							if (!labels.some(part => part.trim())) break;
-							if (foreign(amount)) return;
-							const marker = amount.match(markers)?.[0];
-							if (!marker) {
-								if (/\p{Sc}/u.test(amount)) return;
+							if (!amount) continue;
+							const prefix = text.slice(0, match.index);
+							const suffix = text.slice(match.index + wrapped.length);
+							if (!prefix.trim() && !suffix.trim()) break;
+							if (!/\d/.test(amount)) {
+								if (invalidAnnotation(prefix, suffix, amount)) return;
 								continue;
 							}
-							const numeric = amount.replace(marker, '');
-							if (hasCompactMarker(text, currency)) return;
+							if (foreignAccounting(amount, prefix, suffix)) return;
+							const marker = amount.match(markers)?.[0];
+							if (!marker && /\p{Sc}/u.test(amount)) return;
+							const labels = marker ? [prefix, suffix] : accountingLabels(prefix, suffix, markers, currencySymbols);
+							if (!labels) continue;
+							const numeric = marker ? amount.replace(marker, '') : amount;
+							if (hasCompactMarker(labels.join(wrapped), currency)) return;
 							if (labels.some(label => scientificAmount.test(label.replaceAll(exponent, 'E'))
 								|| hasCompetingPrice(label, markers, locale.localeName, decimal, group) || foreign(label))) return;
 							if (hasInteriorMarker(amount, markers) || !isSingleAmount(numeric, separator, group)) return;
@@ -479,13 +500,8 @@ export class InputCurrency extends NumericInput {
 						return hasInteriorMarker(text, markers) ? undefined : value;
 					}
 
-					function stripCurrency(value: string, text: string, currency: string, separator: string, labeledText?: string) {
+					function stripCurrency(value: string, currency: string, labeledText?: string) {
 						const parenthesized = value.includes('(');
-						const wrapped = parenthesized ? symbolAccountingAmount(text, currencySymbols) : undefined;
-						if (wrapped !== undefined) {
-							if (!isSingleAmount(wrapped, separator, group)) return;
-							return `(${wrapped})`;
-						}
 						const unmarked = value.replace(currencyToken, '');
 						if (hasCompactMarker(unmarked, currency)) return;
 						if (labeledText) return labeledText;
@@ -547,7 +563,7 @@ export class InputCurrency extends NumericInput {
 								if (prefix.match(markers)?.[0] === prefix)
 									value = value.replace('−', '-');
 							}
-							const numericText = stripCurrency(value, text, currency, separator, labeled);
+							const numericText = stripCurrency(value, currency, labeled);
 							if (numericText === undefined) return NaN;
 							const number = normalizeNumber(
 								exponent === 'E' ? numericText : numericText.replaceAll(exponent, 'E'),
