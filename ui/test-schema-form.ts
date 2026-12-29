@@ -218,13 +218,21 @@ export default spec('schema-form', a => {
 			});
 		}
 
-		for (const allowed of [[true], [false], [true, false], undefined]) {
-			const label = allowed ? `enum [${allowed.join(', ')}]` : 'required';
+		for (const { constraints, validStates, required } of [
+			{ constraints: { enum: [true] }, validStates: [true] },
+			{ constraints: { enum: [false] }, validStates: [false] },
+			{ constraints: { enum: [true, false] }, validStates: [true, false] },
+			{ constraints: {}, validStates: [true, false], required: true },
+			{ constraints: { const: true }, validStates: [true], required: true },
+			{ constraints: { const: false }, validStates: [false] },
+			{ constraints: { const: true, enum: [false] }, validStates: [] as boolean[] },
+		]) {
+			const label = JSON.stringify({ ...constraints, required });
 			a.test(`${mode} validates boolean ${label}`, async (a: TestApi) => {
 				const schema = {
-					definitions: { flag: { type: 'boolean' as const, enum: allowed } },
+					definitions: { flag: { type: 'boolean' as const, ...constraints } },
 					properties: { consent: { $ref: '#/definitions/flag' } },
-					required: allowed ? [] : ['consent'],
+					required: required ? ['consent'] : [],
 				};
 				const form = mode === 'generateForm'
 					? await generateForm(schema)
@@ -236,7 +244,7 @@ export default spec('schema-form', a => {
 				form.addEventListener('submit', () => submitted.push(form.getFormData().consent));
 
 				function check(checked: boolean) {
-					const valid = allowed?.includes(checked) ?? true;
+					const valid = validStates.includes(checked);
 					a.equal(form.checkValidity(), valid);
 					form.submit();
 					a.equal(submitted.length, valid ? 1 : 0);

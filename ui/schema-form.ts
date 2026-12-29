@@ -183,11 +183,13 @@ function booleanField(name: string, p: JsonSchema) {
 		{ name, checked: p.default === true, value: true },
 		p.title ?? name,
 	);
-	const allowed = p.enum;
+	const { enum: allowed, const: expected } = p;
+	const rules: validation.Validator[] = [];
 	if (allowed)
-		checkbox.rules = [
-			() => ({ key: 'enum', valid: allowed.includes(checkbox.checked) }),
-		];
+		rules.push(() => ({ key: 'enum', valid: allowed.includes(checkbox.checked) }));
+	if (expected !== undefined)
+		rules.push(() => ({ key: 'const', valid: checkbox.checked === expected }));
+	if (rules.length) checkbox.rules = rules;
 	booleanCheckboxes.add(checkbox);
 	return checkbox;
 }
