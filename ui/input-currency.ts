@@ -41,9 +41,13 @@ function compactPattern(locale: string, currency: string) {
 }
 
 function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
-	const markers = new Set<string>();
+	const markers = new Set<string | RegExp>();
 	if (token) markers.add(token);
-	if (symbols.resolvedOptions().currencyDisplay === 'name') {
+	const { currency, currencyDisplay } = symbols.resolvedOptions();
+	if (currency) {
+		markers.add(new RegExp(`(?<![\\p{L}\\p{M}])${currency}(?![\\p{L}\\p{M}])`, 'giu'));
+	}
+	if (currencyDisplay === 'name') {
 		for (const amount of [0, 1, 2, 3, 5, 11, 21, 1000000]) {
 			const name = symbols.formatToParts(amount).find(part => part.type === 'currency');
 			if (name) markers.add(name.value);
@@ -52,7 +56,7 @@ function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
 	return markers;
 }
 
-function hasMultiplePrices(value: string, markers: Set<string>) {
+function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
 	if (!/\s/.test(value)) return false;
 	let text = value;
 	for (const marker of markers) text = text.replaceAll(marker, '$');
@@ -190,7 +194,7 @@ export class InputCurrency extends NumericInput {
 				$ => {
 					let locale = content.locale.value;
 					let currencyToken = '';
-					let markers = new Set<string>();
+					let markers = new Set<string | RegExp>();
 					let compact: RegExp | undefined;
 					let exponent = 'E';
 					let minusSign = '-';
