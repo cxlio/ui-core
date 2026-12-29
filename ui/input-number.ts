@@ -92,6 +92,7 @@ function parseNumber(str: string | null) {
 	if (!str?.trim()) return undefined;
 	const value = Number(str);
 	if (!Number.isFinite(value)) return NaN;
+	if (value === 0 && /^[^eE]*[1-9]/.test(str)) return NaN;
 	if (
 		Math.abs(value) > Number.MAX_SAFE_INTEGER &&
 		/^[+-]?\d+$/.test(str.trim()) &&

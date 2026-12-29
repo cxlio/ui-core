@@ -257,15 +257,27 @@ export default spec('form-enter', a => {
 			check(10);
 			input.setAttribute('value', '12.5');
 			check(12.5);
+			for (const zero of ['0e-400', '-0.00e-999']) {
+				input.setAttribute('value', zero);
+				a.equal(form.checkValidity(), true);
+				check(0);
+			}
 		});
 	}
 
 	const corrected = '9007199254740991';
-	a.test('integer precision', a => {
+	a.test('number precision', a => {
 		const exact = '1000000000000000128';
 
-		for (const text of ['9007199254740993', '-9007199254740993', '1000000000000000100']) {
-			a.test(`c-form rejects rounded integer ${text} until corrected`, a => {
+		for (const [text, recovery] of [
+			['9007199254740993', corrected],
+			['-9007199254740993', corrected],
+			['1000000000000000100', corrected],
+			['1e-400', '5e-324'],
+			['-2e-324', '5e-324'],
+			['0.' + '0'.repeat(324) + '1', '5e-324'],
+		] as const) {
+			a.test(`c-form rejects ${text} until corrected`, a => {
 				const form = new Form();
 				const input = create(InputNumber, { name: 'qty' });
 				const el = input.inputEl;
@@ -285,11 +297,11 @@ export default spec('form-enter', a => {
 				a.equal(form.checkValidity(), false);
 				form.submit();
 				a.equal(submitted.length, 0);
-				el.value = corrected;
+				el.value = recovery;
 				el.dispatchEvent(new Event('input', { bubbles: true }));
 				a.equal(form.checkValidity(), true);
 				form.submit();
-				a.equalValues(submitted, [Number(corrected)]);
+				a.equalValues(submitted, [Number(recovery)]);
 			});
 		}
 
@@ -307,12 +319,12 @@ export default spec('form-enter', a => {
 						? form.getFormData().qty
 						: new FormData(form).get('qty');
 				});
-				for (const text of ['9007199254740993', corrected, '9007199254740992', '+00012', '1e3', '8.125', exact]) {
+				for (const text of ['1E-400', '5e-324', '9007199254740993', corrected, '9007199254740992', '+00012', '1e3', '8.125', exact]) {
 					el.focus();
 					el.value = text;
 					el.dispatchEvent(new Event('input', { bubbles: true }));
 					el.blur();
-					if (text === '9007199254740993') {
+					if (text === '1E-400' || text === '9007199254740993') {
 						a.equal(form.checkValidity(), false);
 						continue;
 					}
@@ -331,11 +343,16 @@ export default spec('form-enter', a => {
 		}
 
 		for (const type of ['standalone', 'number', 'integer'] as const) {
-			a.test(`${type} validates integer edits but accepts numeric assignments`, a => {
+			a.test(`${type} validates numeric edits but accepts numeric assignments`, a => {
 				const input = type === 'standalone' ? new InputNumber() :
 					getSchemaInput({ type }, 'qty', 1) as InputNumber;
 				a.dom.append(input);
 				const el = input.inputEl;
+				el.value = '1e-400';
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				a.equal(input.invalid, true);
+				input.value = 0;
+				a.equal(input.invalid, false);
 				el.value = ' +009007199254740993 ';
 				el.dispatchEvent(new Event('input', { bubbles: true }));
 				a.equal(input.invalid, true);
@@ -350,9 +367,13 @@ export default spec('form-enter', a => {
 		}
 	});
 
-	for (const value of ['abc', '1e999', '1234567890123456789']) {
+	for (const [value, recovery] of [
+		['abc', '0'],
+		['1e999', '0'],
+		['1234567890123456789', corrected],
+		['1e-400', '5e-324'],
+	] as const) {
 		a.test(`c-form blocks initial and updated number attributes of ${value}`, a => {
-			const recovery = value === '1234567890123456789' ? corrected : '0';
 			const form = new Form();
 			form.innerHTML = `<c-input-number name="qty" value="${value}"></c-input-number>`;
 			a.dom.append(form);
