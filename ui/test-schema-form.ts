@@ -71,6 +71,58 @@ function conflictingConstTests(a: TestApi, mode: string) {
 	}
 }
 
+function incompatibleDefaultTests(a: TestApi) {
+	for (const mode of ['generateForm', 'JSON'])
+		for (const value of [null, 42])
+			a.test(`${mode} keeps required text with default ${value}`, async (a: TestApi) => {
+				const text = { type: 'string' as const, default: value };
+				const schema = {
+					required: ['name'],
+					properties: {
+						name: { ...text, title: 'Name', maxLength: 4 },
+						optional: text,
+						city: { type: 'string' as const, default: 'Paris' },
+					},
+				};
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const input = form.getElementByName('name');
+				a.assert(input instanceof InputText);
+				a.equal([...form.elements].filter(el => el.name === 'name').length, 1);
+				a.equal(input.closest('c-field')?.querySelector('c-label')?.textContent, 'Name');
+				a.equal(input.value, '');
+				a.equal(input.inputEl.value, '');
+				a.equal(form.getElementByName('optional'), undefined);
+
+				let submissions = 0;
+				form.addEventListener('submit', () => {
+					submissions++;
+					const data = form.getFormData();
+					a.equal(data.name, 'Ada');
+					a.equal(data.city, 'Paris');
+					a.equal(Object.hasOwn(data, 'optional'), false);
+				});
+				const edit = (value: string) => {
+					input.inputEl.value = value;
+					input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+				};
+
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submissions, 0);
+				edit('Alice');
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submissions, 0);
+				edit('Ada');
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submissions, 1);
+			});
+}
+
 export default spec('schema-form', a => {
 	a.test('required quantity blocks submission until present', async (a: TestApi) => {
 		const form = await generateForm({
@@ -784,6 +836,8 @@ export default spec('schema-form', a => {
 		a.equal(submitted.length, 1);
 		a.equal(submitted[0], 'Ada');
 	});
+
+	incompatibleDefaultTests(a);
 
 	a.test('ignores unusable multipleOf without coercion', async (a: TestApi) => {
 		const form = await mountSchema(a, JSON.stringify({

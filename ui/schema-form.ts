@@ -238,6 +238,8 @@ function addSchemaRules(rules: validation.Validator[], p: JsonSchema) {
 
 function getField(name: string, p: JsonSchema, required = false) {
 	if (p.type === 'boolean') return booleanField(name, p);
+	if (required && p.type === 'string' && !p.enum && p.default !== undefined && typeof p.default !== 'string')
+		p = { ...p, default: '' };
 
 	const input = getSchemaInput(p, name);
 
