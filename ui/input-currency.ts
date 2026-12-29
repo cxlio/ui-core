@@ -241,10 +241,14 @@ function labeledAmount(text: string, currency: string, markers: RegExp, decimal:
 	}
 	const wrapped = value.startsWith('(') && value.endsWith(')');
 	const body = wrapped ? value.slice(1, -1).trim() : value;
-	const code = /^[A-Za-z]{3}|[A-Za-z]{3}$/.exec(body.replace(/^−\s*/, ''))?.[0];
+	const unsigned = body.replace(/^[-−+]\s*/, '');
+	const code = /^[A-Za-z]{3}|[A-Za-z]{3}$/.exec(unsigned)?.[0];
 	if (!code || !/\d/.test(body)) return {};
 	const amount = codedAmount(value, code, wrapped);
-	if (!isSingleAmount(amount ?? body.replace(code, ''), decimal, group)) return {};
+	const numeric = amount ?? (unsigned.startsWith(code)
+		? unsigned.slice(3).trim().replace(/^([-−+]?\s*)\$|\$$/, '$1')
+		: body.replace(code, ''));
+	if (!isSingleAmount(numeric, decimal, group)) return {};
 	const accounting = amount !== undefined && code.toUpperCase() === currency.toUpperCase();
 	return { code, labeledText: accounting ? `(${amount})` : undefined };
 }

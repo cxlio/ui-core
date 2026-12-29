@@ -1269,7 +1269,7 @@ export default spec('input-currency', a => {
 					: new FormData(form).get('amount'));
 			});
 
-			function reject(text: string) {
+			function reject(text: string, paste = false) {
 				function check() {
 					a.ok(Number.isNaN(input.value));
 					a.equal(input.inputEl.value, text);
@@ -1279,7 +1279,10 @@ export default spec('input-currency', a => {
 					a.equal(submitted.length, 0);
 				}
 				input.focus();
-				enter(input, text);
+				if (paste) {
+					input.inputEl.value = text;
+					input.inputEl.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+				} else enter(input, text);
 				check();
 				input.inputEl.blur();
 				check();
@@ -1324,6 +1327,15 @@ export default spec('input-currency', a => {
 			reject('Total: −JPY 125');
 			accept('Total: −$125.00', -125);
 
+			for (const text of [
+				'Total: CAD $125', 'Total: AUD $125.00', 'Total: CAD 125.00 $', 'Total: cad $125',
+				'Total: CAD -$125', 'Total: CAD −$125', 'Total: CAD +$125', 'Total: −CAD $125',
+			]) {
+				reject(text);
+				accept('Total: USD $125', 125);
+				reject(text, true);
+				accept('Total: USD $125', 125);
+			}
 			accept('$99 every month', 99);
 			accept('$1,234.56', 1234.56);
 			for (const text of ['₹12500', '€125.00', '125 €', '125 ₽']) {
@@ -1343,6 +1355,8 @@ export default spec('input-currency', a => {
 				accept('$125.00', 125);
 				input.format = { currency: 'CAD', currencyDisplay };
 				await frame();
+				reject('Total: USD $125');
+				accept('Total: CAD $125', 125);
 				accept('CA$125.00', 125);
 				input.format = { currency: 'AUD', currencyDisplay };
 				await frame();
