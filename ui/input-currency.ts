@@ -230,36 +230,38 @@ function hasForeignMarker(text: string, locale: string, currency: string, decima
 
 function labeledAmount(text: string, currency: string, markers: RegExp, decimal: string, group?: string) {
 	const label = /^\D+:/.exec(text);
-	if (!label) return {};
+	if (!label) return;
 	const value = text.slice(label[0].length).trim();
 	if (value.includes('−')) {
 		const marker = value.match(markers)?.[0];
 		if (marker) {
 			const numeric = value.replace(marker, '').trim();
 			if (numeric.startsWith('−') && isSingleAmount(numeric, decimal, group))
-				return { labeledText: numeric };
+				return numeric;
 		}
 	}
 	const wrapped = value.startsWith('(') && value.endsWith(')');
-	const body = wrapped ? value.slice(1, -1).trim() : value;
-	const unsigned = body.replace(/^[-−+]\s*/, '');
-	const code = /^[A-Za-z]{3}|[A-Za-z]{3}$/.exec(unsigned)?.[0];
-	if (!code || !/\d/.test(body)) return {};
-	const amount = codedAmount(value, code, wrapped);
-	const numeric = amount ?? (unsigned.startsWith(code)
-		? unsigned.slice(3).trim().replace(/^([-−+]?\s*)\$|\$$/, '$1')
-		: body.replace(code, ''));
-	if (!isSingleAmount(numeric, decimal, group)) return {};
-	const accounting = amount !== undefined && code.toUpperCase() === currency.toUpperCase();
-	return { code, labeledText: accounting ? `(${amount})` : undefined };
+	const amount = codedAmount(value, currency, wrapped);
+	if (amount !== undefined && /\d/.test(amount) && isSingleAmount(amount, decimal, group))
+		return `(${amount})`;
 }
 
-function hasForeignCode(text: string, currency: string, codeAfterLabel?: string) {
+function isForeignCode(code: string | undefined, currency: string) {
+	return !!code && code.toUpperCase() !== currency.toUpperCase() && currencyCodes.has(code.toUpperCase());
+}
+
+function hasForeignCode(text: string, currency: string, decimal: string, markers: RegExp) {
+	const label = text.indexOf(':');
+	if (label !== -1) {
+		const value = text.slice(label + 1).replace(markers, '$').replaceAll(decimal, '.');
+		for (const match of value.matchAll(/(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s\p{Sc}-]*\.?\d/gu))
+			if (isForeignCode(match[1], currency)) return true;
+		for (const match of value.matchAll(/\d\.?[)\s\p{Sc}+−-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/gu))
+			if (isForeignCode(match[1], currency)) return true;
+	}
 	const prefix = /^[()+−\s-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/u.exec(text)?.[1];
 	const suffix = /(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s-]*$/u.exec(text)?.[1];
-	return [prefix, suffix, codeAfterLabel].some(code =>
-		code && code.toUpperCase() !== currency.toUpperCase() && currencyCodes.has(code.toUpperCase()),
-	);
+	return isForeignCode(prefix, currency) || isForeignCode(suffix, currency);
 }
 
 function codedAmount(text: string, currency: string, wrapped: boolean) {
@@ -451,12 +453,12 @@ export class InputCurrency extends NumericInput {
 						return compact.test(text);
 					}
 
-					function validateAmount(value: string, text: string, currency: string, separator: string, code?: string) {
-						function foreign(source: string, labeledCode?: string) {
-							return hasForeignCode(source, currency, labeledCode)
+					function validateAmount(value: string, text: string, currency: string, separator: string) {
+						function foreign(source: string) {
+							return hasForeignCode(source, currency, separator, markers)
 								|| hasForeignMarker(source, locale.localeName, currency, separator);
 						}
-						if (foreign(text, code)) return;
+						if (foreign(text)) return;
 						const marked = text.replace(markers, '$');
 						if (hasMarkedExpression(marked) || hasMultiplePrices(marked)) return;
 						for (const match of text.matchAll(/\(([^()]+)\)/g)) {
@@ -539,7 +541,7 @@ export class InputCurrency extends NumericInput {
 								? decimal
 								: locale.decimalSeparator;
 							const labeled = labeledAmount(text, currency, markers, separator, group);
-							const validated = validateAmount(value, text, currency, separator, labeled.code);
+							const validated = validateAmount(value, text, currency, separator);
 							if (validated === undefined) return NaN;
 							if (validated !== value) value = text = validated;
 							const sign = text.indexOf('−');
@@ -548,7 +550,7 @@ export class InputCurrency extends NumericInput {
 								if (prefix.match(markers)?.[0] === prefix)
 									value = value.replace('−', '-');
 							}
-							const numericText = stripCurrency(value, text, currency, separator, labeled.labeledText);
+							const numericText = stripCurrency(value, text, currency, separator, labeled);
 							if (numericText === undefined) return NaN;
 							const number = normalizeNumber(
 								exponent === 'E' ? numericText : numericText.replaceAll(exponent, 'E'),

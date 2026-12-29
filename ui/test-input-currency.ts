@@ -1330,11 +1330,14 @@ export default spec('input-currency', a => {
 			for (const text of [
 				'Total: CAD $125', 'Total: AUD $125.00', 'Total: CAD 125.00 $', 'Total: cad $125',
 				'Total: CAD -$125', 'Total: CAD −$125', 'Total: CAD +$125', 'Total: −CAD $125',
+				'Total: CAD $125 (estimated)', 'Total: $125 CAD (estimated)', 'Total: CAD $125.00 due',
+				'Total: $125 CAD (ref #42)', 'Total: approximately CAD $125 (estimated)',
+				'Invoice #42 Total: CAD 125 (estimated)', 'Invoice #42 Total: 125 CAD (ref #7)',
 			]) {
 				reject(text);
 				accept('Total: USD $125', 125);
 				reject(text, true);
-				accept('Total: USD $125', 125);
+				accept('Total: USD $125 (estimated)', 125);
 			}
 			accept('$99 every month', 99);
 			accept('$1,234.56', 1234.56);
@@ -1357,6 +1360,11 @@ export default spec('input-currency', a => {
 				await frame();
 				reject('Total: USD $125');
 				accept('Total: CAD $125', 125);
+				reject('Total: $125 USD (estimated)');
+				reject('Total: USD CA$125 (estimated)', true);
+				accept('Total: CAD CA$125 (estimated)', 125);
+				reject('Total: 125 CA$ USD (estimated)');
+				accept('Total: CAD $125 (estimated)', 125);
 				accept('CA$125.00', 125);
 				input.format = { currency: 'AUD', currencyDisplay };
 				await frame();
