@@ -41,13 +41,15 @@ function compactPattern(locale: string, currency: string) {
 		: /(?!)/;
 }
 
+function currencyCodePattern(currency: string) {
+	return new RegExp(`(?<![\\p{L}\\p{M}])${currency}(?![\\p{L}\\p{M}])`, 'giu');
+}
+
 function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
 	const markers = new Set<string | RegExp>();
 	if (token) markers.add(token);
 	const { currency, currencyDisplay } = symbols.resolvedOptions();
-	if (currency) {
-		markers.add(new RegExp(`(?<![\\p{L}\\p{M}])${currency}(?![\\p{L}\\p{M}])`, 'giu'));
-	}
+	if (currency) markers.add(currencyCodePattern(currency));
 	if (currencyDisplay === 'name') {
 		for (const amount of [0, 1, 2, 3, 5, 11, 21, 1000000]) {
 			const name = symbols.formatToParts(amount).find(part => part.type === 'currency');
@@ -55,6 +57,13 @@ function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
 		}
 	}
 	return markers;
+}
+
+function hasInteriorCode(value: string, currency: string) {
+	const text = value.replace(/\p{Bidi_Control}/gu, '').trim();
+	if (!text.startsWith('(') || !text.endsWith(')')) return false;
+	const parts = text.split(currencyCodePattern(currency));
+	return parts.filter(part => /\d/.test(part)).length > 1;
 }
 
 function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
@@ -309,9 +318,11 @@ export class InputCurrency extends NumericInput {
 								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)) ||
 									value.toUpperCase().includes(currency.toUpperCase()))) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
+							const parenthesized = value.includes('(');
+							if (parenthesized && hasInteriorCode(value, currency)) return NaN;
 							const unmarked = value.replace(currencyToken, '');
 							if (hasCompactMarker(unmarked, currency)) return NaN;
-							const codedAccounting = value.includes('(') && currencyToken === currency.toUpperCase();
+							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
 							if (!codedAccounting) value = unmarked;
 							const number = normalizeNumber(
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
