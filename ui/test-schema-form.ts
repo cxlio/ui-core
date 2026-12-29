@@ -103,6 +103,81 @@ function sharedQuantityTests(a: TestApi, key: 'definitions' | '$defs') {
 	}
 }
 
+function nestedAliasTests(a: TestApi, key: string) {
+	for (const mode of ['generateForm', 'object schema input', 'JSON schema input']) {
+		a.test(`${mode} recovers nested ${key} aliases after a failed fetch`, async (a: TestApi) => {
+			const original = window.fetch;
+			let requests = 0;
+			try {
+				window.fetch = async () => {
+					requests++;
+					return new Response(null, { status: 404 });
+				};
+				const missing = { $ref: 'child#/missing' };
+				const qty = { $ref: `#/${key}/wrapper/${key}/child/${key}/alias` };
+				const child = {
+					$id: 'child',
+					[key]: {
+						alias: { $ref: `#/${key}/qty` },
+						qty: { type: 'integer' },
+					},
+				};
+				for (const properties of [{ missing, qty }, { qty, missing }]) {
+					const form = await mountForm(a, mode, {
+						$id: 'https://example.org/root',
+						[key]: { wrapper: { [key]: { child } } },
+						properties,
+					});
+					a.assert(form.getElementByName('qty') instanceof InputNumber);
+					a.equal(form.elements.size, 1);
+					a.equal(requests, 1);
+				}
+			} finally {
+				window.fetch = original;
+			}
+		});
+
+		a.test(`${mode} follows local aliases within nested ${key} resources`, async (a: TestApi) => {
+			const child = `#/${key}/child`;
+			const alias = { $ref: `${child}/${key}/alias` };
+			const form = await mountForm(a, mode, {
+				$id: 'https://example.org/root',
+				[key]: {
+					qty: { type: 'string' },
+					child: {
+						$id: 'child',
+						$ref: child,
+						[key]: {
+							child: { type: 'string' },
+							qty: { type: 'integer', minimum: 1 },
+							alias: { $ref: `#/${key}/qty` },
+							loop: { $ref: `#/${key}/loop` },
+						},
+					},
+				},
+				required: ['units'],
+				properties: {
+					units: alias,
+					boxes: alias,
+					cycle: { $ref: `${child}/${key}/loop` },
+					name: { $ref: child },
+				},
+			});
+			const units = form.getElementByName('units');
+			a.assert(units instanceof InputNumber);
+			a.assert(form.getElementByName('boxes') instanceof InputNumber);
+			a.assert(form.getElementByName('name') instanceof InputText);
+			a.equal([...form.elements].length, 3);
+			const submit = submissionAttempt(a, form, 'units');
+			submit(false);
+			units.value = 0;
+			submit(false);
+			units.value = 1;
+			submit(true, 1);
+		});
+	}
+}
+
 function sharedIdTests(a: TestApi, key: string) {
 	for (const mode of ['generateForm', 'object schema input']) {
 		a.test(`${mode} resolves shared ${key} IDs per root`, async (a: TestApi) => {
@@ -1026,6 +1101,7 @@ export default spec('schema-form', a => {
 		sharedIdTests(a, key);
 
 		sharedQuantityTests(a, key);
+		nestedAliasTests(a, key);
 	}
 
 	a.test('broken and cyclic local aliases leave siblings usable', async (a: TestApi) => {

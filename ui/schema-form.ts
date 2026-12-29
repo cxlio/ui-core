@@ -47,104 +47,109 @@ function schemaURL(href: string, base?: string) {
 	return url;
 }
 
+function registerId(schema: JsonSchema, base: string, references: References) {
+	if (typeof schema.$id !== 'string' || !schema.$id) return base;
+	try {
+		const href = schemaURL(schema.$id, base).href;
+		const known = references[href];
+		if (known === undefined || known === true) references[href] = schema;
+		return href;
+	} catch {
+		return base;
+	}
+}
+
 function loadDefinitions(
 	defs: Record<string, Definition>,
 	baseUrl: string,
 	references: References,
 ) {
-	for (const d of Object.values(defs)) {
-		if (d && d !== true && d.$id) {
-			let full: string;
-			try {
-				full = schemaURL(d.$id, baseUrl).href;
-			} catch {
-				continue;
-			}
-			references[full] ??= d;
-		}
-	}
+	for (const d of Object.values(defs))
+		if (d && d !== true) registerId(d, baseUrl, references);
 }
 
-function findNode(parent: JsonSchema, fragment: string): Definition {
+type PointerCache = Map<string, { node: JsonSchema; base: string }>;
+
+function findNode(
+	parent: JsonSchema,
+	fragment: string,
+	base: string,
+	references: References,
+) {
 	let path: string;
 	try {
 		path = decodeURIComponent(fragment);
 	} catch {
-		return true;
+		return;
 	}
 
-	if (!path.startsWith('/')) return true;
+	if (!path.startsWith('/')) return;
 
 	for (const part of path.slice(1).split('/')) {
 		const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
-		if (!Object.hasOwn(parent, key)) return true;
+		if (!Object.hasOwn(parent, key)) return;
 
 		// eslint-disable-next-line no-restricted-syntax
 		const value: unknown = Reflect.get(parent, key);
-		if (typeof value !== 'object' || value === null) return true;
+		if (typeof value !== 'object' || value === null) return;
 		parent = value;
+		base = registerId(parent, base, references);
 	}
 
-	return parent;
+	return { node: parent, base };
 }
 
-/**
- * - `href`: Reference string to resolve, potentially including fragment.
- * - `baseHref`: (Optional) Base URL for relative resolution.
- * - `references`: Cache/object containing already resolved schemas to avoid redundant network requests and circular references.
- */
-async function resolveReference({
-	href,
-	baseHref,
-	references,
-}: {
-	href: string;
-	baseHref?: string;
-	references: References;
-}): Promise<Definition> {
-	let url: URL;
-	try {
-		url = schemaURL(href, baseHref);
-	} catch {
-		return true;
-	}
+async function resolveReference(
+	url: URL,
+	references: References,
+	pointers: PointerCache,
+) {
+	const { href, hash } = url;
+	url.hash = '';
+	const base = url.href;
+	const known = references[href];
+	if (known !== undefined) return { node: known, base };
 
-	href = url.href;
+	const cached = pointers.get(href);
+	if (cached) return cached;
 
-	let json = references[href];
-	if (json) return json;
+	const root = await loadSchema(base, references);
+	if (typeof root === 'boolean') return { node: root, base };
+	const registered = references[href];
+	if (registered !== undefined) return { node: registered, base };
 
-	let result: Definition | undefined;
-
-	if (url.hash) {
-		const hash = url.hash;
-		url.hash = '';
-		const baseHref = url.href;
-		json = await loadSchema(baseHref, references);
-		if (typeof json === 'boolean') return json;
-
-		result = references[href] ?? findNode(json, hash.slice(1));
-	} else result = await loadSchema(href, references);
-
-	return (references[href] = result);
+	const pointer = findNode(root, hash.slice(1), base, references);
+	if (pointer) pointers.set(href, pointer);
+	return pointer;
 }
 
 async function resolveProperty(
 	href: string,
 	baseHref: string,
 	references: References,
+	pointers: PointerCache,
 ): Promise<Definition> {
-	let target = await resolveReference({ href, baseHref, references });
-	if (!href.startsWith('#')) return target;
+	const local = href.startsWith('#');
+	const seen = new Set<string>();
+	for (;;) {
+		let url: URL;
+		try {
+			url = schemaURL(href, baseHref);
+		} catch {
+			return true;
+		}
 
-	const seen = new Set([href]);
-	while (typeof target !== 'boolean' && target.$ref?.startsWith('#')) {
+		if (seen.has(url.href)) return true;
+		seen.add(url.href);
+
+		const resolved = await resolveReference(url, references, pointers);
+		if (!resolved) return true;
+		const target = resolved.node;
+		if (!local || typeof target === 'boolean' || !target.$ref?.startsWith('#'))
+			return target;
+		baseHref = resolved.base;
 		href = target.$ref;
-		if (seen.has(href)) return true;
-		seen.add(href);
-		target = await resolveReference({ href, baseHref, references });
 	}
-	return target;
 }
 
 async function loadSchema(url: string, references: References) {
@@ -326,6 +331,7 @@ export async function generateForm(schema: JsonSchema) {
 	const flex = tsx(Flex, { gap: 16, vflex: true });
 	const form = tsx(Form, undefined, flex);
 	const references: References = {};
+	const pointers: PointerCache = new Map();
 
 	const baseHref = initSchema(schema, 'schema://', references);
 
@@ -339,7 +345,7 @@ export async function generateForm(schema: JsonSchema) {
 
 			if (!p || p === true) continue;
 
-			if (p.$ref) p = await resolveProperty(p.$ref, baseHref, references);
+			if (p.$ref) p = await resolveProperty(p.$ref, baseHref, references, pointers);
 
 			if (!p || p === true) continue;
 
