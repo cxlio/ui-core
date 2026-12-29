@@ -41,6 +41,8 @@ function compactPattern(locale: string, currency: string) {
 		: /(?!)/;
 }
 
+const nameSamples = [-9876543210.5, 0, 1, 2, 3, 5, 11, 21, 1000000];
+
 function currencyMarkers(symbols: Intl.NumberFormat) {
 	const { locale, currency, currencyDisplay } = symbols.resolvedOptions();
 	const markers = new Set<string>();
@@ -49,7 +51,7 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 			style: 'currency', currency, currencyDisplay: display,
 			minimumFractionDigits: 0, maximumFractionDigits: 2,
 		});
-		for (const amount of display === 'name' ? [-9876543210.5, 0, 1, 2, 3, 5, 11, 21, 1000000] : [1]) {
+		for (const amount of display === 'name' ? nameSamples : [1]) {
 			const marker = formatter.formatToParts(amount).find(part => part.type === 'currency')
 				?.value.replace(/\p{Bidi_Control}/gu, '');
 			if (!marker) continue;
@@ -114,6 +116,35 @@ function isSingleAmount(text: string, decimalSeparator: string, group?: string) 
 
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
 
+const namesByLocale = new Map<string, Map<string, string>>();
+
+function normalizeName(name: string, locale: string) {
+	return name.replace(/\p{Bidi_Control}/gu, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase(locale);
+}
+
+function currencyNames(locale: string) {
+	const cached = namesByLocale.get(locale);
+	if (cached) return cached;
+	const names = new Map<string, string>();
+	const rules = new Intl.PluralRules(locale);
+	const samples = new Map(nameSamples.map(n => [rules.select(n), n]));
+	for (const currency of currencyCodes) {
+		const formatter = new Intl.NumberFormat(locale, {
+			style: 'currency', currency, currencyDisplay: 'name',
+			minimumFractionDigits: 0, maximumFractionDigits: 2,
+		});
+		for (const sample of samples.values()) {
+			const part = formatter.formatToParts(sample).find(part => part.type === 'currency');
+			if (!part || part.value === currency) continue;
+			const name = normalizeName(part.value, locale);
+			const previous = names.get(name);
+			names.set(name, previous === undefined || previous === currency ? currency : '');
+		}
+	}
+	namesByLocale.set(locale, names);
+	return names;
+}
+
 const currencyBySymbol: Record<string, string> = {
 	'A$': 'AUD', 'CA$': 'CAD', 'EC$': 'XCD', 'HK$': 'HKD', 'MX$': 'MXN',
 	'NT$': 'TWD', 'NZ$': 'NZD', 'R$': 'BRL', 'US$': 'USD',
@@ -124,17 +155,25 @@ const currencyBySymbol: Record<string, string> = {
 	'₴': 'UAH', '₫': 'VND',
 };
 
-function hasForeignSymbol(text: string, currency: string) {
-	if (!/\p{Sc}/u.test(text)) return false;
+function hasForeignMarker(text: string, locale: string, currency: string, decimal: string) {
+	if (!/[\p{Sc}\p{L}]/u.test(text)) return false;
 	const amount = /\d(?:[\s\S]*\d)?/.exec(text);
 	if (!amount) return false;
-	const prefix = text.slice(0, amount.index);
-	const suffix = text.slice(amount.index + amount[0].length);
-	for (const part of [prefix, suffix]) {
-		for (const symbol of part.match(/(?<![\p{L}\p{M}_])[A-Z]{1,2}\$|\p{Sc}/gu) ?? []) {
+	let prefix = text.slice(0, amount.index);
+	if (prefix.endsWith(decimal)) prefix = prefix.slice(0, -decimal.length);
+	let suffix = text.slice(amount.index + amount[0].length);
+	if (suffix.startsWith(decimal)) suffix = suffix.slice(decimal.length);
+	const active = currency.toUpperCase();
+	for (const side of [prefix, suffix]) {
+		for (const symbol of side.match(/(?<![\p{L}\p{M}_])[A-Z]{1,2}\$|\p{Sc}/gu) ?? []) {
 			const code = currencyBySymbol[symbol];
-			if (code && code !== currency.toUpperCase()) return true;
+			if (code && code !== active) return true;
 		}
+		if (!/\p{L}/u.test(side)) continue;
+		const name = normalizeName(side, locale).replace(/^[()+− -]{1,4}|[()+− -]{1,4}$/g, '');
+		if (name === active.toLocaleLowerCase(locale)) continue;
+		const code = currencyNames(locale).get(name);
+		if (code && code !== active) return true;
 	}
 	return false;
 }
@@ -363,7 +402,11 @@ export class InputCurrency extends NumericInput {
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
 							const text = value.replace(/\p{Bidi_Control}/gu, '');
-							if (hasForeignCode(text, currency) || hasForeignSymbol(text, currency)) return NaN;
+							if (hasForeignCode(text, currency)) return NaN;
+							const separator = value.includes(decimal) || locale.decimalSeparator === activeGroup()
+								? decimal
+								: locale.decimalSeparator;
+							if (hasForeignMarker(text, locale.localeName, currency, separator)) return NaN;
 							if (hasInteriorMarker(text, markers)) return NaN;
 							const marked = text.replace(markers, '$');
 							if (hasMarkedExpression(marked)) return NaN;
@@ -381,9 +424,7 @@ export class InputCurrency extends NumericInput {
 							if (!codedAccounting) value = unmarked;
 							const number = normalizeNumber(
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
-								value.includes(decimal) || locale.decimalSeparator === activeGroup()
-									? decimal
-									: locale.decimalSeparator,
+								separator,
 								minusSign,
 								trailingMinus,
 								currency,
