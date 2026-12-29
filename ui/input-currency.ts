@@ -74,7 +74,7 @@ function hasInteriorMarker(value: string, currency: string, markers: Set<string 
 }
 
 function hasMarkedRange(value: string, currency: string, token: string) {
-	if (!/\d[^\d−-]*[−-]\D*\d/.test(value) && !/\d\D*\bto\b\D*\d/i.test(value)) return false;
+	if (!/\d[^\d+−-]*[+−-]\D*\d/.test(value) && !/\d\D*\bto\b\D*\d/i.test(value)) return false;
 	return /\p{Sc}/u.test(value) || (token && value.includes(token)) ||
 		value.toUpperCase().includes(currency.toUpperCase());
 }
