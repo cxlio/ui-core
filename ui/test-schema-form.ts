@@ -2,9 +2,103 @@ import { spec, type TestApi } from '@cxl/spec';
 import { InputNumber } from './input-number.js';
 import { InputText } from './input-text.js';
 import { Select } from './select.js';
-import { generateForm } from './schema-form.js';
+import { Form } from './form.js';
+import { generateForm, SchemaForm } from './schema-form.js';
 
 export default spec('schema-form', a => {
+	for (const key of ['definitions', '$defs'] as const) {
+		a.test(`shared ${key} fields validate independently`, async (a: TestApi) => {
+			const $ref = `#/${key}/qty`;
+			const schema = {
+				type: 'object' as const,
+				[key]: { qty: { type: 'integer', minimum: 1 } },
+				properties: { units: { $ref }, boxes: { $ref } },
+			};
+			const host = new SchemaForm();
+			host.schema = key === 'definitions' ? schema : JSON.stringify(schema);
+			a.dom.append(host);
+			const root = host.shadowRoot;
+			a.assert(root);
+			await new Promise<void>(resolve => {
+				const observer = new MutationObserver(() => {
+					if (root.querySelector('c-form')) {
+						observer.disconnect();
+						resolve();
+					}
+				});
+				observer.observe(root, { childList: true });
+			});
+			const form = root.querySelector('c-form');
+			a.assert(form instanceof Form);
+			const units = form.getElementByName('units');
+			const boxes = form.getElementByName('boxes');
+			a.assert(units instanceof InputNumber);
+			a.assert(boxes instanceof InputNumber);
+			a.assert(units !== boxes);
+			for (const name of ['units', 'boxes'])
+				a.equal([...form.elements].filter(el => el.name === name).length, 1);
+
+			const submitted: ReturnType<Form['getFormData']>[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData()));
+			const edit = (input: InputNumber, value: number) => {
+				input.inputEl.value = String(value);
+				input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			edit(boxes, 2);
+			for (const input of [units, boxes]) {
+				for (const value of [0, 1.5]) {
+					edit(input, value);
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+				edit(input, input === units ? 1 : 2);
+			}
+			a.equal(form.checkValidity(), true);
+			form.submit();
+			a.equal(submitted.length, 1);
+			a.equal(submitted[0]?.units, 1);
+			a.equal(submitted[0]?.boxes, 2);
+		});
+	}
+
+	a.test('ID and remote references survive missing siblings', async (a: TestApi) => {
+		const original = window.fetch;
+		const requests: string[] = [];
+		try {
+			window.fetch = async url => {
+				requests.push(String(url));
+				if (String(url) === 'https://example.org/remote')
+					return Response.json({ type: 'string' });
+				throw new Error('Unavailable');
+			};
+			const form = await generateForm({
+				$id: 'https://example.org/root',
+				definitions: { qty: { $id: 'quantity', type: 'integer' } },
+				properties: {
+					missing: { $ref: '#/definitions/unknown' },
+					offline: { $ref: 'offline' },
+					offlineFragment: { $ref: 'offline#/definitions/qty' },
+					units: { $ref: 'quantity' },
+					first: { $ref: 'remote' },
+					second: { $ref: 'remote' },
+				},
+			});
+			a.dom.append(form);
+			a.equal(requests.join(','), 'https://example.org/offline,https://example.org/remote');
+			a.equal([...form.elements].length, 3);
+			a.assert(form.getElementByName('units') instanceof InputNumber);
+			const first = form.getElementByName('first');
+			const second = form.getElementByName('second');
+			a.assert(first instanceof InputText);
+			a.assert(second instanceof InputText);
+			a.assert(first !== second);
+			a.equal(form.checkValidity(), true);
+		} finally {
+			window.fetch = original;
+		}
+	});
+
 	a.test('string without a default registers and validates', async (a: TestApi) => {
 		const form = await generateForm({
 			properties: {

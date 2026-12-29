@@ -50,27 +50,18 @@ function loadDefinitions(
 	}
 }
 
-function findNode(parent: JsonSchema, path: string, baseUrl: string) {
-	const parts = path.split('/');
-	let baseHref = baseUrl;
-	let newParent: JsonSchema | undefined = parent;
+function findNode(parent: JsonSchema, path: string): Definition {
+	if (!path.startsWith('/')) return true;
 
-	for (const p of parts) {
-		if (!p) continue;
+	for (const part of decodeURIComponent(path.slice(1)).split('/')) {
+		const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
+		if (!Object.hasOwn(parent, key)) return true;
 
 		// eslint-disable-next-line no-restricted-syntax
-		const value: unknown = Reflect.get(
-			newParent,
-			decodeURI(p.replaceAll('~0', '~').replaceAll('~1', '/')),
-		);
-		newParent =
-			typeof value === 'object' && value !== null ? value : undefined;
-
-		if (newParent === undefined) break;
-		if (newParent.$id) baseHref = new URL(newParent.$id, baseHref).href;
+		const value: unknown = Reflect.get(parent, key);
+		if (typeof value !== 'object' || value === null) return true;
+		parent = value;
 	}
-
-	if (baseHref !== baseUrl) parent.$id = new URL(`#${path}`, baseHref).href;
 
 	return parent;
 }
@@ -104,11 +95,9 @@ async function resolveReference({
 		url.hash = '';
 		const baseHref = url.href;
 		json = await loadSchema(baseHref, references);
-		if (json === true || json === false) {
-			throw new Error('Unable to resolve schema fragment: ' + hash);
-		}
+		if (typeof json === 'boolean') return json;
 
-		result = references[href] ?? findNode(json, hash.slice(1), baseHref);
+		result = references[href] ?? findNode(json, hash.slice(1));
 	} else result = await loadSchema(href, references);
 
 	return (references[href] = result);
