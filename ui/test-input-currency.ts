@@ -132,6 +132,8 @@ export default spec('input-currency', a => {
 		input.locale = 'en';
 		await frame();
 		await frame();
+		input.format = { currency: 'MXN' };
+		await frame();
 		for (const text of ['MXN 1200', '1200 Mexican pesos']) {
 			input.focus();
 			enter(input, text);
@@ -217,16 +219,16 @@ export default spec('input-currency', a => {
 	});
 
 	a.test('accepts a registered decimal only when it is not active grouping', async a => {
-		const previous = content.registeredLocales.de;
+		const previous = content.registeredLocales.dedot;
 		content.register({
 			...content.locale.value,
-			name: 'de' as LocaleName,
+			name: 'dedot' as LocaleName,
 			localeName: 'de-DE',
 			decimalSeparator: '.',
 			currencyCode: 'EUR',
 		});
 		try {
-			const input = create(InputCurrency, { locale: 'de' });
+			const input = create(InputCurrency, { locale: 'dedot' });
 			a.dom.append(input);
 			await frame();
 			enter(input, '1.234');
@@ -239,7 +241,7 @@ export default spec('input-currency', a => {
 			a.equal(input.value, 12.34);
 		} finally {
 			if (previous) content.register(previous);
-			else delete content.registeredLocales.de;
+			else delete content.registeredLocales.dedot;
 		}
 	});
 
@@ -1187,6 +1189,60 @@ export default spec('input-currency', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
+		a.test(`checks foreign currency codes in ${kind} forms`, async a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
+			form.append(input);
+			a.dom.append(form);
+			await frame();
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				submitted.push(form instanceof Form
+					? form.getFormData().amount
+					: new FormData(form).get('amount'));
+			});
+
+			function reject(text: string) {
+				function check() {
+					a.ok(Number.isNaN(input.value));
+					a.equal(input.inputEl.value, text);
+					a.ok(input.invalid);
+					a.ok(!form.checkValidity());
+					form.requestSubmit();
+					a.equal(submitted.length, 0);
+				}
+				input.focus();
+				enter(input, text);
+				check();
+				input.inputEl.blur();
+				check();
+			}
+
+			function accept(text: string, expected: number) {
+				input.focus();
+				enter(input, text);
+				input.inputEl.blur();
+				a.ok(!input.invalid);
+				a.ok(form.checkValidity());
+				form.requestSubmit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted.pop(), native ? String(expected) : expected);
+			}
+
+			reject('JPY 12500');
+			accept('USD 125.00', 125);
+			reject('12500 jpy');
+			accept('125', 125);
+			reject('EUR 125.00');
+			accept('abc 125', 125);
+			input.format = { currency: 'JPY' };
+			await frame();
+			accept('JPY 12500', 12500);
+			reject('USD 12500');
+			accept('12500 jpy', 12500);
+		});
+
 		a.test(`rejects repeated decimal grouping and multiple currency amounts in ${kind} forms`, async a => {
 			const previous = content.registeredLocales.de;
 			content.register({
@@ -1418,7 +1474,11 @@ export default spec('input-currency', a => {
 			enter(input, 'EUR (123)');
 			check(-123);
 			enter(input, '(123) USD');
-			check(123);
+			a.ok(Number.isNaN(input.value));
+			a.ok(!form.checkValidity());
+			input.inputEl.blur();
+			a.equal(input.inputEl.value, '(123) USD');
+			a.ok(!form.checkValidity());
 		});
 
 		a.test(`submits numeric values and resets ${kind} forms`, async a => {
