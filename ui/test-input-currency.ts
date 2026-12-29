@@ -1200,7 +1200,16 @@ export default spec('input-currency', a => {
 				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
 					['en', '$125 × 3', '$125', 125],
 					['en', '$125 x 3', '$125', 125],
+					['en', '100 $ 200', '$−100', -100, 'USD', 'code'],
+					['en', '100 $ 200', '$100', 100, 'USD', 'name'],
+					['en', '100 to 1 US dollar', '1 US dollar', 1, 'USD', 'name'],
+					['en', '100 to 1 US dollar', '$1', 1, 'USD', 'symbol'],
+					['en', '100 to 2 US dollars', '$2', 2, 'USD', 'narrowSymbol'],
+					['fr', '100 euros 200', '200 EUR', 200, 'EUR', 'code'],
+					['en', '100 $ 200', 'CA$200', 200, 'CAD', 'symbol'],
 					['en', '3 × 1 US dollar', '125 US dollars', 125, 'USD', 'name'],
+					['en', '3 xUSD 125', 'USD 125', 125],
+					['en', '125 USDx 3', 'USD 125', 125],
 					['en', '3xUSD 125', 'USD 125', 125],
 					['en', '125usdX3', 'USD 125', 125],
 					['en', '$125X3', '$125', 125],
@@ -1356,6 +1365,8 @@ export default spec('input-currency', a => {
 				['USD 123', 123],
 				['12−3', 123],
 				['100 + 20', 10020],
+				['100 to 200', 100200],
+				['100 outsideUSDword 200', 100200],
 				['100/200', 100200],
 				['$100,200.00', 100200],
 				['$100/mo', 100],
@@ -1400,6 +1411,10 @@ export default spec('input-currency', a => {
 			input.format = { currency: 'EUR' };
 			await frame();
 			input.focus();
+			enter(input, '100 $ 200');
+			check(100200);
+			enter(input, '100 euros 200');
+			a.ok(Number.isNaN(input.value));
 			enter(input, 'EUR (123)');
 			check(-123);
 			enter(input, '(123) USD');

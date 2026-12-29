@@ -41,63 +41,47 @@ function compactPattern(locale: string, currency: string) {
 		: /(?!)/;
 }
 
-function currencyCodePattern(currency: string) {
-	return new RegExp(`(?<![\\p{L}\\p{M}])${currency}(?![\\p{L}\\p{M}])`, 'giu');
-}
-
-function alternateSymbol(symbols: Intl.NumberFormat) {
+function currencyMarkers(symbols: Intl.NumberFormat) {
 	const { locale, currency, currencyDisplay } = symbols.resolvedOptions();
-	if (currencyDisplay !== 'code' && currencyDisplay !== 'name') return '';
-	return new Intl.NumberFormat(locale, { style: 'currency', currency })
-		.formatToParts(1).find(part => part.type === 'currency')?.value.replace(/\p{Bidi_Control}/gu, '') ?? '';
-}
-
-function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
-	const markers = new Set<string | RegExp>();
-	if (token) markers.add(token);
-	const { currency, currencyDisplay } = symbols.resolvedOptions();
-	if (currency) markers.add(currencyCodePattern(currency));
-	if (currencyDisplay === 'name') {
-		for (const amount of [0, 1, 2, 3, 5, 11, 21, 1000000]) {
-			const name = symbols.formatToParts(amount).find(part => part.type === 'currency');
-			if (name) markers.add(name.value);
+	const markers = new Set<string>();
+	let prefixSymbol = '';
+	for (const display of ['symbol', 'narrowSymbol', 'name'] as const) {
+		const formatter = display === currencyDisplay ? symbols : new Intl.NumberFormat(locale, {
+			style: 'currency', currency, currencyDisplay: display,
+			minimumFractionDigits: 0, maximumFractionDigits: 2,
+		});
+		for (const amount of display === 'name' ? [-9876543210.5, 0, 1, 2, 3, 5, 11, 21, 1000000] : [1]) {
+			const marker = formatter.formatToParts(amount).find(part => part.type === 'currency')
+				?.value.replace(/\p{Bidi_Control}/gu, '');
+			if (!marker) continue;
+			if (display === 'symbol' && (currencyDisplay === 'code' || currencyDisplay === 'name')) prefixSymbol = marker;
+			markers.add(marker);
 		}
 	}
-	return markers;
+	if (currency) markers.add(currency);
+	const alternatives = [...markers].sort((a, b) => b.length - a.length).map(marker => {
+		const start = /^[\p{L}\p{M}]/u.test(marker) ? '(?:(?<![\\p{L}\\p{M}])|(?<=[^\\p{L}\\p{M}]x))' : '';
+		const end = /[\p{L}\p{M}]$/u.test(marker) ? '(?:(?![\\p{L}\\p{M}])|(?=x[^\\p{L}\\p{M}]))' : '';
+		return start + marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + end;
+	});
+	return { pattern: new RegExp(alternatives.join('|'), 'giu'), prefixSymbol };
 }
 
-function hasInteriorMarker(value: string, currency: string, markers: Set<string | RegExp>) {
-	const bidi = /\p{Bidi_Control}/gu;
-	const text = value.replace(bidi, '');
-	const interior = /\d([\s\S]*)\d/.exec(text)?.[1];
-	if (!interior) return false;
-	for (const marker of markers) {
-		if (typeof marker === 'string') {
-			const token = marker.replace(bidi, '');
-			if (token && token !== currency.toUpperCase() && interior.includes(token)) return true;
-		} else if (interior.search(marker) !== -1) return true;
-	}
-	return false;
+function hasInteriorMarker(value: string, markers: RegExp) {
+	const interior = /\d([\s\S]*)\d/.exec(value)?.[1];
+	return !!interior && interior.search(markers) !== -1;
 }
 
-function hasMarkedExpression(value: string, currency: string, markers: Set<string | RegExp>) {
-	const hasOperator = /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(value)
-		|| /\d\D*\bto\b\D*\d/i.test(value)
-		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(value);
-	if (!hasOperator && !/x/i.test(value)) return false;
-	let text = value;
-	for (const marker of markers) {
-		if (typeof marker === 'string') text = text.replaceAll(marker, '$');
-	}
-	text = text.toUpperCase().replaceAll(currency.toUpperCase(), '$');
+function hasMarkedExpression(text: string) {
 	if (!/\p{Sc}/u.test(text)) return false;
-	return hasOperator || /\d\D*(?<![\p{L}\p{M}])X(?![\p{L}\p{M}])\D*\d/u.test(text);
+	return /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(text)
+		|| /\d\D*\bto\b\D*\d/i.test(text)
+		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(text)
+		|| /\d\D*(?<![\p{L}\p{M}])x(?![\p{L}\p{M}])\D*\d/iu.test(text);
 }
 
-function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
-	if (!/\s/.test(value)) return false;
-	let text = value;
-	for (const marker of markers) text = text.replaceAll(marker, '$');
+function hasMultiplePrices(text: string) {
+	if (!/\s/.test(text)) return false;
 	let hasDigits = false;
 	let hasCurrency = false;
 	let foundPrice = false;
@@ -246,7 +230,7 @@ export class InputCurrency extends NumericInput {
 					let locale = content.locale.value;
 					let currencyToken = '';
 					let prefixSymbol = '';
-					let markers = new Set<string | RegExp>();
+					let markers: RegExp;
 					let compact: RegExp | undefined;
 					let exponent = 'E';
 					let minusSign = '-';
@@ -271,8 +255,7 @@ export class InputCurrency extends NumericInput {
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
 						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
-						markers = currencyMarkers(symbols, currencyToken);
-						prefixSymbol = alternateSymbol(symbols);
+						({ pattern: markers, prefixSymbol } = currencyMarkers(symbols));
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -347,10 +330,12 @@ export class InputCurrency extends NumericInput {
 							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
-							if (hasMarkedExpression(value, currency, markers)) return NaN;
-							if (hasMultiplePrices(value, markers)) return NaN;
+							const text = value.replace(/\p{Bidi_Control}/gu, '');
+							if (hasInteriorMarker(text, markers)) return NaN;
+							const marked = text.replace(markers, '$');
+							if (hasMarkedExpression(marked)) return NaN;
+							if (hasMultiplePrices(marked)) return NaN;
 							const parenthesized = value.includes('(');
-							if (hasInteriorMarker(value, currency, markers)) return NaN;
 							const unmarked = value.replace(currencyToken, '');
 							if (hasCompactMarker(unmarked, currency)) return NaN;
 							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
