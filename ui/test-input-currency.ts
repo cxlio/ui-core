@@ -1326,6 +1326,10 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
+					['en', '$99 for 12 months', '$99.00', 99],
+					['en', '$20 per 5 users', '$99.00', 99],
+					['en', 'USD 99 for 12 months', '$99.00', 99],
+					['en', '$99 PER 12 months', '$1,299.00', 1299],
 					['en', '$125 × 3', '$125', 125],
 					['en', '$125 x 3', '$125', 125],
 					['en', '100 $ 200', '$−100', -100, 'USD', 'code'],

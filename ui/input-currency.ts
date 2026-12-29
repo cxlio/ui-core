@@ -76,7 +76,7 @@ function hasMarkedExpression(text: string) {
 	if (!/\p{Sc}/u.test(text)) return false;
 	return /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(text)
 		|| /\d\D*\bto\b\D*\d/i.test(text)
-		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(text)
+		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis|for|per)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(text)
 		|| /\d\D*(?<![\p{L}\p{M}])x(?![\p{L}\p{M}])\D*\d/iu.test(text);
 }
 
