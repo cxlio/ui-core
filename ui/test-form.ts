@@ -272,6 +272,8 @@ export default spec('form-enter', a => {
 		for (const [text, recovery] of [
 			['9007199254740993', corrected],
 			['-9007199254740993', corrected],
+			['9007199254740993.0', corrected],
+			['9007199254740993e0', corrected],
 			['1000000000000000100', corrected],
 			['1e-400', '5e-324'],
 			['-2e-324', '5e-324'],
@@ -306,6 +308,58 @@ export default spec('form-enter', a => {
 		}
 
 		for (const tag of ['form', 'c-form']) {
+			for (const mode of ['edit', 'attribute']) {
+				a.test(`${tag} checks whole quantities by ${mode}`, a => {
+					const form = tag === 'form' ? document.createElement('form') : new Form();
+					const input = create(InputNumber, { name: 'qty' });
+					const el = input.inputEl;
+					form.append(input);
+					a.dom.append(form);
+					let submitted: unknown;
+					form.addEventListener('submit', event => {
+						event.preventDefault();
+						submitted = form instanceof Form
+							? form.getFormData().qty
+							: new FormData(form).get('qty');
+					});
+
+					function enter(text: string) {
+						submitted = undefined;
+						if (mode === 'attribute') input.setAttribute('value', text);
+						else {
+							el.focus();
+							el.value = text;
+							el.dispatchEvent(new Event('input', { bubbles: true }));
+							el.blur();
+						}
+						form.requestSubmit();
+					}
+
+					for (const text of [
+						'9007199254740993.0', '9007199254740993e0',
+						' +009.007199254740993E+15 ', '-90071992547409930e-1',
+						'1e23', '1e999999999',
+					]) {
+						enter(text);
+						if (mode === 'edit') a.equal(el.value, text);
+						a.equal(form.checkValidity(), false);
+						a.equal(submitted, undefined);
+						enter('9.007199254740992e15');
+						a.equal(form.checkValidity(), true);
+						a.equal(submitted, form instanceof Form ? 9007199254740992 : '9007199254740992');
+					}
+					enter('9007199254740992.5');
+					a.equal(form.checkValidity(), true);
+					input.value = 1e23;
+					const digits = '99999999999999991611392';
+					a.equal(el.value, digits);
+					enter(digits);
+					a.equal(submitted, form instanceof Form ? 1e23 : digits);
+					enter('1e21');
+					a.equal(el.value, '1e+21');
+				});
+			}
+
 			a.test(`${tag} round trips exact numbers`, a => {
 				const form = tag === 'form' ? document.createElement('form') : new Form();
 				const input = create(InputNumber, { name: 'qty' });
@@ -353,12 +407,14 @@ export default spec('form-enter', a => {
 				a.equal(input.invalid, true);
 				input.value = 0;
 				a.equal(input.invalid, false);
-				el.value = ' +009007199254740993 ';
-				el.dispatchEvent(new Event('input', { bubbles: true }));
-				a.equal(input.invalid, true);
-				el.value = '12';
-				el.dispatchEvent(new Event('input', { bubbles: true }));
-				a.equal(input.invalid, false);
+				for (const text of [' +009007199254740993 ', '9007199254740993.0e0']) {
+					el.value = text;
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					a.equal(input.invalid, true);
+					el.value = '12';
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					a.equal(input.invalid, false);
+				}
 				input.value = Number(exact);
 				a.equal(input.value, Number(exact));
 				a.equal(el.value, exact);

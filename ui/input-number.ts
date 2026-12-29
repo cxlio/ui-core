@@ -93,20 +93,28 @@ function parseNumber(str: string | null) {
 	const value = Number(str);
 	if (!Number.isFinite(value)) return NaN;
 	if (value === 0 && /^[^eE]*[1-9]/.test(str)) return NaN;
-	if (
-		Math.abs(value) > Number.MAX_SAFE_INTEGER &&
-		/^[+-]?\d+$/.test(str.trim()) &&
-		BigInt(str) !== BigInt(value)
-	)
+	if (Math.abs(value) > Number.MAX_SAFE_INTEGER && roundedWhole(str, value))
 		return NaN;
 	return value;
+}
+
+function roundedWhole(text: string, value: number) {
+	const match = /^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(text.trim());
+	if (!match) return false;
+	const [, whole, fraction = '', exponent = '0'] = match;
+	const digits = (whole + fraction).replace(/^0+/, '');
+	const point = digits.length - fraction.length + Number(exponent);
+	if (point <= 0 || /[1-9]/.test(digits.slice(point))) return false;
+	const exact = BigInt(Math.abs(value)).toString();
+	return point !== exact.length || digits.slice(0, point).padEnd(point, '0') !== exact;
 }
 
 function exactIntegerText(value: number | undefined) {
 	if (
 		value !== undefined &&
+		Number.isFinite(value) &&
 		Math.abs(value) > Number.MAX_SAFE_INTEGER &&
-		Math.abs(value) < 1e21
+		(Math.abs(value) < 1e21 || roundedWhole(String(value), value))
 	)
 		return BigInt(value).toString();
 }
