@@ -145,7 +145,7 @@ export default spec('schema-form', a => {
 			const $ref = `#/${key}/qty`;
 			const schema = {
 				type: 'object' as const,
-				[key]: { qty: { type: 'integer', minimum: 1, multipleOf: 1.5 } },
+				[key]: { qty: { type: 'integer', minimum: 1, multipleOf: 1.5, exclusiveMaximum: 9 } },
 				properties: { units: { $ref }, boxes: { $ref } },
 			};
 			const form = await mountSchema(a, key === 'definitions' ? schema : JSON.stringify(schema));
@@ -165,7 +165,7 @@ export default spec('schema-form', a => {
 			};
 			edit(boxes, 3);
 			for (const input of [units, boxes]) {
-				for (const value of [0, 1.5, 2]) {
+				for (const value of [0, 1.5, 2, 9]) {
 					edit(input, value);
 					a.equal(form.checkValidity(), false);
 					form.submit();
@@ -265,6 +265,27 @@ export default spec('schema-form', a => {
 		a.equal(form.checkValidity(), true);
 	});
 
+	a.test('required referenced integer must exceed zero', async (a: TestApi) => {
+		const form = await mountSchema(a, JSON.stringify({
+			required: ['qty'],
+			definitions: { quantity: { type: 'integer', exclusiveMinimum: 0 } },
+			properties: { qty: { $ref: '#/definitions/quantity' } },
+		}));
+		const input = form.getElementByName('qty');
+		a.assert(input instanceof InputNumber);
+		const submitted: unknown[] = [];
+		form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+		for (const value of ['', '-1', '0', '0.5', '1']) {
+			input.inputEl.value = value;
+			input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			a.equal(form.checkValidity(), value === '1');
+			form.submit();
+			a.equal(submitted.length, value === '1' ? 1 : 0);
+		}
+		a.equal(submitted[0], 1);
+	});
+
 	for (const type of ['number', 'integer'] as const) {
 		for (const [bounds, invalid, valid] of [
 			[{ minimum: 1, multipleOf: 6 }, [7, 0], [6, 12]],
@@ -274,6 +295,13 @@ export default spec('schema-form', a => {
 				type === 'integer' ? [0, 1] : [0, 0.3, -0.3],
 			],
 			[{ multipleOf: 2e-7 }, [3e-7], type === 'integer' ? [1] : [6e-7]],
+			[{ exclusiveMaximum: 0 }, [0, 0.25], type === 'integer' ? [-1] : [-0.25]],
+			[
+				{ minimum: 1, exclusiveMaximum: 2 },
+				[0, 2],
+				type === 'integer' ? [1] : [1, 1.5],
+			],
+			[{ exclusiveMinimum: -1 }, [-2, -1], [0]],
 			[{ minimum: 5, maximum: 10 }, [4, 11], [7, 5, 10]],
 			[{ minimum: 0 }, [-1], [0]],
 			[{ maximum: 0 }, [1], [0]],
@@ -304,6 +332,9 @@ export default spec('schema-form', a => {
 				};
 
 				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted.pop(), undefined);
 				for (const value of invalid) {
 					edit(value);
 					a.equal(form.checkValidity(), false);

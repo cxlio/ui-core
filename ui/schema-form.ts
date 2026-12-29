@@ -174,19 +174,20 @@ function getField(name: string, p: JsonSchema, required = false) {
 		if (p.minLength) rules.push(validation.minlength(p.minLength));
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
-		if (p.type === 'integer' && !p.enum)
-			rules.push(value => ({
-				key: 'integer',
-				valid: validation.empty(value) || Number.isInteger(value),
-			}));
-		if (
-			(p.type === 'number' || p.type === 'integer') &&
-			!p.enum &&
-			p.multipleOf !== undefined &&
-			Number.isFinite(p.multipleOf) &&
-			p.multipleOf > 0
-		)
-			rules.push(multipleOf(p.multipleOf));
+		if ((p.type === 'number' || p.type === 'integer') && !p.enum) {
+			if (p.type === 'integer')
+				rules.push(value => ({
+					key: 'integer',
+					valid: validation.empty(value) || Number.isInteger(value),
+				}));
+			const { exclusiveMinimum, exclusiveMaximum, multipleOf: step } = p;
+			if (Number.isFinite(exclusiveMinimum))
+				rules.push(validation.greaterThan(exclusiveMinimum));
+			if (Number.isFinite(exclusiveMaximum))
+				rules.push(validation.lessThan(exclusiveMaximum));
+			if (step !== undefined && Number.isFinite(step) && step > 0)
+				rules.push(multipleOf(step));
+		}
 		if (required) rules.push(validation.required);
 		if (p.default) input.value = p.default;
 
