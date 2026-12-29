@@ -1180,14 +1180,17 @@ export default spec('input-currency', a => {
 		a.equal(input.value, 125);
 	});
 
+	const billingTerms = ['Plan: $99 (12 months)', '$99 (30 days)', 'USD 99 (1 year)', '$99 (2 WEEKS)'];
 	['type', 'paste'].forEach(mode => {
-		a.testElement(`rejects billed hours in standalone inputs on ${mode}`, async a => {
-			for (const amount of ['$125', 'USD 125', '125 US dollars']) {
+		a.testElement(`rejects billing durations in standalone inputs on ${mode}`, async a => {
+			for (const [value, amount, expected] of [
+				...['$125', 'USD 125', '125 US dollars'].map(amount => [amount + ' (3 hours)', amount, 125] as const),
+				...billingTerms.map(value => [value, '$99.00', 99] as const),
+			]) {
 				const input = create(InputCurrency, { locale: 'en' });
 				a.dom.append(input);
 				await frame();
 				input.focus();
-				const value = amount + ' (3 hours)';
 				if (mode === 'type') {
 					await a.action({ type: 'type', element: input.inputEl, value });
 				} else {
@@ -1199,7 +1202,7 @@ export default spec('input-currency', a => {
 				a.equal(input.inputEl.value, value);
 				enter(input, amount);
 				a.ok(!input.invalid);
-				a.equal(input.value, 125);
+				a.equal(input.value, expected);
 			}
 		});
 	});
@@ -1644,6 +1647,7 @@ export default spec('input-currency', a => {
 					['en', '$125 1 item', '$125', 125],
 					['en', '$125 1 UNIT', '$125', 125],
 					['en', 'Total: $125 (Qty. 3)', '$125', 125],
+					...billingTerms.map(value => ['en', value, '$99.00', 99] as const),
 					['en', '$125 (3 hours)', '$125', 125],
 					['en', 'Labor: $125 (3 hrs)', '$125', 125],
 					['en', 'USD 125 (2.5 hours)', '$125', 125],
@@ -1826,6 +1830,9 @@ export default spec('input-currency', a => {
 				['125 x 3', 1253],
 				['125 quantity 3', 1253],
 				['125 (3 items)', 1253],
+				['$99 (annual)', 99],
+				['($99)', -99],
+				['99 (12 months)', 9912],
 				['125 (3 hours)', 1253],
 				['($125)', -125],
 				['125 (3 pcs)', 1253],

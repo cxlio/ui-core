@@ -125,7 +125,7 @@ function hasInteriorMarker(value: string, markers: RegExp) {
 function hasMarkedExpression(text: string) {
 	if (!/\p{Sc}/u.test(text)) return false;
 	const quantity = /(?<![\p{L}\p{M}_])(?:qty\.?|quantity)\s*(?::\s*)?\d+(?:[.,]\d+)*/iu.exec(text)
-		?? /(?<![\p{L}\p{M}\p{N}_])\d+(?:[.,]\d+)*\s*(?:item|unit|pc|piece|hour|hr)s?(?![\p{L}\p{M}\p{N}_])/iu.exec(text);
+		?? /(?<![\p{L}\p{M}\p{N}_])\d+(?:[.,]\d+)*\s*(?:item|unit|pc|piece|hour|hr|day|week|month|year)s?(?![\p{L}\p{M}\p{N}_])/iu.exec(text);
 	if (quantity && /\d/.test(text.replace(quantity[0], ''))) return true;
 	return /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(text)
 		|| /\d\D*\bto\b\D*\d/i.test(text)
