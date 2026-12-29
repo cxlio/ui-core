@@ -135,6 +135,108 @@ export default spec('form-reset', a => {
 		});
 	}
 
+	a.testElement('Enter in a text field skips Reset and preserves validation', async a => {
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		input.defaultValue = 'initial';
+		input.required = true;
+		const reset = new FormReset();
+		const button = document.createElement('button');
+		button.textContent = 'Reset';
+		reset.append(button);
+		const save = document.createElement('button');
+		save.type = 'submit';
+		save.textContent = 'Save';
+		form.append(input, reset, save);
+		a.dom.append(form);
+
+		let resets = 0;
+		let invalid = 0;
+		const submissions: (HTMLElement | null)[] = [];
+		form.addEventListener('reset', () => resets++);
+		input.addEventListener('invalid', () => invalid++);
+		form.addEventListener('submit', ev => {
+			ev.preventDefault();
+			submissions.push(ev.submitter);
+		});
+		const enter = () => a.action({ type: 'press', element: input, value: 'Enter' });
+		input.value = 'edited';
+		await enter();
+		a.equal(resets, 0);
+		a.equal(submissions.length, 1);
+		a.equal(submissions[0], save);
+		a.equal(input.value, 'edited');
+
+		input.value = '';
+		await enter();
+		a.equal(invalid, 1);
+		a.equal(submissions.length, 1);
+		a.equal(resets, 0);
+		input.value = 'valid';
+		await enter();
+		a.equal(submissions.length, 2);
+		a.equal(submissions[1], save);
+		save.remove();
+		await enter();
+		a.equal(submissions.length, 3);
+		a.equal(submissions[2], null);
+		a.equal(input.value, 'valid');
+		a.equal(resets, 0);
+	});
+
+	a.test('tracks button ownership and preserves author types', async a => {
+		const form = document.createElement('form');
+		const other = document.createElement('form');
+		form.id = 'reset-owner';
+		other.id = 'other-owner';
+		const reset = new FormReset();
+		form.append(reset);
+		a.dom.append(form, other);
+		const button = document.createElement('button');
+		const explicit = document.createElement('button');
+		explicit.type = 'submit';
+		reset.append(button, explicit);
+		await Promise.resolve();
+		a.equal(button.type, 'button');
+		a.equal(explicit.type, 'submit');
+
+		button.setAttribute('form', other.id);
+		await Promise.resolve();
+		a.equal(button.form, other);
+		a.equal(button.hasAttribute('type'), false);
+		a.equal(button.type, 'submit');
+		button.setAttribute('form', form.id);
+		await Promise.resolve();
+		a.equal(button.type, 'button');
+		form.id = 'renamed-owner';
+		await Promise.resolve();
+		a.equal(button.hasAttribute('type'), false);
+		button.removeAttribute('form');
+		await Promise.resolve();
+		a.equal(button.type, 'button');
+
+		form.append(button);
+		await Promise.resolve();
+		a.equal(button.hasAttribute('type'), false);
+		a.equal(button.type, 'submit');
+		reset.append(button);
+		await Promise.resolve();
+		reset.remove();
+		a.equal(button.hasAttribute('type'), false);
+		form.append(reset);
+		a.equal(button.type, 'button');
+		button.type = 'reset';
+		await Promise.resolve();
+		a.equal(button.type, 'reset');
+		button.removeAttribute('type');
+		await Promise.resolve();
+		a.equal(button.type, 'button');
+		button.type = 'button';
+		reset.remove();
+		a.equal(button.getAttribute('type'), 'button');
+		a.equal(explicit.type, 'submit');
+	});
+
 	a.testElement('resets without submitting via an untyped button', async a => {
 		a.dom.style.cssText = 'position:fixed;top:0;left:0;z-index:1';
 		const form = document.createElement('form');

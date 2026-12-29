@@ -1,6 +1,7 @@
 import { Component, Slot, component } from './component.js';
 import { displayContents } from './theme.js';
 import { isNativeFormAction } from './form-action.js';
+import { Observable } from './rx.js';
 import { onAction } from './dom.js';
 import { findForm } from './form-submit.js';
 
@@ -31,11 +32,60 @@ declare module './component.js' {
  */
 export class FormReset extends Component {}
 
+function manageResetButtons(host: FormReset) {
+	return new Observable<void>(subs => {
+		const form = findForm(host);
+		if (!(form instanceof HTMLFormElement)) return;
+
+		const managed = new Set<HTMLButtonElement>();
+
+		function release(button: HTMLButtonElement) {
+			managed.delete(button);
+			if (button.getAttribute('type') === 'button')
+				button.removeAttribute('type');
+		}
+
+		function stop(records: MutationRecord[]) {
+			observer.disconnect();
+			for (const { attributeName, target } of records)
+				if (attributeName === 'type' && target instanceof HTMLButtonElement)
+					managed.delete(target);
+		}
+
+		const sync = (records: MutationRecord[]) => {
+			stop(records);
+			for (const button of managed)
+				if (!host.contains(button) || button.form !== form) release(button);
+
+			for (const button of host.querySelectorAll('button')) {
+				if (button.form !== form || button.hasAttribute('type')) continue;
+				button.type = 'button';
+				managed.add(button);
+			}
+			observer.observe(host, {
+				childList: true,
+				subtree: true,
+				attributeFilter: ['type', 'form'],
+			});
+			if (host.querySelector('button[form]'))
+				observer.observe(form, { attributeFilter: ['id'] });
+		};
+
+		const observer = new MutationObserver(sync);
+		sync([]);
+		subs.signal.subscribe(() => {
+			stop(observer.takeRecords());
+			managed.forEach(release);
+		});
+	});
+}
+
 component(FormReset, {
 	tagName: 'c-form-reset',
 	augment: [
 		displayContents,
 		Slot,
+		manageResetButtons,
 		$ =>
 			onAction($).tap(ev => {
 				if (ev.defaultPrevented) return;
