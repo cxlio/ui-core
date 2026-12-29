@@ -84,7 +84,7 @@ component(CalendarDate, {
 			$.role = 'gridcell';
 			$.textContent = info ? String(info.date.getDate()) : '';
 			$.ariaLabel = info?.date.toLocaleDateString(locale ?? active.localeName, {
-				weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+				calendar: 'gregory', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
 			}) ?? null;
 			$.toggleAttribute('today', info?.isToday ?? false);
 			$.ariaCurrent = info?.isToday ? 'date' : null;

@@ -139,13 +139,13 @@ export class Datepicker extends Input {
 						ariaExpanded: get(monthMenu, 'open').map(String),
 						disabled: combineLatest(get(host, 'effectiveDisabled'), get(yearMenu, 'open')).map(([a, b]) => a || b),
 						$: el => onAction(el).tap(() => { if (!el.disabled) { monthMenu.open = !monthMenu.open; if (monthMenu.open) monthMenu.setFocus(); } }),
-					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { month: 'short' })));
+					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { calendar: 'gregory', month: 'short' })));
 					const yearButton = create(ButtonText, {
 						className: 'margin', ariaHasPopup: 'menu',
 						ariaExpanded: get(yearMenu, 'open').map(String),
 						disabled: combineLatest(get(host, 'effectiveDisabled'), get(monthMenu, 'open')).map(([a, b]) => a || b),
 						$: el => onAction(el).tap(() => { if (!el.disabled) { yearMenu.open = !yearMenu.open; if (yearMenu.open) yearMenu.setFocus(); } }),
-					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { year: 'numeric' })));
+					}, combineLatest(viewDate, locale).map(([date, locale]) => date.toLocaleDateString(locale, { calendar: 'gregory', year: 'numeric' })));
 					yearMenu.returnTo = yearButton;
 					monthMenu.returnTo = monthButton;
 					function navButton(months: number, title: 'datepicker.previousMonth' | 'datepicker.nextMonth' | 'datepicker.previousYear' | 'datepicker.nextYear') {
@@ -184,7 +184,7 @@ export class Datepicker extends Input {
 								date.setMonth(month);
 								choose(date, monthMenu);
 							}),
-						}, new Date(2000, month, 1).toLocaleDateString(locale, { month: 'long' }))),
+						}, new Date(2000, month, 1).toLocaleDateString(locale, { calendar: 'gregory', month: 'long' }))),
 					})(host));
 					yearMenu.append(render({
 						source: get(yearMenu, 'open').switchMap(open => open ? combineLatest(bounds, locale) : EMPTY),
@@ -202,7 +202,7 @@ export class Datepicker extends Input {
 										date.setFullYear(year);
 										choose(date, yearMenu);
 									}),
-								}, date.toLocaleDateString(locale, { year: 'numeric' })));
+								}, date.toLocaleDateString(locale, { calendar: 'gregory', year: 'numeric' })));
 							}
 							return items;
 						},

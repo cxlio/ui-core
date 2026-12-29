@@ -152,6 +152,39 @@ export default spec('datepicker', (a: TestApi) => {
 		a.equal(dates(calendar).find(el => !el.date?.isOutsideMonth)?.date?.date.getFullYear(), 99);
 	});
 
+	a.test('keeps localized labels aligned with Gregorian dates across locale changes', (a: TestApi) => {
+		const first = new Date(2026, 0, 1);
+		const last = new Date(2026, 0, 31);
+		const picker = create(Datepicker, { value: first, locale: 'fa-IR', minyear: 2026, maxyear: 2026 });
+		a.dom.append(picker);
+		const calendar = monthInput(a, picker);
+		const month = button(a, picker, '.header c-button-text:not(.margin)');
+		const year = button(a, picker, '.header c-button-text.margin');
+		const menus = picker.shadowRoot?.querySelectorAll<MenuElement>('c-menu');
+		for (const [index, locale] of ['fa-IR', 'en-US-u-ca-persian-nu-arab', 'fa-IR'].entries()) {
+			picker.locale = locale;
+			const format = (options: Intl.DateTimeFormatOptions, date = first) =>
+				date.toLocaleDateString(locale, { ...options, calendar: 'gregory' });
+			a.equal(month.textContent, format({ month: 'short' }));
+			a.equal(year.textContent, format({ year: 'numeric' }));
+			month.click();
+			a.equal(menus?.[1]?.querySelector('c-item')?.textContent, format({ month: 'long' }));
+			month.click();
+			year.click();
+			a.equal(menus?.[0]?.querySelector('c-item')?.textContent, format({ year: 'numeric' }));
+			year.click();
+			const days = dates(calendar).filter(cell => !cell.date?.isOutsideMonth);
+			for (const date of [first, last]) {
+				a.equal(days[date.getDate() - 1]?.ariaLabel, format({
+					weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+				}, date));
+			}
+			if (index === 0) days[30]?.click();
+			a.equal(picker.value?.getTime(), last.getTime());
+			a.ok(dates(calendar).some(cell => cell.selected && cell.date?.date.getTime() === last.getTime()));
+		}
+	});
+
 	a.test('navigates from month end without rollover, using localized menus', (a: TestApi) => {
 		const picker = create(Datepicker, { value: new Date(2024, 0, 31), locale: 'ar-EG', minyear: 2023, maxyear: 2025 });
 		let changes = 0;
