@@ -148,8 +148,8 @@ function getField(name: string, p: JsonSchema) {
 		if (p.pattern) rules.push(validation.pattern(p.pattern));
 		if (p.maxLength) rules.push(validation.maxlength(p.maxLength));
 		if (p.minLength) rules.push(validation.minlength(p.minLength));
-		if (p.maximum) rules.push(validation.max(p.maximum));
-		if (p.minimum) rules.push(validation.max(p.minimum));
+		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
+		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
 		if (p.required) rules.push(validation.required);
 		if (p.default) input.value = p.default;
 

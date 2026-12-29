@@ -1,0 +1,44 @@
+import { spec, type TestApi } from '@cxl/spec';
+import { InputNumber } from './input-number.js';
+import { generateForm } from './schema-form.js';
+
+export default spec('schema-form', a => {
+	for (const type of ['number', 'integer'] as const) {
+		for (const [bounds, invalid, valid] of [
+			[{ minimum: 5, maximum: 10 }, [4, 11], [7, 5, 10]],
+			[{ minimum: 0 }, [-1], [0]],
+			[{ maximum: 0 }, [1], [0]],
+		] as const) {
+			a.test(`generated ${type} honors ${JSON.stringify(bounds)}`, async (a: TestApi) => {
+				const form = await generateForm({
+					properties: { qty: { type, ...bounds } },
+				});
+				a.dom.append(form);
+				const input = form.getElementByName('qty');
+				a.assert(input instanceof InputNumber);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+				const edit = (value: number) => {
+					input.inputEl.value = String(value);
+					input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+				};
+
+				a.equal(form.checkValidity(), true);
+				for (const value of invalid) {
+					edit(value);
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+				for (const value of valid) {
+					edit(value);
+					a.equal(form.checkValidity(), true);
+					form.submit();
+					a.equal(submitted.length, 1);
+					a.equal(submitted.pop(), value);
+				}
+			});
+		}
+	}
+});
