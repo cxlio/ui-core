@@ -1189,7 +1189,7 @@ export default spec('input-currency', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
-		a.test(`checks foreign currency codes in ${kind} forms`, async a => {
+		a.test(`checks foreign currency codes and symbols in ${kind} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 			form.append(input);
@@ -1230,6 +1230,39 @@ export default spec('input-currency', a => {
 				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
 
+			for (const text of ['₹12500', '€125.00', '125 €', '125 ₽']) {
+				reject(text);
+				accept('$125.00', 125);
+			}
+			accept('¥125', 125);
+			input.hidesymbol = true;
+			await frame();
+			reject('₹12500');
+			input.format = { currency: 'INR' };
+			await frame();
+			accept('₹12500', 12500);
+			input.hidesymbol = false;
+			input.format = { currency: 'USD', currencyDisplay: 'code' };
+			await frame();
+			reject('125 €');
+			input.format = { currency: 'EUR', currencyDisplay: 'code' };
+			await frame();
+			accept('€125.00', 125);
+			accept('125 €', 125);
+			input.format = { currency: 'RUB' };
+			await frame();
+			accept('125 ₽', 125);
+			input.locale = 'fr';
+			input.format = undefined;
+			await frame();
+			reject('125,50 ₹');
+			accept('125,50 €', 125.5);
+			enter(input, '');
+			a.equal(input.value, undefined);
+			a.ok(form.checkValidity());
+
+			input.locale = 'en';
+			await frame();
 			reject('JPY 12500');
 			accept('USD 125.00', 125);
 			reject('12500 jpy');

@@ -116,6 +116,27 @@ function isSingleAmount(text: string, decimalSeparator: string, group?: string) 
 
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
 
+const currencyBySymbol: Record<string, string> = {
+	'؋': 'AFN', '֏': 'AMD', '₼': 'AZN', '৳': 'BDT', '₡': 'CRC',
+	'€': 'EUR', '₾': 'GEL', '₪': 'ILS', '₹': 'INR', '⃀': 'KGS',
+	'៛': 'KHR', '₸': 'KZT', '₭': 'LAK', '₮': 'MNT', '₦': 'NGN',
+	'₱': 'PHP', '₲': 'PYG', '₽': 'RUB', '฿': 'THB', '₺': 'TRY',
+	'₴': 'UAH', '₫': 'VND',
+};
+
+function hasForeignSymbol(text: string, currency: string) {
+	if (!/\p{Sc}/u.test(text)) return false;
+	const amount = /\d(?:[\s\S]*\d)?/.exec(text);
+	if (!amount) return false;
+	const prefix = text.slice(0, amount.index);
+	const suffix = text.slice(amount.index + amount[0].length);
+	for (const symbol of prefix + suffix) {
+		const code = currencyBySymbol[symbol];
+		if (code && code !== currency.toUpperCase()) return true;
+	}
+	return false;
+}
+
 function hasForeignCode(text: string, currency: string) {
 	const prefix = /^[()+−\s-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/u.exec(text)?.[1];
 	const suffix = /(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s-]*$/u.exec(text)?.[1];
@@ -341,7 +362,7 @@ export class InputCurrency extends NumericInput {
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
 							const text = value.replace(/\p{Bidi_Control}/gu, '');
-							if (hasForeignCode(text, currency)) return NaN;
+							if (hasForeignCode(text, currency) || hasForeignSymbol(text, currency)) return NaN;
 							if (hasInteriorMarker(text, markers)) return NaN;
 							const marked = text.replace(markers, '$');
 							if (hasMarkedExpression(marked)) return NaN;
