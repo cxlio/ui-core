@@ -1198,6 +1198,14 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
+					['en', '$125 × 3', '$125', 125],
+					['en', '$125 x 3', '$125', 125],
+					['en', '3 × 1 US dollar', '125 US dollars', 125, 'USD', 'name'],
+					['en', '3xUSD 125', 'USD 125', 125],
+					['en', '125usdX3', 'USD 125', 125],
+					['en', '$125X3', '$125', 125],
+					['en', '$125*3', '$125', 125],
+					['fr', '3 × 125 €', '125 €', 125],
 					['en', 'USD 125 USD 300', 'USD 125', 125],
 					['en', '125 USD 300 USD', '125 USD', 125],
 					['en', 'EUR 125 EUR 300', 'EUR 125', 125, 'EUR'],
@@ -1343,6 +1351,7 @@ export default spec('input-currency', a => {
 				['(1,234.56) USD', -1234.56],
 				['USD 1,234.56', 1234.56],
 				['USD −123', -123],
+				['125 x 3', 1253],
 				['USD -123', -123],
 				['USD 123', 123],
 				['12−3', 123],

@@ -80,12 +80,18 @@ function hasInteriorMarker(value: string, currency: string, markers: Set<string 
 	return false;
 }
 
-function hasMarkedRange(value: string, currency: string, token: string) {
-	if (!/\d[^\d+−/-]*[+−/-]\D*\d/.test(value)
-		&& !/\d\D*\bto\b\D*\d/i.test(value)
-		&& !/\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(value)) return false;
-	return /\p{Sc}/u.test(value) || (token && value.includes(token)) ||
-		value.toUpperCase().includes(currency.toUpperCase());
+function hasMarkedExpression(value: string, currency: string, markers: Set<string | RegExp>) {
+	const hasOperator = /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(value)
+		|| /\d\D*\bto\b\D*\d/i.test(value)
+		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(value);
+	if (!hasOperator && !/x/i.test(value)) return false;
+	let text = value;
+	for (const marker of markers) {
+		if (typeof marker === 'string') text = text.replaceAll(marker, '$');
+	}
+	text = text.toUpperCase().replaceAll(currency.toUpperCase(), '$');
+	if (!/\p{Sc}/u.test(text)) return false;
+	return hasOperator || /\d\D*(?<![\p{L}\p{M}])X(?![\p{L}\p{M}])\D*\d/u.test(text);
 }
 
 function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
@@ -341,7 +347,7 @@ export class InputCurrency extends NumericInput {
 							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
-							if (hasMarkedRange(value, currency, currencyToken)) return NaN;
+							if (hasMarkedExpression(value, currency, markers)) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
 							const parenthesized = value.includes('(');
 							if (hasInteriorMarker(value, currency, markers)) return NaN;
