@@ -40,6 +40,37 @@ function compactPattern(locale: string, currency: string) {
 		: /(?!)/;
 }
 
+function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
+	const markers = new Set<string>();
+	if (token) markers.add(token);
+	if (symbols.resolvedOptions().currencyDisplay === 'name') {
+		for (const amount of [0, 1, 2, 3, 5, 11, 21, 1000000]) {
+			const name = symbols.formatToParts(amount).find(part => part.type === 'currency');
+			if (name) markers.add(name.value);
+		}
+	}
+	return markers;
+}
+
+function hasMultiplePrices(value: string, markers: Set<string>) {
+	if (!/\s/.test(value)) return false;
+	let text = value;
+	for (const marker of markers) text = text.replaceAll(marker, '$');
+	let hasDigits = false;
+	let hasCurrency = false;
+	let foundPrice = false;
+	for (const part of text.split(/\s+/)) {
+		hasDigits ||= /\d/.test(part);
+		hasCurrency ||= /\p{Sc}/u.test(part);
+		if (hasDigits && hasCurrency) {
+			if (foundPrice) return true;
+			foundPrice = true;
+			hasDigits = hasCurrency = false;
+		}
+	}
+	return false;
+}
+
 function normalizeNumber(
 	value: string,
 	decimalSeparator: string,
@@ -135,6 +166,7 @@ export class InputCurrency extends NumericInput {
 				$ => {
 					let locale = content.locale.value;
 					let currencyToken = '';
+					let markers = new Set<string>();
 					let compact: RegExp | undefined;
 					let exponent = 'E';
 					let minusSign = '-';
@@ -146,17 +178,20 @@ export class InputCurrency extends NumericInput {
 						digits.size ? Array.from(text, ch => digits.get(ch) ?? ch).join('') : text;
 					function updateSymbols() {
 						compact = undefined;
-						const parts = new Intl.NumberFormat(locale.localeName, {
+						const symbols = new Intl.NumberFormat(locale.localeName, {
 							numberingSystem: $.format?.numberingSystem,
 							useGrouping: $.format?.useGrouping,
 							style: 'currency',
 							currency: $.format?.currency ?? locale.currencyCode,
 							currencyDisplay: $.format?.currencyDisplay,
-							minimumFractionDigits: 1,
-						}).formatToParts(-9876543210.5);
+							minimumFractionDigits: 0,
+							maximumFractionDigits: 2,
+						});
+						const parts = symbols.formatToParts(-9876543210.5);
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
 						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
+						markers = currencyMarkers(symbols, currencyToken);
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -225,6 +260,7 @@ export class InputCurrency extends NumericInput {
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
 							if (/\d[^\d-]*-\D*\d/.test(value) &&
 								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)))) return NaN;
+							if (hasMultiplePrices(value, markers)) return NaN;
 							value = value.replace(currencyToken, '');
 							if (/\d/.test(value) && /\p{L}/u.test(value)) {
 								compact ??= compactPattern(

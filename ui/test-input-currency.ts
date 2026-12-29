@@ -105,6 +105,12 @@ export default spec('input-currency', a => {
 			input.format = { currency: 'EUR', currencyDisplay };
 			await frame();
 			const display = new Intl.NumberFormat('fr-FR', { ...input.format, style: 'currency' });
+			if (currencyDisplay === 'name') {
+				enter(input, '1 euro 300 euros');
+				a.ok(Number.isNaN(input.value));
+			}
+			enter(input, display.format(125) + ' ' + display.format(300));
+			a.ok(Number.isNaN(input.value));
 			enter(input, display.format(1234.56));
 			a.equal(input.value, 1234.56);
 		}
@@ -871,6 +877,7 @@ export default spec('input-currency', a => {
 		['en', '$1,234.567', 1234.57],
 		['fr', '-1\u202f234,56\u00a0€', -1234.56],
 		['fr', '1.234,56 €', 1234.56],
+		['fr', '125\u202f300 €', 125300],
 		['fr', '0,00 €', 0],
 	] as const) {
 		a.test(`parses ${locale} currency ${text}`, async a => {
@@ -1175,6 +1182,9 @@ export default spec('input-currency', a => {
 					['de', '100 € - 200 €', '200 €', 200],
 					['en', '$100 – $200', '$200', 200],
 					['de', '100–200 €', '200 €', 200],
+					['en', '$125 $300', '$125', 125],
+					['en', '$125.00 $300.00', '$125.00', 125],
+					['fr', '125 € 300 €', '125 €', 125],
 					['en', '$125\t$300', '\t$125\t', 125],
 					['en', '$125.00\t$300.00', '\t$125.00\t', 125],
 					['fr', '125 €\t300 €', '\t125 €\t', 125],
