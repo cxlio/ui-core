@@ -1286,6 +1286,10 @@ export default spec('input-currency', a => {
 				reject('CA$125.00');
 				reject('A$125.00');
 				reject('125.00 CA$');
+				reject('AU$125.00');
+				reject('125.00 AU$');
+				reject('CN¥125.00');
+				reject('125.00 CN¥');
 				accept('$125.00', 125);
 				input.format = { currency: 'CAD', currencyDisplay };
 				await frame();
@@ -1293,6 +1297,10 @@ export default spec('input-currency', a => {
 				input.format = { currency: 'AUD', currencyDisplay };
 				await frame();
 				accept('A$125.00', 125);
+				accept('AU$125.00', 125);
+				input.format = { currency: 'CNY', currencyDisplay };
+				await frame();
+				accept('CN¥125.00', 125);
 			}
 			input.format = undefined;
 			await frame();
@@ -1301,6 +1309,8 @@ export default spec('input-currency', a => {
 			await frame();
 			reject('(CA$125.00)');
 			reject('-A$125.00');
+			reject('(CN¥125.00)');
+			reject('-AU$125.00');
 			enter(input, '');
 			a.equal(input.value, undefined);
 			a.ok(form.checkValidity());

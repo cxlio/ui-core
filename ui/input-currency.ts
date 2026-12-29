@@ -159,7 +159,8 @@ function currencyNames(locale: string) {
 }
 
 const currencyBySymbol: Record<string, string> = {
-	'A$': 'AUD', 'CA$': 'CAD', 'EC$': 'XCD', 'HK$': 'HKD', 'MX$': 'MXN',
+	'A$': 'AUD', 'AU$': 'AUD', 'CA$': 'CAD', 'CN¥': 'CNY',
+	'EC$': 'XCD', 'HK$': 'HKD', 'MX$': 'MXN',
 	'NT$': 'TWD', 'NZ$': 'NZD', 'R$': 'BRL', 'US$': 'USD',
 	'؋': 'AFN', '֏': 'AMD', '₼': 'AZN', '৳': 'BDT', '₡': 'CRC',
 	'€': 'EUR', '₾': 'GEL', '₪': 'ILS', '₹': 'INR', '⃀': 'KGS',
@@ -178,7 +179,7 @@ function hasForeignMarker(text: string, locale: string, currency: string, decima
 	if (suffix.startsWith(decimal)) suffix = suffix.slice(decimal.length);
 	const active = currency.toUpperCase();
 	for (const side of [prefix, suffix]) {
-		for (const symbol of side.match(/(?<![\p{L}\p{M}_])[A-Z]{1,2}\$|\p{Sc}/gu) ?? []) {
+		for (const symbol of side.match(/(?<![\p{L}\p{M}_])(?:[A-Z]{1,2}\$|CN¥)|\p{Sc}/gu) ?? []) {
 			const code = currencyBySymbol[symbol];
 			if (code && code !== active) return true;
 		}
