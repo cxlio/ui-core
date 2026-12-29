@@ -1180,6 +1180,30 @@ export default spec('input-currency', a => {
 		a.equal(input.value, 125);
 	});
 
+	['type', 'paste'].forEach(mode => {
+		a.testElement(`rejects billed hours in standalone inputs on ${mode}`, async a => {
+			for (const amount of ['$125', 'USD 125', '125 US dollars']) {
+				const input = create(InputCurrency, { locale: 'en' });
+				a.dom.append(input);
+				await frame();
+				input.focus();
+				const value = amount + ' (3 hours)';
+				if (mode === 'type') {
+					await a.action({ type: 'type', element: input.inputEl, value });
+				} else {
+					input.inputEl.value = value;
+					input.inputEl.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+				}
+				a.ok(Number.isNaN(input.value));
+				a.ok(input.invalid);
+				a.equal(input.inputEl.value, value);
+				enter(input, amount);
+				a.ok(!input.invalid);
+				a.equal(input.value, 125);
+			}
+		});
+	});
+
 	a.testElement('accepts keyboard entry and commits on Tab', async a => {
 		const input = create(InputCurrency, { locale: 'en' });
 		a.dom.append(input);
@@ -1620,6 +1644,12 @@ export default spec('input-currency', a => {
 					['en', '$125 1 item', '$125', 125],
 					['en', '$125 1 UNIT', '$125', 125],
 					['en', 'Total: $125 (Qty. 3)', '$125', 125],
+					['en', '$125 (3 hours)', '$125', 125],
+					['en', 'Labor: $125 (3 hrs)', '$125', 125],
+					['en', 'USD 125 (2.5 hours)', '$125', 125],
+					['en', '$125 (1 hour)', '$125', 125],
+					['en', '$125 (1 HR)', '$125', 125],
+					['en', '$125 (3 pcs)', '$125', 125],
 					['en', 'Total: $125 (3 pcs)', '$125', 125],
 					['en', 'QTY. 3 125 USD', '125 USD', 125, 'USD', 'code'],
 					['en', '(3 PCS) 125 US dollars', '125 US dollars', 125, 'USD', 'name'],
@@ -1796,6 +1826,8 @@ export default spec('input-currency', a => {
 				['125 x 3', 1253],
 				['125 quantity 3', 1253],
 				['125 (3 items)', 1253],
+				['125 (3 hours)', 1253],
+				['($125)', -125],
 				['125 (3 pcs)', 1253],
 				['125 (Qty. 3)', 125.3],
 				['$125 per piece', 125],
