@@ -1,6 +1,6 @@
 import { Component, Slot, component } from './component.js';
 import { displayContents } from './theme.js';
-import { isNativeFormAction } from './form-action.js';
+import { nativeFormActionOwner } from './form-action.js';
 import { Observable } from './rx.js';
 import { onAction } from './dom.js';
 import { findForm } from './form-submit.js';
@@ -91,8 +91,8 @@ component(FormReset, {
 				if (ev.defaultPrevented) return;
 				const form = findForm($);
 				const { target } = ev;
+				if (nativeFormActionOwner(target, 'reset')) return;
 				if (form instanceof HTMLFormElement && target instanceof Element) {
-					if (isNativeFormAction(target, form, 'reset')) return;
 					const button = target.closest('button');
 					if (
 						button?.form === form &&

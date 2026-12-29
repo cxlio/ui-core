@@ -1,7 +1,24 @@
 import { spec } from '@cxl/spec';
+import { isNativeFormAction } from './form-action.js';
 import { Button, Form, FormSubmit, InputText, create } from './index.js';
 
 export default spec('form-submit', a => {
+	a.testElement('native action matching checks both owner and type', a => {
+		const form = document.createElement('form');
+		const owner = document.createElement('form');
+		const button = document.createElement('button');
+		form.append(button);
+		a.dom.append(form, owner);
+		a.equal(isNativeFormAction(button, form, 'submit'), true);
+		owner.id = 'action-owner';
+		button.setAttribute('form', owner.id);
+		a.equal(isNativeFormAction(button, form, 'submit'), false);
+		a.equal(isNativeFormAction(button, owner, 'submit'), true);
+		a.equal(isNativeFormAction(button, owner, 'reset'), false);
+		button.type = 'reset';
+		a.equal(isNativeFormAction(button, owner, 'reset'), true);
+	});
+
 	for (const invalid of [false, true]) {
 		const state = invalid ? 'invalid' : 'valid';
 		a.testElement(`activation in ${state} c-form`, async a => {
@@ -156,6 +173,51 @@ export default spec('form-submit', a => {
 
 	for (const native of [false, true]) {
 		const kind = native ? 'native' : 'custom';
+		a.testElement(`explicit submit owner inside a ${kind} form`, a => {
+			const form = native ? document.createElement('form') : new Form();
+			const owner = document.createElement('form');
+			owner.id = `submit-owner-${kind}`;
+			const field = new InputText();
+			const wrapper = new FormSubmit();
+			const button = document.createElement('button');
+			const span = document.createElement('span');
+			const label = document.createElement('label');
+			const input = document.createElement('input');
+			button.type = input.type = 'submit';
+			for (const control of [button, input]) control.setAttribute('form', owner.id);
+			button.append(span);
+			label.append(input);
+			wrapper.append(button, label);
+			form.append(field, wrapper);
+			a.dom.append(form, owner);
+			field.value = 'edited';
+			let attempts = 0;
+			let focuses = 0;
+			field.addEventListener('focus', () => focuses++);
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				attempts++;
+			}, true);
+			const deliveries: (HTMLElement | null)[] = [];
+			owner.addEventListener('submit', ev => {
+				ev.preventDefault();
+				deliveries.push(ev.submitter);
+			});
+
+			for (const target of [button, span, label, input]) {
+				if (target === span) field.setCustomValidity('Invalid');
+				if (target === input) input.type = 'image';
+				target.click();
+				a.equal(attempts, 0);
+				a.equal(field.value, 'edited');
+				a.equal(field.touched, false);
+				a.equal(focuses, 0);
+				a.equal(deliveries.length, 1);
+				const expected = target === label || target === input ? input : button;
+				a.equal(deliveries.pop(), expected);
+			}
+		});
+
 		a.testElement(`canceled button click skips validation in a ${kind} form`, a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputText, { value: 'initial', rules: 'required' });

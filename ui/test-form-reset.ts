@@ -11,6 +11,49 @@ export default spec('form-reset', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
+		a.testElement(`explicit reset owner inside a ${kind} form`, a => {
+			const form = native ? document.createElement('form') : new Form();
+			const owner = document.createElement('form');
+			owner.id = `reset-owner-${kind}`;
+			const field = create(InputText, { value: 'initial' });
+			const wrapper = new FormReset();
+			const button = document.createElement('button');
+			const span = document.createElement('span');
+			const label = document.createElement('label');
+			const input = document.createElement('input');
+			button.type = input.type = 'reset';
+			for (const control of [button, input]) control.setAttribute('form', owner.id);
+			button.append(span);
+			label.append(input);
+			wrapper.append(button, label);
+			form.append(field, wrapper);
+			a.dom.append(form, owner);
+			const edit = document.createElement('input');
+			edit.defaultValue = 'initial';
+			owner.append(edit);
+			field.value = 'changed';
+			field.touched = true;
+			let attempts = 0;
+			let resets = 0;
+			form.addEventListener('reset', () => attempts++);
+			owner.addEventListener('reset', ev => {
+				if (++resets === 1) ev.preventDefault();
+			});
+
+			for (const target of [button, span, label]) {
+				edit.value = 'changed';
+				resets = 0;
+				for (const count of [1, 2]) {
+					target.click();
+					a.equal(attempts, 0);
+					a.equal(field.value, 'changed');
+					a.equal(field.touched, true);
+					a.equal(resets, count);
+					a.equal(edit.value, count === 1 ? 'changed' : 'initial');
+				}
+			}
+		});
+
 		a.testElement(`canceled button click preserves edits in a ${kind} form`, a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputText, { value: 'initial' });

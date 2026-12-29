@@ -1,6 +1,6 @@
 import { Component, Slot, component } from './component.js';
 import { displayContents } from './theme.js';
-import { isNativeFormAction } from './form-action.js';
+import { nativeFormActionOwner } from './form-action.js';
 import { onAction } from './dom.js';
 import { Input } from './input.js';
 import { EMPTY, defer, merge } from './rx.js';
@@ -61,6 +61,8 @@ component(FormSubmit, {
 					? merge(
 							onAction($).tap(({ target, defaultPrevented }) => {
 								if (defaultPrevented) return;
+								const owner = nativeFormActionOwner(target, 'submit');
+								if (owner && owner !== form) return;
 								if (form instanceof HTMLFormElement) {
 									let focus: Input | undefined;
 									for (const el of form.elements)
@@ -70,7 +72,7 @@ component(FormSubmit, {
 										}
 									focus?.focus();
 
-									if (isNativeFormAction(target, form, 'submit')) return;
+									if (owner) return;
 								}
 
 								form.requestSubmit();
