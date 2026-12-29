@@ -190,7 +190,7 @@ function getField(name: string, p: JsonSchema, required = false) {
 			rules.push(stringLength('minlength', p.minLength));
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
-		if ((p.type === 'number' || p.type === 'integer') && !p.enum) {
+		if (p.type === 'number' || p.type === 'integer') {
 			if (p.type === 'integer')
 				rules.push(value => ({
 					key: 'integer',
@@ -205,7 +205,7 @@ function getField(name: string, p: JsonSchema, required = false) {
 				rules.push(multipleOf(step));
 		}
 		if (required) rules.push(validation.required);
-		if (p.default) input.value = p.default;
+		if (p.default && !p.enum) input.value = p.default;
 
 		if (rules.length) input.rules = rules;
 

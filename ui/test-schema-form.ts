@@ -83,6 +83,61 @@ export default spec('schema-form', a => {
 		a.equal(form.checkValidity(), false);
 	});
 
+	for (const type of ['integer', 'number'] as const) {
+		a.test(`${type} enum validates selections before submission`, async (a: TestApi) => {
+			const required = type === 'integer';
+			const qty = {
+				type,
+				enum: [0, 0.3, 0.31, 4, 5],
+				multipleOf: 0.1,
+				exclusiveMinimum: 0,
+				exclusiveMaximum: 5,
+			};
+			const form = required
+				? await generateForm({ required: ['qty'], properties: { qty } })
+				: await mountSchema(a, JSON.stringify({ properties: { qty } }));
+			if (required) a.dom.append(form);
+			const select = form.getElementByName('qty');
+			a.assert(select instanceof Select);
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+			a.equal(form.checkValidity(), !required);
+			for (const value of [0, 0.31, 5, 0.3, 4]) {
+				select.value = value;
+				const valid = value === 4 || (value === 0.3 && type === 'number');
+				a.equal(form.checkValidity(), valid);
+				form.submit();
+				a.equal(submitted.length, valid ? 1 : 0);
+				if (valid) a.equal(submitted.pop(), value);
+			}
+		});
+	}
+
+	a.test('numeric enum validates its selected default and reset', async (a: TestApi) => {
+		const form = await mountSchema(a, {
+			definitions: {
+				qty: { type: 'number', enum: [4, 5], default: 5, exclusiveMaximum: 5 },
+			},
+			properties: { qty: { $ref: '#/definitions/qty' } },
+		});
+		const select = form.getElementByName('qty');
+		a.assert(select instanceof Select);
+		const submitted: unknown[] = [];
+		form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+		a.equal(select.value, 5);
+		a.equal(form.checkValidity(), false);
+		form.submit();
+		a.equal(submitted.length, 0);
+		select.value = 4;
+		form.submit();
+		a.equal(submitted.pop(), 4);
+		form.reset();
+		a.equal(select.value, 5);
+		a.equal(form.checkValidity(), false);
+	});
+
 	a.test('an empty required list leaves fields optional', async (a: TestApi) => {
 		const form = await generateForm({
 			required: [],
