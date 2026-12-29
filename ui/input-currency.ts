@@ -44,7 +44,6 @@ function compactPattern(locale: string, currency: string) {
 function currencyMarkers(symbols: Intl.NumberFormat) {
 	const { locale, currency, currencyDisplay } = symbols.resolvedOptions();
 	const markers = new Set<string>();
-	let prefixSymbol = '';
 	for (const display of ['symbol', 'narrowSymbol', 'name'] as const) {
 		const formatter = display === currencyDisplay ? symbols : new Intl.NumberFormat(locale, {
 			style: 'currency', currency, currencyDisplay: display,
@@ -54,7 +53,6 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 			const marker = formatter.formatToParts(amount).find(part => part.type === 'currency')
 				?.value.replace(/\p{Bidi_Control}/gu, '');
 			if (!marker) continue;
-			if (display === 'symbol' && (currencyDisplay === 'code' || currencyDisplay === 'name')) prefixSymbol = marker;
 			markers.add(marker);
 		}
 	}
@@ -64,7 +62,7 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 		const end = /[\p{L}\p{M}]$/u.test(marker) ? '(?:(?![\\p{L}\\p{M}])|(?=x[^\\p{L}\\p{M}]))' : '';
 		return start + marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + end;
 	});
-	return { pattern: new RegExp(alternatives.join('|'), 'giu'), prefixSymbol };
+	return new RegExp(alternatives.join('|'), 'giu');
 }
 
 function hasInteriorMarker(value: string, markers: RegExp) {
@@ -260,7 +258,6 @@ export class InputCurrency extends NumericInput {
 				$ => {
 					let locale = content.locale.value;
 					let currencyToken = '';
-					let prefixSymbol = '';
 					let markers: RegExp;
 					let compact: RegExp | undefined;
 					let exponent = 'E';
@@ -286,7 +283,7 @@ export class InputCurrency extends NumericInput {
 						decimal = parts.find(part => part.type === 'decimal')?.value ?? locale.decimalSeparator;
 						group = parts.find(part => part.type === 'group')?.value;
 						currencyToken = parts.find(part => part.type === 'currency')?.value ?? '';
-						({ pattern: markers, prefixSymbol } = currencyMarkers(symbols));
+						markers = currencyMarkers(symbols);
 						minusSign = parts.find(part => part.type === 'minusSign')?.value ?? '-';
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
@@ -367,17 +364,17 @@ export class InputCurrency extends NumericInput {
 							const marked = text.replace(markers, '$');
 							if (hasMarkedExpression(marked)) return NaN;
 							if (hasMultiplePrices(marked)) return NaN;
+							const sign = text.indexOf('−');
+							if (sign > 0) {
+								const prefix = text.slice(0, sign).trim();
+								if (prefix.match(markers)?.[0] === prefix)
+									value = value.replace('−', '-');
+							}
 							const parenthesized = value.includes('(');
 							const unmarked = value.replace(currencyToken, '');
 							if (hasCompactMarker(unmarked, currency)) return NaN;
 							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
 							if (!codedAccounting) value = unmarked;
-							const sign = prefixSymbol ? value.indexOf('−') : -1;
-							if (sign > 0) {
-								const prefix = value.slice(0, sign).replace(/\p{Bidi_Control}/gu, '').trim();
-								if (prefix === prefixSymbol)
-									value = value.replace('−', '-');
-							}
 							const number = normalizeNumber(
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
 								value.includes(decimal) || locale.decimalSeparator === activeGroup()

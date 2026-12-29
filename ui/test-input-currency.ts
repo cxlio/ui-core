@@ -1419,7 +1419,7 @@ export default spec('input-currency', a => {
 			}
 		});
 
-		a.testElement(`parses pasted USD signs in ${kind} forms`, async a => {
+		a.testElement(`parses pasted currency signs in ${kind} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 			form.append(input);
@@ -1480,6 +1480,14 @@ export default spec('input-currency', a => {
 					['$100', 100],
 					['12−3', 123],
 				] as const) checkPaste(text, amount);
+			}
+
+			for (const currencyDisplay of ['symbol', 'narrowSymbol', 'code', 'name'] as const) {
+				input.format = { currency: 'CAD', currencyDisplay };
+				await frame();
+				checkPaste('$−100', -100);
+				checkPaste('CA$−100', -100);
+				checkPaste('12−3', 123);
 			}
 
 			for (const useGrouping of [true, false]) {
