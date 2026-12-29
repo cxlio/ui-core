@@ -209,6 +209,12 @@ function getField(name: string, p: JsonSchema, required = false) {
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
 		if (p.type === 'number' || p.type === 'integer') {
+			const expected = p.const;
+			if (typeof expected === 'number')
+				rules.push(value => ({
+					key: 'const',
+					valid: validation.empty(value) || value === expected,
+				}));
 			if (p.type === 'integer')
 				rules.push(value => ({
 					key: 'integer',

@@ -150,6 +150,51 @@ export default spec('schema-form', a => {
 		a.equal(form.checkValidity(), true);
 	});
 
+	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
+		for (const qty of [
+			{ type: 'integer' as const, const: 1 },
+			{ type: 'number' as const, const: 0 },
+			{ type: 'number' as const, const: 1.5, enum: [1.5, 2], default: 2 },
+		]) {
+			a.test(`${mode} validates numeric const ${qty.const}`, async (a: TestApi) => {
+				const required = qty.type === 'integer';
+				const schema = { required: required ? ['qty'] : [], properties: { qty } };
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const control = form.getElementByName('qty');
+				a.assert(control instanceof InputNumber || control instanceof Select);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+				if (control instanceof InputNumber) {
+					a.equal(control.inputEl.value, '');
+					a.equal(form.checkValidity(), !required);
+					control.value = required ? 2 : 0.5;
+				} else a.equal(control.value, 2);
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submitted.length, 0);
+
+				control.value = qty.const;
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted.pop(), qty.const);
+
+				if (control instanceof Select) {
+					form.reset();
+					a.equal(control.value, 2);
+					a.equal(form.checkValidity(), false);
+					form.submit();
+					a.equal(submitted.length, 0);
+				}
+			});
+		}
+
+	}
+
 	for (const mode of ['generateForm', 'JSON schema input']) {
 		a.test(`${mode} validates untyped string enums with Unicode patterns`, async (a: TestApi) => {
 			const schema = {
