@@ -92,7 +92,13 @@ async function resolveReference({
 	baseHref?: string;
 	references: References;
 }): Promise<Definition> {
-	const url = new URL(href, baseHref);
+	let url: URL;
+	try {
+		url = new URL(href, baseHref);
+	} catch {
+		return true;
+	}
+
 	// Normalize trailing #
 	if (url.hash === '' || url.hash === '#') url.hash = '';
 	href = url.href;

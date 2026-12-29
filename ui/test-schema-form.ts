@@ -50,8 +50,8 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 }
 
 function pointerTests(a: TestApi, mode: string) {
-	for (const $ref of ['#/definitions/qty', '#%2Fdefinitions%2Fqty']) {
-		a.test(`${mode} validates required pointer ${$ref}`, async (a: TestApi) => {
+	function checkQuantity(name: string, schema: JsonSchema) {
+		a.test(`${mode} ${name}`, async (a: TestApi) => {
 			const original = window.fetch;
 			let requests = 0;
 			try {
@@ -59,17 +59,7 @@ function pointerTests(a: TestApi, mode: string) {
 					requests++;
 					return new Response(null, { status: 404 });
 				};
-				const form = await mountForm(a, mode, {
-					required: ['qty', 'note'],
-					definitions: {
-						qty: { type: 'integer', minimum: 1 },
-						'a%2Fb': { type: 'string' },
-					},
-					properties: {
-						qty: { $ref },
-						note: { $ref: '#/definitions/a%252Fb' },
-					},
-				});
+				const form = await mountForm(a, mode, schema);
 				a.equal(requests, 0);
 				const qty = form.getElementByName('qty');
 				const note = form.getElementByName('note');
@@ -89,6 +79,30 @@ function pointerTests(a: TestApi, mode: string) {
 			}
 		});
 	}
+
+	for (const $ref of ['#/definitions/qty', '#%2Fdefinitions%2Fqty']) {
+		checkQuantity(`validates required pointer ${$ref}`, {
+			required: ['qty', 'note'],
+			definitions: {
+				qty: { type: 'integer', minimum: 1 },
+				'a%2Fb': { type: 'string' },
+			},
+			properties: {
+				qty: { $ref },
+				note: { $ref: '#/definitions/a%252Fb' },
+			},
+		});
+	}
+
+	checkQuantity('skips only an invalid reference URL', {
+		required: ['qty'],
+		definitions: { qty: { type: 'integer', minimum: 1 } },
+		properties: {
+			note: { type: 'string' },
+			broken: { $ref: 'http://[' },
+			qty: { $ref: '#/definitions/qty' },
+		},
+	});
 
 	a.test(`${mode} skips only malformed pointer fragments`, async (a: TestApi) => {
 		const form = await mountForm(a, mode, {
