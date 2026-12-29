@@ -1268,6 +1268,8 @@ export default spec('input-currency', a => {
 			function accept(text: string, expected: number) {
 				input.focus();
 				enter(input, text);
+				a.equal(input.value, expected);
+				a.ok(form.checkValidity());
 				input.inputEl.blur();
 				a.ok(!input.invalid);
 				a.ok(form.checkValidity());
@@ -1350,6 +1352,15 @@ export default spec('input-currency', a => {
 				reject(text);
 				accept('Total: USD 125.00', 125);
 			}
+			reject('Total (M): USD (12)');
+			reject('Total: JPY (12,500)');
+			accept('Total: USD (12,500)', -12500);
+			reject('Total: (jpy 12,500)');
+			accept('Total: (usd 12,500) ', -12500);
+			reject('Total: (12,500) JPY');
+			accept('Total: (12,500) USD', -12500);
+			reject('Total: (12,500 JPY)');
+			accept('Total: (12,500 USD)', -12500);
 			accept('Total: 125.00', 125);
 			accept('Total: JPY saved 125', 125);
 			reject('JPY 12500');
