@@ -54,7 +54,12 @@ function loadDefinitions(
 ) {
 	for (const d of Object.values(defs)) {
 		if (d && d !== true && d.$id) {
-			const full = schemaURL(d.$id, baseUrl).href;
+			let full: string;
+			try {
+				full = schemaURL(d.$id, baseUrl).href;
+			} catch {
+				continue;
+			}
 			references[full] ??= d;
 		}
 	}

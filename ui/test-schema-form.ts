@@ -85,17 +85,18 @@ function sharedIdTests(a: TestApi, key: string) {
 }
 
 function localReferenceTests(a: TestApi, mode: string) {
-	function checkQuantity(name: string, schema: JsonSchema) {
+	function checkQuantity(name: string, schema: JsonSchema, remote?: JsonSchema) {
 		a.test(`${mode} ${name}`, async (a: TestApi) => {
 			const original = window.fetch;
 			let requests = 0;
 			try {
 				window.fetch = async () => {
 					requests++;
+					if (remote) return Response.json(remote);
 					return new Response(null, { status: 404 });
 				};
 				const form = await mountForm(a, mode, schema);
-				a.equal(requests, 0);
+				a.equal(requests, remote ? 1 : 0);
 				const qty = form.getElementByName('qty');
 				const note = form.getElementByName('note');
 				a.assert(qty instanceof InputNumber);
@@ -118,6 +119,30 @@ function localReferenceTests(a: TestApi, mode: string) {
 	}
 
 	for (const key of ['definitions', '$defs']) {
+		checkQuantity(`skips an invalid unused ${key} ID`, {
+			$id: 'https://example.org/root',
+			[key]: {
+				unused: { $id: 'https://[' },
+				qty: { $id: 'quantity', type: 'integer', minimum: 1 },
+			},
+			required: ['qty'],
+			properties: { qty: { $ref: 'quantity' }, note: { type: 'string' } },
+		});
+		checkQuantity(`skips an invalid fetched ${key} ID`, {
+			$id: 'https://example.org/root',
+			required: ['qty'],
+			properties: { qty: { $ref: 'remote#quantity' }, note: { type: 'string' } },
+		}, {
+			[key]: {
+				unused: { $id: 'https://[' },
+				qty: { $id: '#quantity', type: 'integer', minimum: 1 },
+			},
+		});
+		checkQuantity(`resolves a pointer to an invalid ${key} ID`, {
+			[key]: { qty: { $id: 'https://[', type: 'integer', minimum: 1 } },
+			required: ['qty'],
+			properties: { qty: { $ref: `#/${key}/qty` }, note: { type: 'string' } },
+		});
 		for (const $ref of ['quantity', 'quantity#']) {
 			checkQuantity(`resolves ${key} ID quantity# via ${$ref}`, {
 				$id: 'https://example.org/root',
