@@ -627,6 +627,52 @@ export default spec('input-currency', a => {
 			}
 		});
 
+		a.testElement(`keeps pasted euro credits negative in Dutch forms (native: ${native})`, async a => {
+			const previous = content.registeredLocales.nl;
+			content.register({
+				...content.locale.value,
+				name: 'nl' as LocaleName,
+				localeName: 'nl-NL',
+				decimalSeparator: ',',
+				currencyCode: 'EUR',
+			});
+			try {
+				const form = native ? document.createElement('form') : new Form();
+				const input = create(InputCurrency, { locale: 'nl', name: 'amount' });
+				form.append(input);
+				a.dom.append(form);
+				for (const currencyDisplay of ['symbol', 'code', 'name'] as const) {
+					const formatter = new Intl.NumberFormat('nl-NL', {
+						style: 'currency', currency: 'EUR', currencyDisplay,
+					});
+					input.format = { currencyDisplay };
+					await frame();
+					input.focus();
+					enter(input, '€100-200');
+					a.ok(Number.isNaN(input.value));
+					for (const [text, amount] of [
+						['€\u00a0123,45-', -123.45],
+						['€\u00a0123,45', 123.45],
+						[formatter.format(-123.45), -123.45],
+						['123,45-', 123.45],
+					] as const) {
+						input.focus();
+						enter(input, text);
+						a.equal(input.value, amount);
+						a.equal(input.inputEl.value, text);
+						input.inputEl.blur();
+						a.equal(input.value, amount);
+						a.equal(input.inputEl.value, formatter.format(amount));
+						if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+						else a.equal(new FormData(form).get('amount'), String(amount));
+					}
+				}
+			} finally {
+				if (previous) content.register(previous);
+				else delete content.registeredLocales.nl;
+			}
+		});
+
 		a.testElement(`preserves trailing minus signs in ${native ? 'native' : 'custom'} forms`, async a => {
 			const previous = content.registeredLocales.fy;
 			const NumberFormat = Intl.NumberFormat;

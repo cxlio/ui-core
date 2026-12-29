@@ -306,6 +306,7 @@ export class InputCurrency extends NumericInput {
 					let exponent = 'E';
 					let minusSign = '-';
 					let trailingMinus = false;
+					let leadingMinus = false;
 					let decimal = locale.decimalSeparator;
 					let group: string | undefined;
 					const digits = new Map<string, string>();
@@ -331,8 +332,10 @@ export class InputCurrency extends NumericInput {
 						const signParts = $.format?.currencySign || $.format?.signDisplay
 							? format(-1, 'standard')
 							: parts;
-						trailingMinus = signParts.findIndex(part => part.type === 'minusSign')
-							> signParts.findIndex(part => part.type === 'integer');
+						const minus = signParts.findIndex(part => part.type === 'minusSign');
+						const integerIndex = signParts.findIndex(part => part.type === 'integer');
+						trailingMinus = minus > integerIndex;
+						leadingMinus = minus >= 0 && minus < integerIndex;
 						const integer = parts
 							.filter(part => part.type === 'integer')
 							.map(part => part.value)
@@ -354,6 +357,14 @@ export class InputCurrency extends NumericInput {
 							notation,
 							style: 'currency',
 						}).formatToParts(number);
+
+					function acceptsTrailingMinus(text: string, separator: string) {
+						if (trailingMinus) return true;
+						if (!leadingMinus || !text.trimEnd().endsWith('-')) return false;
+						const symbol = text.match(markers)?.[0];
+						return !!symbol && /\p{Sc}/u.test(symbol)
+							&& isSingleAmount(text.replace(symbol, ''), separator, group);
+					}
 
 					function hasCompactMarker(text: string, currency: string) {
 						if (!/\d/.test(text) || !/\p{L}/u.test(text)) return false;
@@ -426,7 +437,7 @@ export class InputCurrency extends NumericInput {
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
 								separator,
 								minusSign,
-								trailingMinus,
+								acceptsTrailingMinus(text, separator),
 								currency,
 								group,
 							);
