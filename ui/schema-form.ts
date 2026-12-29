@@ -217,8 +217,10 @@ function addSchemaRules(rules: validation.Validator[], p: JsonSchema) {
 			: rule;
 	}
 
-	if (p.maximum !== undefined) rules.push(numeric(validation.max(p.maximum)));
-	if (p.minimum !== undefined) rules.push(numeric(validation.min(p.minimum)));
+	if (p.type !== 'string') {
+		if (p.maximum !== undefined) rules.push(numeric(validation.max(p.maximum)));
+		if (p.minimum !== undefined) rules.push(numeric(validation.min(p.minimum)));
+	}
 	addValueRules(rules, p);
 	if (untypedEnum || p.type === 'number' || p.type === 'integer') {
 		if (p.type === 'integer')

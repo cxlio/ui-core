@@ -447,6 +447,49 @@ export default spec('schema-form', a => {
 			}
 		});
 
+		[undefined, ['A', 'ABC', '01', '99']].forEach(options => {
+			a.test(`${mode} numeric bounds ignore string ${options ? 'select' : 'input'}`, async (a: TestApi) => {
+				const bounds = { minimum: 2, maximum: 6 };
+				const schema = {
+					required: ['code', 'qty'],
+					properties: {
+						code: { type: 'string' as const, enum: options, minLength: 2, ...bounds },
+						qty: { type: 'number' as const, ...bounds },
+					},
+				};
+				const form = mode === 'generateForm'
+					? await generateForm(schema)
+					: await mountSchema(a, JSON.stringify(schema));
+				if (mode === 'generateForm') a.dom.append(form);
+				const code = form.getElementByName('code');
+				const qty = form.getElementByName('qty');
+				a.assert(code instanceof InputText || code instanceof Select);
+				a.assert(qty instanceof InputNumber);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().code));
+				const attempt = (valid: boolean) => {
+					a.equal(form.checkValidity(), valid);
+					form.submit();
+					a.equal(submitted.length, Number(valid));
+					if (valid) a.equal(submitted.pop(), code.value);
+				};
+
+				qty.value = 2;
+				attempt(false);
+				code.value = 'A';
+				attempt(false);
+				for (const value of ['ABC', '01', '99']) {
+					code.value = value;
+					a.equal(code.value, value);
+					attempt(true);
+				}
+				for (const value of [1, 7, 6]) {
+					qty.value = value;
+					attempt(value === 6);
+				}
+			});
+		});
+
 		for (const [constraints, invalid, valid, optional = false] of [
 			[{ maxLength: 1 }, '😀a', '😀'],
 			[{ minLength: 2 }, '😀', '😀a'],
