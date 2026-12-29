@@ -1278,6 +1278,8 @@ export default spec('input-currency', a => {
 				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
 
+			accept('$99 every month', 99);
+			accept('$1,234.56', 1234.56);
 			for (const text of ['₹12500', '€125.00', '125 €', '125 ₽']) {
 				reject(text);
 				accept('$125.00', 125);
@@ -1404,6 +1406,8 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
+					['en', '$99 every 12 months', '$99.00', 99],
+					['en', 'USD 99 EVERY 12 months', '$99.00', 99],
 					['en', '$99 for 12 months', '$99.00', 99],
 					['en', '$20 per 5 users', '$99.00', 99],
 					['en', 'USD 99 for 12 months', '$99.00', 99],

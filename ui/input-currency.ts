@@ -89,7 +89,7 @@ function hasMarkedExpression(text: string) {
 	if (quantity && /\d/.test(text.replace(quantity[0], ''))) return true;
 	return /\d[^\d+−/×*-]*[+−/×*-]\D*\d/.test(text)
 		|| /\d\D*\bto\b\D*\d/i.test(text)
-		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis|for|per)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(text)
+		|| /\d\D*(?<![\p{L}\p{M}\p{N}_])(?:à|bis|every|for|per)(?![\p{L}\p{M}\p{N}_])\D*\d/iu.test(text)
 		|| /\d\D*(?<![\p{L}\p{M}])x(?![\p{L}\p{M}])\D*\d/iu.test(text);
 }
 
