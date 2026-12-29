@@ -1,4 +1,4 @@
-import { appliedLoads } from './form-load.js';
+import { appliedLoads, booleanCheckboxes } from './form-load.js';
 import { component, Component, Slot } from './component.js';
 import { nodeSort, on, onKeypress, trigger } from './dom.js';
 
@@ -255,6 +255,10 @@ export class Form extends Component {
 		for (const el of this.elements) {
 			const name = el.name;
 			if (!name || el.disabled || el.matches(':disabled')) continue;
+			if (booleanCheckboxes.has(el)) {
+				result[name] = el.checked;
+				continue;
+			}
 			if (el.checked === false) {
 				if (!Object.hasOwn(result, name)) result[name] = undefined;
 				continue;

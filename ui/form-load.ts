@@ -13,3 +13,4 @@ interface AppliedLoad {
 }
 
 export const appliedLoads = new WeakMap<Input, AppliedLoad>();
+export const booleanCheckboxes = new WeakSet<Input>();

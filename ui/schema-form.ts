@@ -2,6 +2,7 @@ import { Component, attribute, component, get, tsx } from './component.js';
 import { fromAsync, of } from './rx.js';
 import { renderIf } from './render.js';
 import { displayContents } from './theme.js';
+import { booleanCheckboxes } from './form-load.js';
 import { Form } from './form.js';
 import { Field } from './field.js';
 import { Label } from './label.js';
@@ -128,7 +129,15 @@ function field(name: string, p: JsonSchema, body: Node) {
 }
 
 function getField(name: string, p: JsonSchema, required = false) {
-	if (p.type === 'boolean') return tsx(Checkbox, { name }, p.title ?? name);
+	if (p.type === 'boolean') {
+		const checkbox = tsx(
+			Checkbox,
+			{ name, checked: p.default === true, value: true },
+			p.title ?? name,
+		);
+		booleanCheckboxes.add(checkbox);
+		return checkbox;
+	}
 
 	const input = getSchemaInput(p, name);
 

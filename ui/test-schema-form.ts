@@ -1,9 +1,30 @@
+import { Checkbox } from './checkbox.js';
 import { spec, type TestApi } from '@cxl/spec';
 import { InputNumber } from './input-number.js';
 import { InputText } from './input-text.js';
 import { Select } from './select.js';
 import { Form } from './form.js';
 import { generateForm, SchemaForm } from './schema-form.js';
+
+async function mountSchema(a: TestApi, schema: SchemaForm['schema']) {
+	const host = new SchemaForm();
+	host.schema = schema;
+	a.dom.append(host);
+	const root = host.shadowRoot;
+	a.assert(root);
+	await new Promise<void>(resolve => {
+		const observer = new MutationObserver(() => {
+			if (root.querySelector('c-form')) {
+				observer.disconnect();
+				resolve();
+			}
+		});
+		observer.observe(root, { childList: true });
+	});
+	const form = root.querySelector('c-form');
+	a.assert(form instanceof Form);
+	return form;
+}
 
 export default spec('schema-form', a => {
 	a.test('required quantity blocks submission until present', async (a: TestApi) => {
@@ -74,6 +95,51 @@ export default spec('schema-form', a => {
 		a.equal(form.checkValidity(), true);
 	});
 
+	for (const mode of ['generateForm', 'JSON schema input']) {
+		a.test(`${mode} submits boolean defaults, edits and resets`, async (a: TestApi) => {
+			const schema = {
+				definitions: { flag: { type: 'boolean' as const, default: true } },
+				properties: {
+					alerts: { $ref: '#/definitions/flag' },
+					news: { type: 'boolean' as const, default: false },
+					tips: { type: 'boolean' as const },
+				},
+			};
+			const form = mode === 'generateForm'
+				? await generateForm(schema)
+				: await mountSchema(a, JSON.stringify(schema));
+			if (mode === 'generateForm') a.dom.append(form);
+			function checkbox(name: string) {
+				const input = form.getElementByName(name);
+				a.assert(input instanceof Checkbox);
+				return input;
+			}
+			const submitted: ReturnType<Form['getFormData']>[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData()));
+			function check(alerts: boolean, news: boolean, tips: boolean) {
+				const expected = { alerts, news, tips };
+				form.submit();
+				a.equal(submitted.length, 1);
+				const data = submitted.pop();
+				a.assert(data);
+				const json: typeof data = JSON.parse(JSON.stringify(data));
+				for (const [name, value] of Object.entries(expected)) {
+					a.equal(checkbox(name).checked, value);
+					a.equal(data[name], value);
+					a.equal(json[name], value);
+				}
+			}
+			check(true, false, false);
+			checkbox('alerts').click();
+			check(false, false, false);
+			checkbox('news').click();
+			checkbox('tips').click();
+			check(false, true, true);
+			form.reset();
+			check(true, false, false);
+		});
+	}
+
 	for (const key of ['definitions', '$defs'] as const) {
 		a.test(`shared ${key} fields validate independently`, async (a: TestApi) => {
 			const $ref = `#/${key}/qty`;
@@ -82,22 +148,7 @@ export default spec('schema-form', a => {
 				[key]: { qty: { type: 'integer', minimum: 1 } },
 				properties: { units: { $ref }, boxes: { $ref } },
 			};
-			const host = new SchemaForm();
-			host.schema = key === 'definitions' ? schema : JSON.stringify(schema);
-			a.dom.append(host);
-			const root = host.shadowRoot;
-			a.assert(root);
-			await new Promise<void>(resolve => {
-				const observer = new MutationObserver(() => {
-					if (root.querySelector('c-form')) {
-						observer.disconnect();
-						resolve();
-					}
-				});
-				observer.observe(root, { childList: true });
-			});
-			const form = root.querySelector('c-form');
-			a.assert(form instanceof Form);
+			const form = await mountSchema(a, key === 'definitions' ? schema : JSON.stringify(schema));
 			const units = form.getElementByName('units');
 			const boxes = form.getElementByName('boxes');
 			a.assert(units instanceof InputNumber);
