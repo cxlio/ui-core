@@ -55,6 +55,7 @@ function remoteFailureTests(a: TestApi, mode: string) {
 		['JSON 500', () => Response.json({ type: 'string' }, { status: 500 })],
 		['empty 204', () => new Response(null, { status: 204 })],
 		['malformed 200', () => new Response('{')],
+		['null 200', () => Response.json(null)],
 	] as const) {
 		a.test(`${mode} remote ${label} skips only failed references and retries next generation`, async (a: TestApi) => {
 			const original = window.fetch;

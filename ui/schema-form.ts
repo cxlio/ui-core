@@ -34,8 +34,8 @@ async function loadJson(url: string | URL): Promise<Definition> {
 	try {
 		const response = await fetch(url);
 		if (!response.ok) return true;
-		const schema: Definition = await response.json();
-		return schema;
+		const schema: Definition | null = await response.json();
+		return schema ?? true;
 	} catch {
 		return true;
 	}
