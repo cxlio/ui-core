@@ -154,6 +154,20 @@ function multipleOf(step: number): validation.Validator {
 	};
 }
 
+function stringLength(key: 'maxlength' | 'minlength', limit: number): validation.Validator {
+	const fallback = validation[key](limit);
+	return value => {
+		if (typeof value !== 'string')
+			return limit === 0 ? { key, valid: true } : fallback(value);
+		if (!value) return { key, valid: true };
+
+		const points = value[Symbol.iterator]();
+		let length = 0;
+		while (length <= limit && !points.next().done) length++;
+		return { key, valid: key === 'maxlength' ? length <= limit : length >= limit };
+	};
+}
+
 function getField(name: string, p: JsonSchema, required = false) {
 	if (p.type === 'boolean') {
 		const checkbox = tsx(
@@ -170,8 +184,10 @@ function getField(name: string, p: JsonSchema, required = false) {
 	if (input) {
 		const rules: validation.Validator[] = [];
 		if (p.pattern) rules.push(validation.pattern(p.pattern));
-		if (p.maxLength) rules.push(validation.maxlength(p.maxLength));
-		if (p.minLength) rules.push(validation.minlength(p.minLength));
+		if (p.maxLength !== undefined)
+			rules.push(stringLength('maxlength', p.maxLength));
+		if (p.minLength !== undefined)
+			rules.push(stringLength('minlength', p.minLength));
 		if (p.maximum !== undefined) rules.push(validation.max(p.maximum));
 		if (p.minimum !== undefined) rules.push(validation.min(p.minimum));
 		if ((p.type === 'number' || p.type === 'integer') && !p.enum) {

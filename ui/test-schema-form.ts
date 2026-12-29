@@ -96,6 +96,44 @@ export default spec('schema-form', a => {
 	});
 
 	for (const mode of ['generateForm', 'JSON schema input']) {
+		for (const [bounds, invalid, valid] of [
+			[{ maxLength: 1 }, '😀a', '😀'],
+			[{ minLength: 2 }, '😀', '😀a'],
+			[{ maxLength: 0 }, 'a', ''],
+		] as const) {
+			a.test(`${mode} validates ${JSON.stringify(bounds)} in code points`, async (a: TestApi) => {
+				const field = { type: 'string' as const, ...bounds };
+				const required = valid ? ['text'] : [];
+				const form = mode === 'generateForm'
+					? await generateForm({ required, properties: { text: field } })
+					: await mountSchema(a, JSON.stringify({
+						required,
+						definitions: { field },
+						properties: { text: { $ref: '#/definitions/field' } },
+					}));
+				if (mode === 'generateForm') a.dom.append(form);
+				const input = form.getElementByName('text');
+				a.assert(input instanceof InputText);
+				const submitted: unknown[] = [];
+				form.addEventListener('submit', () => submitted.push(form.getFormData().text));
+				const edit = (value: string) => {
+					input.inputEl.value = value;
+					input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+				};
+
+				a.equal(form.checkValidity(), !valid);
+				edit(invalid);
+				a.equal(form.checkValidity(), false);
+				form.submit();
+				a.equal(submitted.length, 0);
+				edit(valid);
+				a.equal(form.checkValidity(), true);
+				form.submit();
+				a.equal(submitted.length, 1);
+				a.equal(submitted[0], valid);
+			});
+		}
+
 		a.test(`${mode} submits boolean defaults, edits and resets`, async (a: TestApi) => {
 			const schema = {
 				definitions: { flag: { type: 'boolean' as const, default: true } },
