@@ -1216,6 +1216,7 @@ export default spec('input-currency', a => {
 					['en', '(100−200) USD', '(200) USD', -200],
 					['en', 'USD 100-200', 'USD −100', -100],
 					['en', '$100−200', '−$100', -100],
+					['en', '$100−200', '$100', 100, 'USD', 'code'],
 					['de', '100 − 200 EUR', '−200 EUR', -200],
 					['en', '1.234.567', '1,234,567', 1234567],
 					['fr', '1,234,567', '1\u202f234\u202f567', 1234567],
@@ -1309,6 +1310,18 @@ export default spec('input-currency', a => {
 				else a.equal(new FormData(form).get('amount'), String(amount));
 			}
 
+			function checkPaste(text: string, amount: number) {
+				input.focus();
+				enter(input, text);
+				a.equal(input.inputEl.value, text);
+				check(amount);
+				input.inputEl.blur();
+				check(amount);
+				a.equal(input.inputEl.value, amount.toLocaleString('en-US', {
+					style: 'currency', currency: 'USD', ...input.format,
+				}));
+			}
+
 			for (const [text, amount] of [
 				['USD (1,234.56)', -1234.56],
 				['(1,234.56) USD', -1234.56],
@@ -1324,15 +1337,19 @@ export default spec('input-currency', a => {
 				['-$100', -100],
 				['-$1,234.56', -1234.56],
 				['$1,234.56', 1234.56],
-			] as const) {
-				input.focus();
-				enter(input, text);
-				a.equal(input.inputEl.value, text);
-				check(amount);
-				input.inputEl.blur();
-				check(amount);
-				a.equal(input.inputEl.value, amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
-			}
+			] as const) checkPaste(text, amount);
+
+			input.format = { currency: 'USD', currencyDisplay: 'code' };
+			await frame();
+			for (const [text, amount] of [
+				['$−100', -100],
+				['\u200e$−100', -100],
+				['$\u200f −100', -100],
+				['$-100', -100],
+				['USD −100', -100],
+				['$100', 100],
+				['12−3', 123],
+			] as const) checkPaste(text, amount);
 
 			for (const useGrouping of [true, false]) {
 				input.format = { numberingSystem: 'arab', useGrouping };
