@@ -59,7 +59,8 @@ component(FormSubmit, {
 				const form = findForm($);
 				return form
 					? merge(
-							onAction($).tap(({ target }) => {
+							onAction($).tap(({ target, defaultPrevented }) => {
+								if (defaultPrevented) return;
 								if (form instanceof HTMLFormElement) {
 									let focus: Input | undefined;
 									for (const el of form.elements)

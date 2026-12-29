@@ -10,8 +10,47 @@ export default spec('form-reset', a => {
 	});
 
 	for (const native of [true, false]) {
+		const kind = native ? 'native' : 'custom';
+		a.testElement(`canceled button click preserves edits in a ${kind} form`, a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputText, { value: 'initial' });
+			const reset = new FormReset();
+			const button = document.createElement('button');
+			button.type = 'button';
+			reset.append(button);
+			form.append(input, reset);
+			a.dom.append(form);
+			input.value = 'edited';
+			input.touched = true;
+
+			let resets = 0;
+			let submits = 0;
+			if (form instanceof Form) {
+				const restore = form.reset.bind(form);
+				form.reset = () => {
+					resets++;
+					restore();
+				};
+			} else form.addEventListener('reset', () => resets++);
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				submits++;
+			});
+
+			button.addEventListener('click', ev => ev.preventDefault(), { once: true });
+			button.click();
+			a.equal(resets, 0);
+			a.equal(input.value, 'edited');
+			a.equal(input.touched, true);
+			button.click();
+			a.equal(resets, 1);
+			a.equal(input.value, 'initial');
+			a.equal(input.touched, false);
+			a.equal(submits, 0);
+		});
+
 		a.testElement(
-			`restores values and touched state in ${native ? 'native' : 'custom'} forms`,
+			`restores values and touched state in ${kind} forms`,
 			async a => {
 				a.dom.style.cssText = `position:fixed;top:${native ? 0 : 200}px;right:0;z-index:1`;
 				const form = native

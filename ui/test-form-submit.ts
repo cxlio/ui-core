@@ -156,6 +156,39 @@ export default spec('form-submit', a => {
 
 	for (const native of [false, true]) {
 		const kind = native ? 'native' : 'custom';
+		a.testElement(`canceled button click skips validation in a ${kind} form`, a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputText, { value: 'initial', rules: 'required' });
+			const submit = new FormSubmit();
+			const button = document.createElement('button');
+			button.type = 'button';
+			submit.append(button);
+			form.append(input, submit);
+			a.dom.append(form);
+			let attempts = 0;
+			let deliveries = 0;
+			a.dom.addEventListener('submit', () => attempts++, true);
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				deliveries++;
+			});
+
+			button.focus();
+			for (const value of ['', 'edited']) {
+				input.value = value;
+				button.addEventListener('click', ev => ev.preventDefault(), { once: true });
+				button.click();
+				a.equal(attempts, 0);
+				a.equal(input.value, value);
+				a.equal(input.touched, false);
+				a.equal(document.activeElement, button);
+			}
+			button.click();
+			a.equal(attempts, 1);
+			a.equal(deliveries, 1);
+			a.equal(input.touched, true);
+		});
+
 		a.testElement(`slotted c-button in ${kind} form`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const submit = new FormSubmit();

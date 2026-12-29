@@ -38,6 +38,7 @@ component(FormReset, {
 		Slot,
 		$ =>
 			onAction($).tap(ev => {
+				if (ev.defaultPrevented) return;
 				const form = findForm($);
 				const { target } = ev;
 				if (form instanceof HTMLFormElement && target instanceof Element) {
