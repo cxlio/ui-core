@@ -1255,7 +1255,7 @@ export default spec('input-currency', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
-		a.test(`checks foreign currency codes, symbols and names in ${kind} forms`, async a => {
+		a.test(`checks currency markers and digits in ${kind} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 			form.append(input);
@@ -1298,6 +1298,21 @@ export default spec('input-currency', a => {
 				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
 
+			for (const text of ['$１25.00', '$١25.00', '$１２５.００']) {
+				reject(text);
+				accept('$125.00', 125);
+			}
+			for (const [numberingSystem, mixed] of [['fullwide', '$１25.00'], ['arab', '$١25.00']] as const) {
+				input.format = { currency: 'USD', numberingSystem };
+				await frame();
+				accept(new Intl.NumberFormat('en-US', { style: 'currency', ...input.format }).format(125), 125);
+				accept(mixed, 125);
+				enter(input, '');
+				a.equal(input.value, undefined);
+				a.ok(form.checkValidity());
+			}
+			input.format = undefined;
+			await frame();
 			accept('$99 every month', 99);
 			accept('$1,234.56', 1234.56);
 			for (const text of ['₹12500', '€125.00', '125 €', '125 ₽']) {

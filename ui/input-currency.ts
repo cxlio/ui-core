@@ -519,6 +519,7 @@ export class InputCurrency extends NumericInput {
 							if ($.inputEl.matches(':focus')) editRevision++;
 							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
+							if (/(?!\d)\p{Nd}/u.test(value)) return NaN;
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
 							let text = value.replace(/\p{Bidi_Control}/gu, '');
 							const separator = value.includes(decimal) || locale.decimalSeparator === activeGroup()
