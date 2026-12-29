@@ -1233,6 +1233,26 @@ export default spec('input-currency', a => {
 		a.equal(events, 3);
 	});
 
+	a.test('keeps labeled accounting credits negative on input and paste', async a => {
+		const input = create(InputCurrency, { locale: 'en' });
+		a.dom.append(input);
+		await frame();
+		input.focus();
+		enter(input, 'Invoice #42 Total ($1,234.56)');
+		a.equal(input.value, -1234.56);
+		input.inputEl.blur();
+		a.equal(input.inputEl.value, '-$1,234.56');
+		input.locale = 'fr';
+		input.format = { currency: 'USD' };
+		await frame();
+		input.focus();
+		input.inputEl.value = 'Receipt #42 Total : (1 234,50 USD)';
+		input.inputEl.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+		a.equal(input.value, -1234.5);
+		input.inputEl.blur();
+		a.equal(input.value, -1234.5);
+	});
+
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
 		a.test(`checks foreign currency codes, symbols and names in ${kind} forms`, async a => {
@@ -1302,9 +1322,11 @@ export default spec('input-currency', a => {
 				await frame();
 				accept('A$125.00', 125);
 				accept('AU$125.00', 125);
+				accept('Total: (AU$125)', -125);
 				input.format = { currency: 'CNY', currencyDisplay };
 				await frame();
 				accept('CN¥125.00', 125);
+				accept('Total: (CN¥125)', -125);
 			}
 			input.format = undefined;
 			await frame();
@@ -1341,6 +1363,12 @@ export default spec('input-currency', a => {
 			reject('dollars canadiens ,50');
 			accept('euros ,50', 0.5);
 			accept('125,50 €', 125.5);
+			reject('Montant 100 (€20)');
+			accept('Facture ID-42 (€20)', -20);
+			for (const space of [' ', '\u00a0', '\u202f']) {
+				reject(`1${space}000 (€20)`);
+				accept(`Facture #42 : (1${space}000 €)`, -1000);
+			}
 			enter(input, '');
 			a.equal(input.value, undefined);
 			a.ok(form.checkValidity());
@@ -1363,6 +1391,73 @@ export default spec('input-currency', a => {
 			accept('Total: (12,500) USD', -12500);
 			reject('Total: (12,500 JPY)');
 			accept('Total: (12,500 USD)', -12500);
+			accept('Total: $1,234.56', 1234.56);
+			accept('Total: $125 (estimated)', 125);
+			reject('Total: $100 ($20)');
+			accept('Credit ($20)', -20);
+			reject('Total: JPY100 ($20)');
+			accept('Total (estimated): ($125)', -125);
+			for (const text of [
+				'42 ($125)', '42 Total ($125)', 'Receipt 42 Total ($125)',
+				'Invoice 42 Total ($125)', 'Subtotal 100 Total ($20)', 'Subtotal 42: ($125)',
+				'Receipt #42 $100 ($125)', 'Receipt #42 Total ($100 + 20)',
+				'Receipt #42 Total (JPY 125)', 'Receipt JPY Total ($125)',
+				'Receipt Japanese yen Total ($125)', 'Receipt #42 Total (€125)',
+				'Receipt #42 Total (¥125)', 'Receipt #42 Total (125 JPY)',
+			]) {
+				reject(text);
+				accept('Receipt #42 Total ($125)', -125);
+			}
+			reject('Total: (100) ($20)');
+			accept('Invoice 42A7 ($125)', -125);
+			reject('Invoice: .50 ($20)');
+			accept('Receipt A42 ($125)', -125);
+			reject('Invoice: 100 due ($20)');
+			accept('Receipt #42 Balance ($125)', -125);
+			reject('Total-100 ($20)');
+			accept('Invoice ID-42 ($125)', -125);
+			reject('Total 100 due ($20)');
+			accept('Receipt #AB-42 ($125)', -125);
+			reject('Invoice: 100 ($20)');
+			accept('Receipt ID=42 ($125)', -125);
+			reject('Charge 100 ($20)');
+			accept('Invoice ID-42 ($125)', -125);
+			reject('Invoice: 100.50 ($20)');
+			accept('Receipt 42A7 ($125)', -125);
+			reject('Total: 100 ($20)');
+			accept('Invoice #42: ($125)', -125);
+			for (const separator of [': ', ' = ', ' ', '：', ' | ']) {
+				reject(`Total${separator}100 ($20)`);
+				accept(`Invoice ID${separator}42 ($125)`, -125);
+			}
+			reject('Invoice ID: 42 Total = 100 ($20)');
+			accept('Order ID: A42 Total ($20)', -20);
+			reject('Invoice ($20) 100');
+			accept('Invoice ID: 42 ($20)', -20);
+			reject('100 due ($20)');
+			accept('Reference #42 ($20)', -20);
+			reject('Total: −100 ($20)');
+			accept('Invoice No.42 ($125)', -125);
+			accept('Total: ($125) (estimated)', -125);
+			accept('#42 ($125)', -125);
+			reject('Total: Japanese yen 100 ($20)');
+			accept('Credit: (USD 20)', -20);
+			reject('Total: 1K ($20)');
+			accept('Total: ($20)', -20);
+			reject('Total: 12E3 ($20)');
+			accept('($20) credit', -20);
+			reject('Total: (JPY 12,500)');
+			accept('Total: ($1,234.56)', -1234.56);
+			reject('Total: ($100 + 20)');
+			accept('Total: (USD 1,234.56)', -1234.56);
+			input.format = { currency: 'USD', numberingSystem: 'arab' };
+			await frame();
+			reject('١٠٠٫٥٠ ($٢٠)');
+			accept('Total: ($٢٠)', -20);
+			reject('١٬٠٠٠ ($٢٠)');
+			accept('Invoice #٤٢ Total ($٢٠)', -20);
+			input.format = undefined;
+			await frame();
 			accept('Total: 125.00', 125);
 			accept('Total: JPY saved 125', 125);
 			reject('JPY 12500');

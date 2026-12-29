@@ -61,6 +61,8 @@ function currencyMarkers(symbols: Intl.NumberFormat) {
 		}
 	}
 	if (currency) markers.add(currency);
+	for (const [symbol, code] of Object.entries(currencyBySymbol))
+		if (code === currency) markers.add(symbol);
 	const alternatives = [...markers].sort((a, b) => b.length - a.length).map(marker => {
 		const start = /^[\p{L}\p{M}]/u.test(marker) ? '(?:(?<![\\p{L}\\p{M}])|(?<=[^\\p{L}\\p{M}]x))' : '';
 		const end = /[\p{L}\p{M}]$/u.test(marker) ? '(?:(?![\\p{L}\\p{M}])|(?=x[^\\p{L}\\p{M}]))' : '';
@@ -76,6 +78,38 @@ function symbolAccountingAmount(text: string, symbols: Set<string>) {
 	const suffix = (match[3] ?? '').trim();
 	if (prefix && suffix) return;
 	if (symbols.has(prefix || suffix)) return match[2];
+}
+
+function hasUnidentifiedNumber(label: string, decimal: string, group?: string) {
+	const numeric = label.replaceAll(decimal, '.').replaceAll(group ?? ',', ',');
+	if (/(?<![\p{L}\p{M}])[.,]\d|\d[.,\s]+\d/u.test(numeric)) return true;
+	for (const match of label.matchAll(/[\p{L}\p{M}\d]+(?:-[\p{L}\p{M}\d]+)*/gu)) {
+		const [token] = match;
+		if (!/\d/.test(token)) continue;
+		if (!token.includes('-') && /[\p{L}\p{M}]/u.test(token)) continue;
+		if (/^(?:id|identifier|no|number|ref|reference)-/i.test(token)) continue;
+		const before = label.slice(0, match.index);
+		if (/(?:[#№]|\b(?:id|identifier|no|number|ref|reference)\b)[^#№\p{L}\p{M}\d()+−]*$/iu.test(before)) continue;
+		return true;
+	}
+	return false;
+}
+
+function hasCompetingPrice(label: string, markers: RegExp, locale: string, decimal: string, group?: string) {
+	if (/\p{Sc}/u.test(label) || label.search(markers) !== -1) return true;
+	if (!label.trim()) return false;
+	if (hasUnidentifiedNumber(label, decimal, group)) return true;
+	const normalized = normalizeName(label, locale);
+	for (const name of currencyNames(locale).keys()) {
+		const index = normalized.indexOf(name);
+		if (index < 0) continue;
+		const before = normalized.slice(0, index);
+		const after = normalized.slice(index + name.length);
+		if (!/[\p{L}\p{M}]$/u.test(before) && !/^[\p{L}\p{M}]/u.test(after)) return true;
+	}
+	for (const [code] of label.matchAll(/(?<![\p{L}\p{M}_])[a-z]{3}(?![\p{L}\p{M}_])/giu))
+		if (currencyCodes.has(code.toUpperCase())) return true;
+	return false;
 }
 
 function hasInteriorMarker(value: string, markers: RegExp) {
@@ -227,6 +261,8 @@ function codedAmount(text: string, currency: string, wrapped: boolean) {
 	return wrapped ? amount : /^\(([^()]*)\)$/.exec(amount)?.[1];
 }
 
+const scientificAmount = /\d[.,]?[Ee][+−-]?\d/;
+
 function normalizeNumber(
 	value: string,
 	decimalSeparator: string,
@@ -240,7 +276,7 @@ function normalizeNumber(
 		.trim()
 		.replace(/^([A-Za-z]{3}\s*)?−/, '$1-')
 		.replaceAll(minusSign, '-');
-	if (/\d[.,]?[Ee][+−-]?\d/.test(text)) return NaN;
+	if (scientificAmount.test(text)) return NaN;
 	const grouped = /^\D*\d{1,3}(\D)\d{3}(?:\1\d{3})+\D*$/.exec(text)
 		?? /^\D*\d{1,2}(\D)\d{2}(?:\1\d{2})*\1\d{3}(?:(?!\1)[.,]\d+)?\D*$/.exec(text);
 	if (grouped?.[1] === decimalSeparator) return NaN;
@@ -402,6 +438,35 @@ export class InputCurrency extends NumericInput {
 						return compact.test(text);
 					}
 
+					function validateAmount(value: string, text: string, currency: string, separator: string, code?: string) {
+						function foreign(source: string, labeledCode?: string) {
+							return hasForeignCode(source, currency, labeledCode)
+								|| hasForeignMarker(source, locale.localeName, currency, separator);
+						}
+						if (foreign(text, code)) return;
+						const marked = text.replace(markers, '$');
+						if (hasMarkedExpression(marked) || hasMultiplePrices(marked)) return;
+						for (const match of text.matchAll(/\(([^()]+)\)/g)) {
+							const [wrapped, amount] = match;
+							if (!amount || !/\d/.test(amount)) continue;
+							const labels = [text.slice(0, match.index), text.slice(match.index + wrapped.length)];
+							if (!labels.some(part => part.trim())) break;
+							if (foreign(amount)) return;
+							const marker = amount.match(markers)?.[0];
+							if (!marker) {
+								if (/\p{Sc}/u.test(amount)) return;
+								continue;
+							}
+							const numeric = amount.replace(marker, '');
+							if (hasCompactMarker(text, currency)) return;
+							if (labels.some(label => scientificAmount.test(label.replaceAll(exponent, 'E'))
+								|| hasCompetingPrice(label, markers, locale.localeName, decimal, group) || foreign(label))) return;
+							if (hasInteriorMarker(amount, markers) || !isSingleAmount(numeric, separator, group)) return;
+							return `(${numeric})`;
+						}
+						return hasInteriorMarker(text, markers) ? undefined : value;
+					}
+
 					function stripCurrency(value: string, text: string, currency: string, separator: string, accountingText?: string) {
 						const parenthesized = value.includes('(');
 						const wrapped = parenthesized ? symbolAccountingAmount(text, currencySymbols) : undefined;
@@ -455,17 +520,14 @@ export class InputCurrency extends NumericInput {
 							const currency = $.format?.currency ?? locale.currencyCode;
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
-							const text = value.replace(/\p{Bidi_Control}/gu, '');
+							let text = value.replace(/\p{Bidi_Control}/gu, '');
 							const separator = value.includes(decimal) || locale.decimalSeparator === activeGroup()
 								? decimal
 								: locale.decimalSeparator;
 							const labeled = labeledAmount(text, currency, separator, group);
-							if (hasForeignCode(text, currency, labeled.code)) return NaN;
-							if (hasForeignMarker(text, locale.localeName, currency, separator)) return NaN;
-							if (hasInteriorMarker(text, markers)) return NaN;
-							const marked = text.replace(markers, '$');
-							if (hasMarkedExpression(marked)) return NaN;
-							if (hasMultiplePrices(marked)) return NaN;
+							const validated = validateAmount(value, text, currency, separator, labeled.code);
+							if (validated === undefined) return NaN;
+							if (validated !== value) value = text = validated;
 							const sign = text.indexOf('−');
 							if (sign > 0) {
 								const prefix = text.slice(0, sign).trim();
