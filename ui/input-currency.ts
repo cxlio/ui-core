@@ -232,13 +232,10 @@ function labeledAmount(text: string, currency: string, markers: RegExp, decimal:
 	const label = /^\D+:/.exec(text);
 	if (!label) return;
 	const value = text.slice(label[0].length).trim();
-	if (value.includes('−')) {
-		const marker = value.match(markers)?.[0];
-		if (marker) {
-			const numeric = value.replace(marker, '').trim();
-			if (numeric.startsWith('−') && isSingleAmount(numeric, decimal, group))
-				return numeric;
-		}
+	if (value.includes('−') && value.match(markers)) {
+		const numeric = value.replace(markers, ' ').replace(/(?<=\d)\D+$/, '').trim();
+		if (numeric.startsWith('−') && isSingleAmount(numeric, decimal, group))
+			return numeric;
 	}
 	const wrapped = value.startsWith('(') && value.endsWith(')');
 	const amount = codedAmount(value, currency, wrapped);

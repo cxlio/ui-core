@@ -1269,6 +1269,14 @@ export default spec('input-currency', a => {
 					: new FormData(form).get('amount'));
 			});
 
+			function edit(text: string, paste: boolean) {
+				input.focus();
+				if (paste) {
+					input.inputEl.value = text;
+					input.inputEl.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+				} else enter(input, text);
+			}
+
 			function reject(text: string, paste = false) {
 				function check() {
 					a.ok(Number.isNaN(input.value));
@@ -1278,19 +1286,14 @@ export default spec('input-currency', a => {
 					form.requestSubmit();
 					a.equal(submitted.length, 0);
 				}
-				input.focus();
-				if (paste) {
-					input.inputEl.value = text;
-					input.inputEl.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
-				} else enter(input, text);
+				edit(text, paste);
 				check();
 				input.inputEl.blur();
 				check();
 			}
 
-			function accept(text: string, expected: number) {
-				input.focus();
-				enter(input, text);
+			function accept(text: string, expected: number, paste = false) {
+				edit(text, paste);
 				a.equal(input.value, expected);
 				a.ok(form.checkValidity());
 				input.inputEl.blur();
@@ -1322,6 +1325,14 @@ export default spec('input-currency', a => {
 			for (const text of ['Total: −$125.00', 'Total: $−125.00', 'Total: −USD 125.00', 'Total: USD −125.00']) {
 				accept(text, -125);
 				a.equal(input.inputEl.value, '-$125.00');
+			}
+			for (const paste of [false, true]) {
+				reject('Total: −$125 CAD (estimated)', paste);
+				reject('Total: −$125 ($20)', paste);
+				for (const text of ['−$125 USD', 'USD $−125', '−$125 (estimated)', '−USD $125 due']) {
+					accept('Total: ' + text, -125, paste);
+					a.equal(input.inputEl.value, '-$125.00');
+				}
 			}
 			reject('Total: JPY 125');
 			reject('Total: −JPY 125');
