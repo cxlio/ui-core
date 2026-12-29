@@ -151,14 +151,43 @@ export default spec('schema-form', a => {
 	});
 
 	for (const mode of ['generateForm', 'JSON schema input']) {
-		for (const [bounds, invalid, valid] of [
+		a.test(`${mode} validates untyped string enums with Unicode patterns`, async (a: TestApi) => {
+			const schema = {
+				properties: { text: { enum: ['A1', '李'], pattern: '^\\p{L}+$' } },
+			};
+			const form = mode === 'generateForm'
+				? await generateForm(schema)
+				: await mountSchema(a, JSON.stringify(schema));
+			if (mode === 'generateForm') a.dom.append(form);
+			const select = form.getElementByName('text');
+			a.assert(select instanceof Select);
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().text));
+
+			select.value = 'A1';
+			a.equal(form.checkValidity(), false);
+			form.submit();
+			a.equal(submitted.length, 0);
+			select.value = '李';
+			a.equal(form.checkValidity(), true);
+			form.submit();
+			a.equal(submitted.length, 1);
+			a.equal(submitted[0], '李');
+		});
+
+		for (const [constraints, invalid, valid, optional = false] of [
 			[{ maxLength: 1 }, '😀a', '😀'],
 			[{ minLength: 2 }, '😀', '😀a'],
-			[{ maxLength: 0 }, 'a', ''],
+			[{ maxLength: 0 }, 'a', '', true],
+			[{ pattern: '^\\p{L}+$' }, 'A1', 'Élodie', true],
+			[{ pattern: '^\\p{L}+$' }, 'A1', '李'],
+			[{ pattern: '^.$', maxLength: 1 }, '😀a', '😀'],
+			[{ pattern: 'abc' }, 'xyz', '1abc2'],
+			[{ pattern: '^\\q$' }, 'a', 'q'],
 		] as const) {
-			a.test(`${mode} validates ${JSON.stringify(bounds)} in code points`, async (a: TestApi) => {
-				const field = { type: 'string' as const, ...bounds };
-				const required = valid ? ['text'] : [];
+			a.test(`${mode} validates ${JSON.stringify(constraints)} with ${valid}`, async (a: TestApi) => {
+				const field = { type: 'string' as const, ...constraints };
+				const required = optional ? [] : ['text'];
 				const form = mode === 'generateForm'
 					? await generateForm({ required, properties: { text: field } })
 					: await mountSchema(a, JSON.stringify({
@@ -176,7 +205,7 @@ export default spec('schema-form', a => {
 					input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 				};
 
-				a.equal(form.checkValidity(), !valid);
+				a.equal(form.checkValidity(), optional);
 				edit(invalid);
 				a.equal(form.checkValidity(), false);
 				form.submit();

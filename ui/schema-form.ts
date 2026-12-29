@@ -154,6 +154,15 @@ function multipleOf(step: number): validation.Validator {
 	};
 }
 
+function schemaPattern(source: string) {
+	try {
+		return new RegExp(source, 'u');
+	} catch (error) {
+		if (!(error instanceof SyntaxError)) throw error;
+		return source;
+	}
+}
+
 function stringLength(key: 'maxlength' | 'minlength', limit: number): validation.Validator {
 	const fallback = validation[key](limit);
 	return value => {
@@ -183,7 +192,7 @@ function getField(name: string, p: JsonSchema, required = false) {
 
 	if (input) {
 		const rules: validation.Validator[] = [];
-		if (p.pattern) rules.push(validation.pattern(p.pattern));
+		if (p.pattern) rules.push(validation.pattern(schemaPattern(p.pattern)));
 		if (p.maxLength !== undefined)
 			rules.push(stringLength('maxlength', p.maxLength));
 		if (p.minLength !== undefined)
