@@ -49,6 +49,55 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 	};
 }
 
+function remoteFailureTests(a: TestApi, mode: string) {
+	for (const [label, failure] of [
+		['text 404', () => new Response('Not found', { status: 404 })],
+		['JSON 500', () => Response.json({ type: 'string' }, { status: 500 })],
+		['empty 204', () => new Response(null, { status: 204 })],
+		['malformed 200', () => new Response('{')],
+	] as const) {
+		a.test(`${mode} remote ${label} skips only failed references and retries next generation`, async (a: TestApi) => {
+			const original = window.fetch;
+			let requests = 0;
+			const schema: JsonSchema = {
+				$id: 'https://example.org/root',
+				required: ['after'],
+				properties: {
+					before: { type: 'string' },
+					direct: { $ref: 'remote' },
+					fragment: { $ref: 'remote#/definitions/qty' },
+					after: { type: 'string' },
+				},
+			};
+			try {
+				window.fetch = async () => ++requests === 1 ? failure() :
+					Response.json({ type: 'string', definitions: { qty: { type: 'integer' } } });
+				const form = await mountForm(a, mode, schema);
+				a.equal(requests, 1);
+				a.equal(form.getElementByName('direct'), undefined);
+				a.equal(form.getElementByName('fragment'), undefined);
+				const before = form.getElementByName('before');
+				const after = form.getElementByName('after');
+				a.assert(before instanceof InputText);
+				a.assert(after instanceof InputText);
+				before.value = 'kept';
+				const attempt = submissionAttempt(a, form, 'after');
+				attempt(false);
+				after.value = 'ready';
+				attempt(true, 'ready');
+				a.equal(form.getFormData().before, 'kept');
+
+				const recovered = await mountForm(a, mode, schema);
+				a.equal(requests, 2);
+				a.assert(recovered.getElementByName('direct') instanceof InputText);
+				a.assert(recovered.getElementByName('fragment') instanceof InputNumber);
+			} finally {
+				window.fetch = original;
+			}
+		});
+	}
+}
+
 function numericDefaultTests(a: TestApi, mode: string) {
 	for (const type of ['number', 'integer'] as const) {
 		for (const value of ['12', true]) {
@@ -349,6 +398,8 @@ export default spec('schema-form', a => {
 	});
 
 	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
+		remoteFailureTests(a, mode);
+
 		a.test(`${mode} rejects fractions rounded to a number const`, async (a: TestApi) => {
 			const schema = { properties: { qty: { type: 'number' as const, const: 1 } } };
 			const form = await mountForm(a, mode, schema);

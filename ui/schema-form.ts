@@ -30,11 +30,15 @@ import type {
  */
 export type References = Record<string, Definition | undefined>;
 
-function loadJson(url: string | URL) {
-	return fetch(url).then(
-		r => r.json().then((value: Definition) => value),
-		() => true,
-	);
+async function loadJson(url: string | URL): Promise<Definition> {
+	try {
+		const response = await fetch(url);
+		if (!response.ok) return true;
+		const schema: Definition = await response.json();
+		return schema;
+	} catch {
+		return true;
+	}
 }
 
 function loadDefinitions(
