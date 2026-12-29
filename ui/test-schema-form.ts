@@ -6,6 +6,74 @@ import { Form } from './form.js';
 import { generateForm, SchemaForm } from './schema-form.js';
 
 export default spec('schema-form', a => {
+	a.test('required quantity blocks submission until present', async (a: TestApi) => {
+		const form = await generateForm({
+			required: ['qty'],
+			properties: {
+				qty: { type: 'integer', minimum: 0 },
+				note: { type: 'string' },
+			},
+		});
+		a.dom.append(form);
+		const input = form.getElementByName('qty');
+		a.assert(input instanceof InputNumber);
+		const submitted: unknown[] = [];
+		form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+		const edit = (value: string) => {
+			input.inputEl.value = value;
+			input.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+
+		a.equal(form.checkValidity(), false);
+		form.submit();
+		a.equal(submitted.length, 0);
+		edit('0');
+		a.equal(form.checkValidity(), true);
+		form.submit();
+		a.equal(submitted.length, 1);
+		a.equal(submitted[0], 0);
+
+		for (const value of ['', '1.5', '-1']) {
+			edit(value);
+			a.equal(form.checkValidity(), false);
+			form.submit();
+			a.equal(submitted.length, 1);
+		}
+	});
+
+	a.test('required text and enum must both have values', async (a: TestApi) => {
+		const form = await generateForm({
+			required: ['name', 'role'],
+			properties: {
+				name: { type: 'string' },
+				role: { type: 'string', enum: ['admin', 'user'] },
+			},
+		});
+		a.dom.append(form);
+		const name = form.getElementByName('name');
+		const role = form.getElementByName('role');
+		a.assert(name instanceof InputText);
+		a.assert(role instanceof Select);
+		name.value = 'Ada';
+		a.equal(form.checkValidity(), false);
+		role.value = 'user';
+		a.equal(form.checkValidity(), true);
+		name.value = '';
+		a.equal(form.checkValidity(), false);
+	});
+
+	a.test('an empty required list leaves fields optional', async (a: TestApi) => {
+		const form = await generateForm({
+			required: [],
+			properties: {
+				qty: { type: 'number' },
+				name: { type: 'string', required: [] },
+			},
+		});
+		a.dom.append(form);
+		a.equal(form.checkValidity(), true);
+	});
+
 	for (const key of ['definitions', '$defs'] as const) {
 		a.test(`shared ${key} fields validate independently`, async (a: TestApi) => {
 			const $ref = `#/${key}/qty`;

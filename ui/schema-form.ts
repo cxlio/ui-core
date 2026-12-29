@@ -127,7 +127,7 @@ function field(name: string, p: JsonSchema, body: Node) {
 	return result;
 }
 
-function getField(name: string, p: JsonSchema) {
+function getField(name: string, p: JsonSchema, required = false) {
 	if (p.type === 'boolean') return tsx(Checkbox, { name }, p.title ?? name);
 
 	const input = getSchemaInput(p, name);
@@ -144,7 +144,7 @@ function getField(name: string, p: JsonSchema) {
 				key: 'integer',
 				valid: validation.empty(value) || Number.isInteger(value),
 			}));
-		if (p.required) rules.push(validation.required);
+		if (required) rules.push(validation.required);
 		if (p.default) input.value = p.default;
 
 		if (rules.length) input.rules = rules;
@@ -196,7 +196,7 @@ export async function generateForm(schema: JsonSchema) {
 
 			if (!p || p === true) continue;
 
-			const field = getField(name, p);
+			const field = getField(name, p, schema.required?.includes(name));
 			if (field) flex.append(field);
 		}
 
