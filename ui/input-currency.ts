@@ -71,11 +71,31 @@ function hasMultiplePrices(value: string, markers: Set<string>) {
 	return false;
 }
 
+function isSingleAmount(text: string, decimalSeparator: string, group?: string) {
+	const amount = text.slice(text.indexOf('(') + 1, text.indexOf(')'))
+		.trim().replace(/^[-−+]|[-−]$/g, '').trim();
+	const [integer = '', fraction = '', extra] = amount.split(decimalSeparator);
+	if (extra !== undefined || /\D/.test(fraction)) return false;
+	const spaces = /[ \u00a0\u202f]/;
+	let separator: string | RegExp = decimalSeparator === ',' ? '.' : ',';
+	if (group && integer.includes(group)) separator = group;
+	if (!separator.trim() || (decimalSeparator === ',' && spaces.test(integer))) separator = spaces;
+	const groups = integer.split(separator);
+	if (groups.length === 1) return !/\D/.test(integer);
+	return groups.every((part, index) => {
+		if (!index) return /^\d{1,3}$/.test(part);
+		if (index === groups.length - 1) return /^\d{3}$/.test(part);
+		return /^\d{2,3}$/.test(part);
+	});
+}
+
 function normalizeNumber(
 	value: string,
 	decimalSeparator: string,
 	minusSign: string,
 	trailingMinus: boolean,
+	currency: string,
+	group: string | undefined,
 ) {
 	const text = value
 		.replace(/\p{Bidi_Control}/gu, '')
@@ -89,6 +109,9 @@ function normalizeNumber(
 		if (/^[^\d.,]*\d*\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 		if (/^[^\d.,]*\d{1,3}(?:[, \u00a0\u202f]\d{3})+\.\d{1,2}[^\d.,]*$/.test(text)) return NaN;
 	}
+	const code = /^([A-Za-z]{3})\s*\([^()]*\)$|^\([^()]*\)\s*([A-Za-z]{3})$/.exec(text);
+	const codedAccounting = code && (code[1] ?? code[2])?.toUpperCase() === currency.toUpperCase();
+	if (codedAccounting && !isSingleAmount(text, decimalSeparator, group)) return NaN;
 	const normalized = [...text]
 		.filter(ch => /\d/.test(ch) || ch === decimalSeparator || ch === '-')
 		.join('')
@@ -97,7 +120,8 @@ function normalizeNumber(
 		.replace(/^([^.]*\.[^.]*)\./, '$1');
 	const number = parseFloat(normalized);
 	if (isNaN(number)) return undefined;
-	return (trailingMinus && text.endsWith('-')) || (text.startsWith('(') && text.endsWith(')'))
+	return (trailingMinus && text.endsWith('-')) || codedAccounting ||
+		(text.startsWith('(') && text.endsWith(')'))
 		? -Math.abs(number)
 		: number;
 }
@@ -180,7 +204,7 @@ export class InputCurrency extends NumericInput {
 						compact = undefined;
 						const symbols = new Intl.NumberFormat(locale.localeName, {
 							numberingSystem: $.format?.numberingSystem,
-							useGrouping: $.format?.useGrouping,
+							useGrouping: true,
 							style: 'currency',
 							currency: $.format?.currency ?? locale.currencyCode,
 							currencyDisplay: $.format?.currencyDisplay,
@@ -220,6 +244,7 @@ export class InputCurrency extends NumericInput {
 							style: 'currency',
 						}).formatToParts(number);
 
+					const activeGroup = () => $.format?.useGrouping === false ? undefined : group;
 					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
 					let editRevision = 0;
 					const settings = merge(
@@ -271,11 +296,13 @@ export class InputCurrency extends NumericInput {
 							}
 							const number = normalizeNumber(
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
-								value.includes(decimal) || locale.decimalSeparator === group
+								value.includes(decimal) || locale.decimalSeparator === activeGroup()
 									? decimal
 									: locale.decimalSeparator,
 								minusSign,
 								trailingMinus,
+								$.format?.currency ?? locale.currencyCode,
+								group,
 							);
 							if (number === undefined) return undefined;
 							if (!Number.isFinite(number)) return NaN;

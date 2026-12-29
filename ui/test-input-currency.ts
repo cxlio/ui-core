@@ -1172,6 +1172,14 @@ export default spec('input-currency', a => {
 			});
 			try {
 				for (const [locale, multiple, single, expected] of [
+					['fr', 'EUR (100 à 200)', 'EUR (1.234,56)', -1234.56],
+					['fr', '(100,00 200,00) EUR', '(1\u202f234,56) EUR', -1234.56],
+					['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56],
+					['en', 'USD (100 to 200)', 'USD (100)', -100],
+					['en', '(100 200) USD', '(200) USD', -200],
+					['en', 'USD (100.00 200.00)', 'USD (100)', -100],
+					['en', 'USD (100 - 200)', 'USD (100)', -100],
+					['en', '(100−200) USD', '(200) USD', -200],
 					['en', '$100 - 200', '-$100', -100],
 					['en', '100-$200', '$200', 200],
 					['de', '100-200 €', '200 €', 200],
@@ -1248,6 +1256,9 @@ export default spec('input-currency', a => {
 			}
 
 			for (const [text, amount] of [
+				['USD (1,234.56)', -1234.56],
+				['(1,234.56) USD', -1234.56],
+				['USD 1,234.56', 1234.56],
 				['USD −123', -123],
 				['USD -123', -123],
 				['USD 123', 123],
@@ -1265,6 +1276,29 @@ export default spec('input-currency', a => {
 				check(amount);
 				a.equal(input.inputEl.value, amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 			}
+
+			for (const useGrouping of [true, false]) {
+				input.format = { numberingSystem: 'arab', useGrouping };
+				await frame();
+				for (const [text, expected] of [
+					['USD (1,234.56)', -1234.56],
+					['(٢٬٣٤٥٫٦٧) USD', -2345.67],
+				] as const) {
+					input.focus();
+					enter(input, text);
+					check(expected);
+					input.inputEl.blur();
+					check(expected);
+				}
+			}
+
+			input.format = { currency: 'EUR' };
+			await frame();
+			input.focus();
+			enter(input, 'EUR (123)');
+			check(-123);
+			enter(input, '(123) USD');
+			check(123);
 		});
 
 		a.test(`submits numeric values and resets ${kind} forms`, async a => {
