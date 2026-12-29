@@ -21,7 +21,7 @@ function enter(input: InputCurrency, value: string, event = 'input') {
 
 function registerDotLocales(a: TestApi) {
 	for (const [name, localeName, currencyCode] of [
-		['gb', 'en-GB', 'GBP'], ['ca', 'en-CA', 'CAD'],
+		['gb', 'en-GB', 'GBP'], ['ca', 'en-CA', 'CAD'], ['in', 'en-IN', 'INR'],
 	] as const) {
 		const previous = content.registeredLocales[name];
 		content.register({
@@ -1219,6 +1219,10 @@ export default spec('input-currency', a => {
 					['de', '100 − 200 EUR', '−200 EUR', -200],
 					['en', '1.234.567', '1,234,567', 1234567],
 					['fr', '1,234,567', '1\u202f234\u202f567', 1234567],
+					['fr', '12,34,567', '12,34', 12.34],
+					['fr', '12,34,567.89', '1\u202f234\u202f567,89', 1234567.89],
+					['fr', '-1,23,45,678.90 €', '-12,34', -12.34],
+					['in', '12.34.567,89', '12,34,567.89', 1234567.89, 'INR'],
 					['fr', '-1,234,567', '1\u202f234\u202f567', 1234567],
 					['en', '$100 to 200', '$100', 100],
 					['en', 'USD 100 TO 200', 'USD 100', 100],
@@ -1271,7 +1275,7 @@ export default spec('input-currency', a => {
 					enter(input, correction);
 					input.inputEl.blur();
 					a.equal(input.inputEl.value, new Intl.NumberFormat(
-						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR' }[locale],
+						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR', in: 'en-IN' }[locale],
 						{ style: 'currency', currencyDisplay, currency: currency ?? (locale === 'en' ? 'USD' : 'EUR') },
 					).format(expected));
 					a.ok(!input.invalid);
