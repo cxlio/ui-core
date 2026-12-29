@@ -1180,11 +1180,15 @@ export default spec('input-currency', a => {
 		a.equal(input.value, 125);
 	});
 
+	const packageWeights = [
+		'$25 (500g)', '$25 (5 kg)', '$25 (2.5 kg)', 'USD 25 (2 lbs)', 'US dollars 25 (4 oz)', '$25 (1 LB)',
+	];
 	const billingTerms = ['Plan: $99 (12 months)', '$99 (30 days)', 'USD 99 (1 year)', '$99 (2 WEEKS)'];
 	['type', 'paste'].forEach(mode => {
-		a.testElement(`rejects billing durations in standalone inputs on ${mode}`, async a => {
+		a.testElement(`rejects billing durations and package weights in standalone inputs on ${mode}`, async a => {
 			for (const [value, amount, expected] of [
 				...['$125', 'USD 125', '125 US dollars'].map(amount => [amount + ' (3 hours)', amount, 125] as const),
+				...packageWeights.map(value => [value, '$25', 25] as const),
 				...billingTerms.map(value => [value, '$99.00', 99] as const),
 			]) {
 				const input = create(InputCurrency, { locale: 'en' });
@@ -1200,6 +1204,9 @@ export default spec('input-currency', a => {
 				a.ok(Number.isNaN(input.value));
 				a.ok(input.invalid);
 				a.equal(input.inputEl.value, value);
+				input.inputEl.blur();
+				a.equal(input.inputEl.value, value);
+				input.focus();
 				enter(input, amount);
 				a.ok(!input.invalid);
 				a.equal(input.value, expected);
@@ -1345,6 +1352,15 @@ export default spec('input-currency', a => {
 				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
 
+			for (const paste of [false, true]) {
+				for (const text of packageWeights) {
+					reject(text, paste);
+					accept('$25', 25, paste);
+				}
+				accept('$25 (estimated)', 25, paste);
+				accept('($25)', -25, paste);
+				accept('25 (500g)', 25500, paste);
+			}
 			for (const text of ['$１25.00', '$١25.00', '$１２５.００']) {
 				reject(text);
 				accept('$125.00', 125);
