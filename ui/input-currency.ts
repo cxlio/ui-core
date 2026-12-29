@@ -248,6 +248,12 @@ export class InputCurrency extends NumericInput {
 							style: 'currency',
 						}).formatToParts(number);
 
+					function hasCompactMarker(text: string, currency: string) {
+						if (!/\d/.test(text) || !/\p{L}/u.test(text)) return false;
+						compact ??= compactPattern(locale.localeName, currency);
+						return compact.test(text);
+					}
+
 					const activeGroup = () => $.format?.useGrouping === false ? undefined : group;
 					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
 					let editRevision = 0;
@@ -292,11 +298,10 @@ export class InputCurrency extends NumericInput {
 								(/\p{Sc}/u.test(value) || (currencyToken && value.includes(currencyToken)) ||
 									value.toUpperCase().includes(currency.toUpperCase()))) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
-							value = value.replace(currencyToken, '');
-							if (/\d/.test(value) && /\p{L}/u.test(value)) {
-								compact ??= compactPattern(locale.localeName, currency);
-								if (compact.test(value)) return NaN;
-							}
+							const unmarked = value.replace(currencyToken, '');
+							if (hasCompactMarker(unmarked, currency)) return NaN;
+							const codedAccounting = value.includes('(') && currencyToken === currency.toUpperCase();
+							if (!codedAccounting) value = unmarked;
 							const number = normalizeNumber(
 								exponent === 'E' ? value : value.replaceAll(exponent, 'E'),
 								value.includes(decimal) || locale.decimalSeparator === activeGroup()

@@ -1173,7 +1173,7 @@ export default spec('input-currency', a => {
 				currencyCode: 'EUR',
 			});
 			try {
-				for (const [locale, multiple, single, expected, currency] of [
+				for (const [locale, multiple, single, expected, currency, currencyDisplay] of [
 					['en', 'USD 125 USD 300', 'USD 125', 125],
 					['en', '125 USD 300 USD', '125 USD', 125],
 					['en', 'EUR 125 EUR 300', 'EUR 125', 125, 'EUR'],
@@ -1181,6 +1181,9 @@ export default spec('input-currency', a => {
 					['fr', '(100,00 200,00) EUR', '(1\u202f234,56) EUR', -1234.56],
 					['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56],
 					['en', 'USD (100 to 200)', 'USD (100)', -100],
+					['en', 'USD (100 to 200)', 'USD (100)', -100, 'USD', 'code'],
+					['en', '(100 200) USD', '(1,234.56) USD', -1234.56, 'USD', 'code'],
+					['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56, 'EUR', 'code'],
 					['en', '(100 200) USD', '(200) USD', -200],
 					['en', 'USD (100.00 200.00)', 'USD (100)', -100],
 					['en', 'USD (100 - 200)', 'USD (100)', -100],
@@ -1207,7 +1210,7 @@ export default spec('input-currency', a => {
 				] as const) {
 					const form = native ? document.createElement('form') : new Form();
 					const input = create(InputCurrency, { locale, name: 'amount' });
-					if (currency) input.format = { currency };
+					if (currency) input.format = { currency, currencyDisplay };
 					form.append(input);
 					a.dom.append(form);
 					await frame();
@@ -1238,7 +1241,7 @@ export default spec('input-currency', a => {
 					input.inputEl.blur();
 					a.equal(input.inputEl.value, new Intl.NumberFormat(
 						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR' }[locale],
-						{ style: 'currency', currency: currency ?? (locale === 'en' ? 'USD' : 'EUR') },
+						{ style: 'currency', currencyDisplay, currency: currency ?? (locale === 'en' ? 'USD' : 'EUR') },
 					).format(expected));
 					a.ok(!input.invalid);
 					a.ok(form.checkValidity());
