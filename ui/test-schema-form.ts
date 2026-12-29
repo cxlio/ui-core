@@ -151,9 +151,41 @@ export default spec('schema-form', a => {
 	});
 
 	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
+		a.test(`${mode} rejects fractions rounded to a number const`, async (a: TestApi) => {
+			const schema = { properties: { qty: { type: 'number' as const, const: 1 } } };
+			const form = mode === 'generateForm'
+				? await generateForm(schema)
+				: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+			if (mode === 'generateForm') a.dom.append(form);
+			const control = form.getElementByName('qty');
+			a.assert(control instanceof InputNumber);
+			const input = control.inputEl;
+			const submitted: unknown[] = [];
+			form.addEventListener('submit', () => submitted.push(form.getFormData().qty));
+
+			for (const [text, valid] of [
+				['0.99999999999999999', false],
+				['1.0', true],
+				['1.0000000000000001', false],
+				['10e-1', true],
+			] as const) {
+				input.focus();
+				input.value = text;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+				input.blur();
+				a.equal(form.checkValidity(), valid);
+				if (!valid) a.equal(input.value, text);
+				form.submit();
+				a.equal(submitted.length, valid ? 1 : 0);
+				if (valid) a.equal(submitted.pop(), 1);
+			}
+		});
+
 		for (const qty of [
 			{ type: 'integer' as const, const: 1 },
 			{ type: 'number' as const, const: 0 },
+			{ type: 'number' as const, const: 2.5 },
 			{ type: 'number' as const, const: 1.5, enum: [1.5, 2], default: 2 },
 		]) {
 			a.test(`${mode} validates numeric const ${qty.const}`, async (a: TestApi) => {

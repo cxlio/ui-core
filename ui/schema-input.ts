@@ -35,7 +35,7 @@ export function getSchemaInput(
 		return tsx(InputText, { name, value: value ?? '' });
 	if (p.type === 'number' || p.type === 'integer')
 		return tsx(InputNumber, {
-			rejectRoundedFractions: p.type === 'integer',
+			rejectRoundedFractions: p.type === 'integer' || Number.isInteger(p.const),
 			name,
 			value: typeof value === 'number' ? value : undefined,
 		});
