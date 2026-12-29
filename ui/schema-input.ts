@@ -30,8 +30,8 @@ export function getSchemaInput(
 		return tsx(Select, { value: value, name }, ...options);
 	}
 
-	if (p.type === 'string' && typeof value === 'string')
-		return tsx(InputText, { name, value });
+	if (p.type === 'string' && (value === undefined || typeof value === 'string'))
+		return tsx(InputText, { name, value: value ?? '' });
 	if (p.type === 'number' || p.type === 'integer')
 		return tsx(InputNumber, {
 			name,
