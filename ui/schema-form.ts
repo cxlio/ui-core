@@ -55,10 +55,17 @@ function loadDefinitions(
 	}
 }
 
-function findNode(parent: JsonSchema, path: string): Definition {
+function findNode(parent: JsonSchema, fragment: string): Definition {
+	let path: string;
+	try {
+		path = decodeURIComponent(fragment);
+	} catch {
+		return true;
+	}
+
 	if (!path.startsWith('/')) return true;
 
-	for (const part of decodeURIComponent(path.slice(1)).split('/')) {
+	for (const part of path.slice(1).split('/')) {
 		const key = part.replaceAll('~1', '/').replaceAll('~0', '~');
 		if (!Object.hasOwn(parent, key)) return true;
 

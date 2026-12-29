@@ -49,6 +49,62 @@ function submissionAttempt(a: TestApi, form: Form, field: string) {
 	};
 }
 
+function pointerTests(a: TestApi, mode: string) {
+	for (const $ref of ['#/definitions/qty', '#%2Fdefinitions%2Fqty']) {
+		a.test(`${mode} validates required pointer ${$ref}`, async (a: TestApi) => {
+			const original = window.fetch;
+			let requests = 0;
+			try {
+				window.fetch = async () => {
+					requests++;
+					return new Response(null, { status: 404 });
+				};
+				const form = await mountForm(a, mode, {
+					required: ['qty', 'note'],
+					definitions: {
+						qty: { type: 'integer', minimum: 1 },
+						'a%2Fb': { type: 'string' },
+					},
+					properties: {
+						qty: { $ref },
+						note: { $ref: '#/definitions/a%252Fb' },
+					},
+				});
+				a.equal(requests, 0);
+				const qty = form.getElementByName('qty');
+				const note = form.getElementByName('note');
+				a.assert(qty instanceof InputNumber);
+				a.assert(note instanceof InputText);
+				a.equal(form.elements.size, 2);
+				note.value = 'ready';
+				const attempt = submissionAttempt(a, form, 'qty');
+				attempt(false);
+				qty.value = 0;
+				attempt(false);
+				qty.value = 2;
+				attempt(true, 2);
+				a.equal(form.getFormData().note, 'ready');
+			} finally {
+				window.fetch = original;
+			}
+		});
+	}
+
+	a.test(`${mode} skips only malformed pointer fragments`, async (a: TestApi) => {
+		const form = await mountForm(a, mode, {
+			definitions: { qty: { type: 'integer' } },
+			properties: {
+				before: { type: 'string' },
+				broken: { $ref: '#/definitions/%FF' },
+				qty: { $ref: '#%2Fdefinitions%2Fqty' },
+			},
+		});
+		a.assert(form.getElementByName('before') instanceof InputText);
+		a.equal(form.getElementByName('broken'), undefined);
+		a.assert(form.getElementByName('qty') instanceof InputNumber);
+	});
+}
+
 function remoteFailureTests(a: TestApi, mode: string) {
 	for (const [label, failure] of [
 		['text 404', () => new Response('Not found', { status: 404 })],
@@ -400,6 +456,8 @@ export default spec('schema-form', a => {
 
 	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
 		remoteFailureTests(a, mode);
+
+		pointerTests(a, mode);
 
 		a.test(`${mode} rejects fractions rounded to a number const`, async (a: TestApi) => {
 			const schema = { properties: { qty: { type: 'number' as const, const: 1 } } };
