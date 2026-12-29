@@ -1173,7 +1173,7 @@ export default spec('input-currency', a => {
 
 	for (const native of [true, false]) {
 		const kind = native ? 'native' : 'custom';
-		a.test(`rejects multiple currency amounts in ${kind} forms`, async a => {
+		a.test(`rejects repeated decimal grouping and multiple currency amounts in ${kind} forms`, async a => {
 			const previous = content.registeredLocales.de;
 			content.register({
 				...content.locale.value,
@@ -1183,7 +1183,7 @@ export default spec('input-currency', a => {
 				currencyCode: 'EUR',
 			});
 			try {
-				for (const [locale, multiple, single, expected, currency, currencyDisplay] of [
+				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
 					['en', 'USD 125 USD 300', 'USD 125', 125],
 					['en', '125 USD 300 USD', '125 USD', 125],
 					['en', 'EUR 125 EUR 300', 'EUR 125', 125, 'EUR'],
@@ -1213,6 +1213,9 @@ export default spec('input-currency', a => {
 					['en', 'USD 100-200', 'USD −100', -100],
 					['en', '$100−200', '−$100', -100],
 					['de', '100 − 200 EUR', '−200 EUR', -200],
+					['en', '1.234.567', '1,234,567', 1234567],
+					['fr', '1,234,567', '1\u202f234\u202f567', 1234567],
+					['fr', '-1,234,567', '1\u202f234\u202f567', 1234567],
 					['en', '$100 - 200', '-$100', -100],
 					['en', '100-$200', '$200', 200],
 					['de', '100-200 €', '200 €', 200],
@@ -1245,7 +1248,7 @@ export default spec('input-currency', a => {
 					});
 					const checkRejected = () => {
 						a.ok(Number.isNaN(input.value));
-						a.equal(input.inputEl.value, multiple);
+						a.equal(input.inputEl.value, rejected);
 						a.ok(input.invalid);
 						a.equal(form.checkValidity(), false);
 						form.requestSubmit();
@@ -1253,13 +1256,13 @@ export default spec('input-currency', a => {
 					};
 
 					input.focus();
-					enter(input, multiple);
+					enter(input, rejected);
 					checkRejected();
 					input.inputEl.blur();
 					checkRejected();
 
 					input.focus();
-					enter(input, single);
+					enter(input, correction);
 					input.inputEl.blur();
 					a.equal(input.inputEl.value, new Intl.NumberFormat(
 						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR' }[locale],
