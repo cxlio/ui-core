@@ -189,10 +189,13 @@ function hasForeignMarker(text: string, locale: string, currency: string, decima
 	return false;
 }
 
-function hasForeignCode(text: string, currency: string) {
+function hasForeignCode(text: string, currency: string, decimal: string, group?: string) {
 	const prefix = /^[()+−\s-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/u.exec(text)?.[1];
 	const suffix = /(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s-]*$/u.exec(text)?.[1];
-	return [prefix, suffix].some(code =>
+	const [, labeled, amount] = /^\D+:\s*([A-Za-z]{3})(.*)$/u.exec(text) ?? [];
+	const codeAfterLabel = amount && /\d/.test(amount) && isSingleAmount(amount, decimal, group)
+		? labeled : undefined;
+	return [prefix, suffix, codeAfterLabel].some(code =>
 		code && code.toUpperCase() !== currency.toUpperCase() && currencyCodes.has(code.toUpperCase()),
 	);
 }
@@ -437,10 +440,10 @@ export class InputCurrency extends NumericInput {
 							value = asciiDigits(value);
 							if (/\d[^\d–—\t]*[–—\t]\D*\d/.test(value)) return NaN;
 							const text = value.replace(/\p{Bidi_Control}/gu, '');
-							if (hasForeignCode(text, currency)) return NaN;
 							const separator = value.includes(decimal) || locale.decimalSeparator === activeGroup()
 								? decimal
 								: locale.decimalSeparator;
+							if (hasForeignCode(text, currency, separator, group)) return NaN;
 							if (hasForeignMarker(text, locale.localeName, currency, separator)) return NaN;
 							if (hasInteriorMarker(text, markers)) return NaN;
 							const marked = text.replace(markers, '$');

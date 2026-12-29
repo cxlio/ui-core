@@ -1333,6 +1333,15 @@ export default spec('input-currency', a => {
 
 			input.locale = 'en';
 			await frame();
+			for (const text of [
+				'Total: JPY 12,500', 'Amount due: EUR 125.00', 'Total: jpy 12500',
+				'Invoice: Total: JPY 12,500',
+			]) {
+				reject(text);
+				accept('Total: USD 125.00', 125);
+			}
+			accept('Total: 125.00', 125);
+			accept('Total: JPY saved 125', 125);
 			reject('JPY 12500');
 			accept('USD 125.00', 125);
 			reject('12500 jpy');
@@ -1354,6 +1363,8 @@ export default spec('input-currency', a => {
 			accept('125 euros saved', 125);
 			input.format = { currency: 'JPY' };
 			await frame();
+			reject('Total: USD 125.00');
+			accept('Total: JPY 12,500', 12500);
 			accept('JPY 12500', 12500);
 			reject('12,500.00 US dollars');
 			accept('12,500 Japanese yen', 12500);
