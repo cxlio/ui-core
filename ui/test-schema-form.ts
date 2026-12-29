@@ -1,3 +1,4 @@
+import type { JSONSchema7 as JsonSchema } from 'json-schema';
 import { Checkbox } from './checkbox.js';
 import { spec, type TestApi } from '@cxl/spec';
 import { InputNumber } from './input-number.js';
@@ -26,6 +27,28 @@ async function mountSchema(a: TestApi, schema: SchemaForm['schema']) {
 	return form;
 }
 
+async function mountForm(a: TestApi, mode: string, schema: JsonSchema) {
+	if (mode === 'generateForm') {
+		const form = await generateForm(schema);
+		a.dom.append(form);
+		return form;
+	}
+	return mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
+}
+
+function submissionAttempt(a: TestApi, form: Form, field: string) {
+	const submitted: unknown[] = [];
+	form.addEventListener('submit', () => submitted.push(form.getFormData()[field]));
+
+	return (valid: boolean, expected?: unknown) => {
+		const before = submitted.length;
+		a.equal(form.checkValidity(), valid);
+		form.submit();
+		a.equal(submitted.length, before + Number(valid));
+		if (valid) a.equal(submitted[before], expected);
+	};
+}
+
 function conflictingConstTests(a: TestApi, mode: string) {
 	for (const field of [
 		{ type: 'string' as const, const: 42 },
@@ -35,10 +58,7 @@ function conflictingConstTests(a: TestApi, mode: string) {
 		a.test(`${mode} blocks ${field.type} with conflicting const`, async (a: TestApi) => {
 			const required = field.type === 'string';
 			const schema = { required: required ? ['item'] : [], properties: { item: field } };
-			const form = mode === 'generateForm'
-				? await generateForm(schema)
-				: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
-			if (mode === 'generateForm') a.dom.append(form);
+			const form = await mountForm(a, mode, schema);
 			const control = form.getElementByName('item');
 			let submissions = 0;
 			form.addEventListener('submit', () => submissions++);
@@ -84,10 +104,7 @@ function nullConstTests(a: TestApi, mode: string) {
 				const item = constrained ? { ...field, const: null } : field;
 				const required = field.type === 'string' ? ['item'] : [];
 				const schema = { required, properties: { item } };
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const control = form.getElementByName('item');
 				const submitted: unknown[] = [];
 				form.addEventListener('submit', () => submitted.push(form.getFormData().item));
@@ -132,10 +149,7 @@ function incompatibleDefaultTests(a: TestApi) {
 						city: { type: 'string' as const, default: 'Paris' },
 					},
 				};
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const input = form.getElementByName('name');
 				a.assert(input instanceof InputText);
 				a.equal([...form.elements].filter(el => el.name === 'name').length, 1);
@@ -298,10 +312,7 @@ export default spec('schema-form', a => {
 	for (const mode of ['generateForm', 'JSON schema input', 'object schema input']) {
 		a.test(`${mode} rejects fractions rounded to a number const`, async (a: TestApi) => {
 			const schema = { properties: { qty: { type: 'number' as const, const: 1 } } };
-			const form = mode === 'generateForm'
-				? await generateForm(schema)
-				: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
-			if (mode === 'generateForm') a.dom.append(form);
+			const form = await mountForm(a, mode, schema);
 			const control = form.getElementByName('qty');
 			a.assert(control instanceof InputNumber);
 			const input = control.inputEl;
@@ -340,10 +351,7 @@ export default spec('schema-form', a => {
 			a.test(`${mode} validates numeric const ${qty.const}`, async (a: TestApi) => {
 				const required = qty.type === 'integer';
 				const schema = { required: required ? ['qty'] : [], properties: { qty } };
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const control = form.getElementByName('qty');
 				a.assert(control instanceof InputNumber || control instanceof Select);
 				const submitted: unknown[] = [];
@@ -382,10 +390,7 @@ export default spec('schema-form', a => {
 			a.test(`${mode} validates string const on ${label}`, async (a: TestApi) => {
 				const text = { type: 'string' as const, ...constraints };
 				const schema = { required: required ? ['text'] : [], properties: { text } };
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, mode === 'object schema input' ? schema : JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const control = form.getElementByName('text');
 				a.assert(control instanceof InputText || control instanceof Select);
 				const submitted: unknown[] = [];
@@ -429,10 +434,7 @@ export default spec('schema-form', a => {
 					required: required ? ['choice'] : [],
 					properties: { choice: { type, enum: [2, '2'] } },
 				};
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const select = form.getElementByName('choice');
 				a.assert(select instanceof Select);
 				const submitted: unknown[] = [];
@@ -460,10 +462,7 @@ export default spec('schema-form', a => {
 					required: required ? ['status'] : [],
 					properties: { status: { enum: [...invalid, expected], const: expected } },
 				};
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const select = form.getElementByName('status');
 				a.assert(select instanceof Select);
 				const submitted: unknown[] = [];
@@ -507,22 +506,15 @@ export default spec('schema-form', a => {
 				const presence = required ? 'required' : 'optional';
 				a.test(`${mode} ${presence} untyped enum ${label}`, async (a: TestApi) => {
 					const schema = { required: required ? ['choice'] : [], properties: { choice } };
-					const form = mode === 'generateForm'
-						? await generateForm(schema)
-						: await mountSchema(a, JSON.stringify(schema));
-					if (mode === 'generateForm') a.dom.append(form);
+					const form = await mountForm(a, mode, schema);
 					const select = form.getElementByName('choice');
 					a.assert(select instanceof Select);
-					const submitted: unknown[] = [];
-					form.addEventListener('submit', () => submitted.push(form.getFormData().choice));
+					const attempt = submissionAttempt(a, form, 'choice');
 
 					for (const value of [...choice.enum, undefined, 2]) {
 						select.value = value;
 						const valid = value === undefined ? !required : accepted.some(option => option === value);
-						a.equal(form.checkValidity(), valid);
-						form.submit();
-						a.equal(submitted.length, Number(valid));
-						if (valid) a.equal(submitted.pop(), value);
+						attempt(valid, value);
 					}
 				});
 			}
@@ -534,23 +526,16 @@ export default spec('schema-form', a => {
 				a.test(`${mode} ${label} ${type ?? 'untyped'} mixed enum length limits`, async (a: TestApi) => {
 					const choice = { type, enum: [0, 2, true, 'A', '😀a', 'ABC'], minLength: 2, maxLength: 2 };
 					const schema = { required: required ? ['choice'] : [], properties: { choice } };
-					const form = mode === 'generateForm'
-						? await generateForm(schema)
-						: await mountSchema(a, JSON.stringify(schema));
-					if (mode === 'generateForm') a.dom.append(form);
+					const form = await mountForm(a, mode, schema);
 					const select = form.getElementByName('choice');
 					a.assert(select instanceof Select);
-					const submitted: unknown[] = [];
-					form.addEventListener('submit', () => submitted.push(form.getFormData().choice));
+					const attempt = submissionAttempt(a, form, 'choice');
 
 					for (const value of [...choice.enum, undefined, '😀a']) {
 						select.value = value;
 						const valid = value === undefined ? !required
 							: typeof value === 'string' ? value === '😀a' : type === undefined;
-						a.equal(form.checkValidity(), valid);
-						form.submit();
-						a.equal(submitted.length, Number(valid));
-						if (valid) a.equal(submitted.pop(), value);
+						attempt(valid, value);
 					}
 				});
 			}
@@ -564,22 +549,10 @@ export default spec('schema-form', a => {
 						required: required ? ['text'] : [],
 						properties: { text: { type, enum: options, pattern: '^\\p{L}+$' } },
 					};
-					const form = mode === 'generateForm'
-						? await generateForm(schema)
-						: await mountSchema(a, JSON.stringify(schema));
-					if (mode === 'generateForm') a.dom.append(form);
+					const form = await mountForm(a, mode, schema);
 					const select = form.getElementByName('text');
 					a.assert(select instanceof Select);
-					const submitted: unknown[] = [];
-					form.addEventListener('submit', () => submitted.push(form.getFormData().text));
-
-					function attempt(valid: boolean, expected?: string | number) {
-						const before = submitted.length;
-						a.equal(form.checkValidity(), valid);
-						form.submit();
-						a.equal(submitted.length, before + Number(valid));
-						if (valid) a.equal(submitted[before], expected);
-					}
+					const attempt = submissionAttempt(a, form, 'text');
 
 					attempt(!required);
 					select.value = 'A1';
@@ -606,22 +579,12 @@ export default spec('schema-form', a => {
 						qty: { type: 'number' as const, ...bounds },
 					},
 				};
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const code = form.getElementByName('code');
 				const qty = form.getElementByName('qty');
 				a.assert(code instanceof InputText || code instanceof Select);
 				a.assert(qty instanceof InputNumber);
-				const submitted: unknown[] = [];
-				form.addEventListener('submit', () => submitted.push(form.getFormData().code));
-				const attempt = (valid: boolean) => {
-					a.equal(form.checkValidity(), valid);
-					form.submit();
-					a.equal(submitted.length, Number(valid));
-					if (valid) a.equal(submitted.pop(), code.value);
-				};
+				const attempt = submissionAttempt(a, form, 'code');
 
 				qty.value = 2;
 				attempt(false);
@@ -630,11 +593,11 @@ export default spec('schema-form', a => {
 				for (const value of ['ABC', '01', '99']) {
 					code.value = value;
 					a.equal(code.value, value);
-					attempt(true);
+					attempt(true, value);
 				}
 				for (const value of [1, 7, 6]) {
 					qty.value = value;
-					attempt(value === 6);
+					attempt(value === 6, '99');
 				}
 			});
 		});
@@ -652,14 +615,14 @@ export default spec('schema-form', a => {
 			a.test(`${mode} validates ${JSON.stringify(constraints)} with ${valid}`, async (a: TestApi) => {
 				const field = { type: 'string' as const, ...constraints };
 				const required = optional ? [] : ['text'];
-				const form = mode === 'generateForm'
-					? await generateForm({ required, properties: { text: field } })
-					: await mountSchema(a, JSON.stringify({
+				const schema = mode === 'generateForm'
+					? { required, properties: { text: field } }
+					: {
 						required,
 						definitions: { field },
 						properties: { text: { $ref: '#/definitions/field' } },
-					}));
-				if (mode === 'generateForm') a.dom.append(form);
+					};
+				const form = await mountForm(a, mode, schema);
 				const input = form.getElementByName('text');
 				a.assert(input instanceof InputText);
 				const submitted: unknown[] = [];
@@ -698,10 +661,7 @@ export default spec('schema-form', a => {
 					properties: { consent: { $ref: '#/definitions/flag' } },
 					required: required ? ['consent'] : [],
 				};
-				const form = mode === 'generateForm'
-					? await generateForm(schema)
-					: await mountSchema(a, JSON.stringify(schema));
-				if (mode === 'generateForm') a.dom.append(form);
+				const form = await mountForm(a, mode, schema);
 				const checkbox = form.getElementByName('consent');
 				a.assert(checkbox instanceof Checkbox);
 				const submitted: unknown[] = [];
@@ -736,10 +696,7 @@ export default spec('schema-form', a => {
 					tips: { type: 'boolean' as const },
 				},
 			};
-			const form = mode === 'generateForm'
-				? await generateForm(schema)
-				: await mountSchema(a, JSON.stringify(schema));
-			if (mode === 'generateForm') a.dom.append(form);
+			const form = await mountForm(a, mode, schema);
 			function checkbox(name: string) {
 				const input = form.getElementByName(name);
 				a.assert(input instanceof Checkbox);
