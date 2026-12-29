@@ -786,6 +786,13 @@ export default spec('input-currency', a => {
 				form.append(input);
 				a.dom.append(form);
 				await frame();
+				for (const text of ['١٠٠ ج.م.\u200f ٢٠٠', '(١٠٠ج.م.٢٠٠)']) {
+					enter(input, text);
+					a.ok(Number.isNaN(input.value));
+					input.inputEl.dispatchEvent(new Event('blur'));
+					a.equal(input.inputEl.value, text);
+					a.equal(form.checkValidity(), false);
+				}
 				for (const [text, amount] of [
 					[formatter.format(-1234.56), -1234.56],
 					[formatter.format(1234.56), 1234.56],
@@ -1188,6 +1195,12 @@ export default spec('input-currency', a => {
 					['en', '(100 200) USD', '(1,234.56) USD', -1234.56, 'USD', 'code'],
 					['en', '(USD 100 to 200)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
 					['en', '(100 200 USD)', '(1,234.56 USD)', -1234.56, 'USD', 'code'],
+					['en', '100 USD 200.50', 'USD 1,234.56', 1234.56],
+					['en', '100usd200.50', '1,234.56 USD', 1234.56, 'USD', 'code'],
+					['en', '100$200.50', '$1,234.56', 1234.56],
+					['en', '(100 $ 200.50)', '($1,234.56)', -1234.56],
+					['en', '(100$200.50)', '(1,234.56$)', -1234.56],
+					['de', '100 € 200,50', '1.234,56 €', 1234.56],
 					['en', '(100 USD 200.50)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
 					['en', '(100 usd 200.50)', '(1,234.56 USD)', -1234.56],
 					['de', '(100 EUR 200,50)', '(1.234,56 EUR)', -1234.56, 'EUR', 'name'],
@@ -1285,6 +1298,7 @@ export default spec('input-currency', a => {
 				['USD -123', -123],
 				['USD 123', 123],
 				['12−3', 123],
+				['100€200', 100200],
 				['−$1,234.56', -1234.56],
 				['-$100', -100],
 				['-$1,234.56', -1234.56],

@@ -59,11 +59,14 @@ function currencyMarkers(symbols: Intl.NumberFormat, token: string) {
 	return markers;
 }
 
-function hasInteriorCode(value: string, currency: string) {
-	const text = value.replace(/\p{Bidi_Control}/gu, '').trim();
-	if (!text.startsWith('(') || !text.endsWith(')')) return false;
-	const parts = text.split(currencyCodePattern(currency));
-	return parts.filter(part => /\d/.test(part)).length > 1;
+function hasInteriorMarker(value: string, currency: string, symbol: string, display?: string) {
+	const bidi = /\p{Bidi_Control}/gu;
+	const text = value.replace(bidi, '');
+	symbol = symbol.replace(bidi, '');
+	const interior = /\d([\s\S]*)\d/.exec(text)?.[1];
+	if (!interior) return false;
+	return (display !== 'name' && symbol !== '' && symbol !== currency.toUpperCase() && interior.includes(symbol)) ||
+		currencyCodePattern(currency).test(interior);
 }
 
 function hasMultiplePrices(value: string, markers: Set<string | RegExp>) {
@@ -319,7 +322,7 @@ export class InputCurrency extends NumericInput {
 									value.toUpperCase().includes(currency.toUpperCase()))) return NaN;
 							if (hasMultiplePrices(value, markers)) return NaN;
 							const parenthesized = value.includes('(');
-							if (parenthesized && hasInteriorCode(value, currency)) return NaN;
+							if (hasInteriorMarker(value, currency, currencyToken, $.format?.currencyDisplay)) return NaN;
 							const unmarked = value.replace(currencyToken, '');
 							if (hasCompactMarker(unmarked, currency)) return NaN;
 							const codedAccounting = parenthesized && currencyToken === currency.toUpperCase();
