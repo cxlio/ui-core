@@ -18,12 +18,15 @@ declare module './component.js' {
 	}
 }
 
+const MAX_RENDERED_STARS = 100;
+
 export function getStars(
-	n: number,
+	count: number,
 	cls: string,
 	createStar: (index: number) => HTMLElement = () =>
 		create(Icon, { name: 'star', fill: true }),
 ) {
+	const n = Math.min(count, MAX_RENDERED_STARS);
 	const stars: HTMLElement[] = [];
 	let star: HTMLElement | undefined,
 		i = 0;

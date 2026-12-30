@@ -38,6 +38,7 @@ const core = spec('core', async a => {
 	(
 		await Promise.all([
 			import('./test-radio.js'),
+			import('./test-rating.js'),
 			import('./test-a11y.js'),
 			import('./test-alert-error.js'),
 			import('./test-dialog-alert.js'),
