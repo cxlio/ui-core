@@ -49,6 +49,26 @@ export default spec('date', a => {
 		a.equal(parseDate('2026-12-30T23:45:00Z').getTime(), Date.UTC(2026, 11, 30, 23, 45));
 	});
 
+	a.test('rejects impossible dates in ISO timestamps', (a: TestApi) => {
+		for (const input of [
+			'2026-02-29T10:00:00Z',
+			'2026-04-31T12:30',
+			'2026-02-29T10:00:00+02:00',
+		])
+			a.ok(Number.isNaN(parseDate(input).getTime()));
+	});
+
+	a.test('preserves offset and local timestamp semantics', (a: TestApi) => {
+		a.equal(
+			parseDate('2024-02-29T23:30:00-05:00').getTime(),
+			Date.UTC(2024, 2, 1, 4, 30),
+		);
+		a.equal(
+			parseDate('2026-04-30T12:30').getTime(),
+			new Date(2026, 3, 30, 12, 30).getTime(),
+		);
+	});
+
 	a.test('rejects impossible calendar dates', (a: TestApi) => {
 		for (const input of ['2026-02-29', '1900-02-29', '2026-04-31'])
 			a.ok(Number.isNaN(parseDate(input).getTime()));
@@ -73,6 +93,16 @@ export default spec('date', a => {
 		await check(new Date(NaN));
 		return { el, check };
 	}
+
+	a.test('rejects initial and updated impossible timestamps and recovers', async (a: TestApi) => {
+		const { el, check } = await checkInvalidDate(a, '2026-02-29T10:00:00Z');
+		el.setAttribute('date', '2026-04-30T12:30');
+		await check(new Date(2026, 3, 30, 12, 30));
+		el.setAttribute('date', '2026-04-31T12:30');
+		await check(new Date(NaN));
+		el.setAttribute('date', '2024-02-29T23:30:00-05:00');
+		await check(new Date(Date.UTC(2024, 2, 1, 4, 30)));
+	});
 
 	a.test('rejects initial and updated impossible times and recovers', async (a: TestApi) => {
 		const { el, check } = await checkInvalidDate(a, '25:15');

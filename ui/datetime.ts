@@ -11,6 +11,7 @@ export type DatePresetFormat =
 export const DAY = 24 * 60 * 60 * 1000;
 export const TimeRegex =
 	/^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*(?::(\d{1,2})\s*)?([pPaA][mM])?/;
+const TimestampDateRegex = /^(\d{4}-\d{2}-(\d{2}))[Tt]/;
 const SimpleDateRegex = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
 function isCompleteTime(m: RegExpExecArray) {
@@ -41,6 +42,10 @@ export function parseTime(time: string) {
 export function parseDate(date: string) {
 	const time = TimeRegex.exec(date);
 	if (time && isCompleteTime(time)) return parseClock(time);
+
+	const timestamp = TimestampDateRegex.exec(date);
+	if (timestamp?.[1] && new Date(timestamp[1]).getUTCDate() !== Number(timestamp[2]))
+		return new Date(NaN);
 
 	const match = SimpleDateRegex.exec(date);
 	const result = new Date(match ? `${date}T00:00` : date);
