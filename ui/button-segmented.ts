@@ -106,6 +106,7 @@ export class ButtonSegmented extends SelectableHost {
 	protected setSelected(option: Option | undefined) {
 		const resolvesPendingValue = option && option === this.pendingOption;
 		super.setSelected(option);
+		this.setAria('activedescendant', null);
 		if (resolvesPendingValue) this.setFormValue(this.value);
 	}
 }
@@ -154,6 +155,6 @@ component(ButtonSegmented, {
 		disabledStyles,
 		Slot,
 		focusable,
-		host => selectableNavigation({ host, axis: 'x' }),
+		host => selectableNavigation({ host, input: host, axis: 'x' }),
 	],
 });
