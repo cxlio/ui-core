@@ -167,6 +167,7 @@ export class Autocomplete extends Component {
 						const focused = $.doSearch(term);
 						emptySlot.style.display = focused ? 'none' : '';
 						if (focused) setFocused(input, focused);
+						else input.setAria('activedescendant', null);
 					}
 
 					getShadow($).append(menu, caret);

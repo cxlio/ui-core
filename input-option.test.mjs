@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-test('c-input-option preserves custom text and selected values', async t => {
+async function setup(t) {
 	const bundle = await build({
 		stdin: {
 			contents: `
@@ -12,6 +12,7 @@ test('c-input-option preserves custom text and selected values', async t => {
 				import './ui/input-option.ts';
 				import './ui/option.ts';
 				import './ui/autocomplete.ts';
+				import './ui/autocomplete-dynamic.ts';
 			`,
 			resolveDir: process.cwd(),
 		},
@@ -25,6 +26,11 @@ test('c-input-option preserves custom text and selected values', async t => {
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+	return page;
+}
+
+test('c-input-option preserves custom text and selected values', async t => {
+	const page = await setup(t);
 	await page.setContent(`
 		<form>
 			<c-field>
@@ -44,10 +50,18 @@ test('c-input-option preserves custom text and selected values', async t => {
 
 	await input.focus();
 	await page.keyboard.type('Boston');
-	const boston = { text: 'Boston', value: 'Boston', valid: true, data: 'Boston' };
+	const boston = {
+		text: 'Boston',
+		value: 'Boston',
+		valid: true,
+		data: 'Boston',
+	};
 	assert.deepEqual(await state(), boston);
 	await page.keyboard.press('Tab');
-	assert.equal(await page.evaluate(() => document.activeElement.localName), 'button');
+	assert.equal(
+		await page.evaluate(() => document.activeElement.localName),
+		'button',
+	);
 	assert.deepEqual(await state(), boston);
 
 	await input.evaluate(el => el.select());
@@ -107,4 +121,103 @@ test('c-input-option preserves custom text and selected values', async t => {
 		valid: true,
 		data: 'NY',
 	});
+});
+
+test('autocomplete clears and restores active focus across empty results', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<form>
+			<c-field>
+				<c-input-option name="city"></c-input-option>
+				<c-autocomplete>
+					<c-option id="boston" value="BOS">Boston</c-option>
+					<c-option id="boise" value="BOI">Boise</c-option>
+					<span slot="empty">No results</span>
+				</c-autocomplete>
+			</c-field>
+		</form>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const check = async active => {
+		assert.deepEqual(
+			await input.evaluate(el => [
+				el.getAttribute('aria-expanded'),
+				el.getAttribute('aria-activedescendant'),
+				...Array.from(document.querySelectorAll('c-option'), o => [
+					o.hidden,
+					o.focused,
+				]),
+			]),
+			[
+				'true',
+				active,
+				[!active, active === 'boston'],
+				[!active, active === 'boise'],
+			],
+		);
+	};
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await page.waitForFunction(() => document.querySelector('#boston').focused);
+	await page.keyboard.press('ArrowDown');
+	await check('boise');
+	await page.keyboard.type('z');
+	await page.waitForFunction(() => document.querySelector('#boise').hidden);
+	await check(null);
+	await page.keyboard.press('Backspace');
+	await page.waitForFunction(() => !document.querySelector('#boston').hidden);
+	await check('boston');
+	await page.keyboard.press('Enter');
+	assert.deepEqual(
+		await input.evaluate(el => [
+			el.value,
+			document.querySelector('#boston').selected,
+			new FormData(el.closest('form')).get('city'),
+		]),
+		['Boston', true, 'BOS'],
+	);
+});
+
+test('dynamic autocomplete tracks consumer results at search time', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete-dynamic>
+				<c-option id="first">Boston</c-option>
+			</c-autocomplete-dynamic>
+		</c-field>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el =>
+		el.addEventListener('search', event => {
+			el.dataset.term = event.detail;
+		}),
+	);
+	const search = async (term, active) => {
+		await page.keyboard.type(term.at(-1));
+		await page.waitForFunction(
+			(el, value) => el.dataset.term === value,
+			{},
+			menu,
+			term,
+		);
+		assert.equal(
+			await input.evaluate(el =>
+				el.getAttribute('aria-activedescendant'),
+			),
+			active,
+		);
+	};
+	await input.focus();
+	await search('B', 'first');
+	await search('Bx', 'first');
+	assert.equal(await page.$eval('#first', el => el.hidden), false);
+	await menu.evaluate(el => el.replaceChildren());
+	await search('Bxy', null);
+	await menu.evaluate(
+		el => (el.innerHTML = '<c-option id="new">Denver</c-option>'),
+	);
+	await search('Bxyz', 'new');
 });
