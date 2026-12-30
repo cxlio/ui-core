@@ -11,7 +11,7 @@ import {
 import { selectableHost } from './selectable-host.js';
 import { SelectOption, selectBehavior, selectMenuStyles } from './select.js';
 import { fieldInput } from './field-input.js';
-import { merge } from './rx.js';
+import { EMPTY, merge } from './rx.js';
 import { on, onKeyAction } from './dom.js';
 import { ariaId, role } from './a11y.js';
 import { isNativeValue } from './input-proxy.js';
@@ -235,6 +235,11 @@ export class Autocomplete extends Component {
 								}),
 								merge(
 									selectableHost($),
+									input instanceof InputOption
+										? attributeChanged(input, 'selected').filter(
+												option => !option,
+											)
+										: EMPTY,
 									attributeChanged(input, 'value')
 										.filter(
 											() =>

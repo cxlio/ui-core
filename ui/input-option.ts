@@ -63,6 +63,8 @@ export class InputOption extends InputTextBase {
 		className: 'input',
 	});
 
+	private editingSelection = false;
+
 	static {
 		component(InputOption, {
 			tagName: 'c-input-option',
@@ -78,13 +80,23 @@ export class InputOption extends InputTextBase {
 							host.selected?.textContent ??
 							(typeof val === 'string' ? val : ''),
 						toValue: val => {
-							if (!val) return undefined;
-							return host.selected ? host.selected.value : val;
+							if (host.selected) {
+								if (val && val === host.selected.textContent)
+									return host.selected.value;
+								host.editingSelection = true;
+								try {
+									host.selected = undefined;
+								} finally {
+									host.editingSelection = false;
+								}
+							}
+							return val || undefined;
 						},
 					}),
 				$ => {
 					return attributeChanged($, 'selected').tap(val => {
-						const text = $.selected?.textContent;
+						if ($.editingSelection && !val) return;
+						const text = val?.textContent;
 						$.value = val?.value;
 						$.setInputValue(text ?? '');
 						scrollInputToEnd($.inputEl);

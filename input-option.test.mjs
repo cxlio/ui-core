@@ -42,6 +42,7 @@ test('c-input-option preserves custom text and selected values', async t => {
 	const input = await page.waitForSelector('c-input-option input');
 	const state = () =>
 		page.$eval('c-input-option', el => ({
+			selected: el.selected?.value,
 			text: el.querySelector('input').value,
 			value: el.value,
 			valid: el.checkValidity(),
@@ -79,32 +80,80 @@ test('c-input-option preserves custom text and selected values', async t => {
 		data: 'Denver',
 	});
 
-	await page.$eval('c-input-option', el => {
-		const option = document.createElement('c-option');
-		option.textContent = 'Boston';
-		option.value = 'BOS';
-		el.selected = option;
-	});
-	await page.keyboard.press('Tab');
-	assert.deepEqual(await state(), {
+	const selected = {
+		selected: 'BOS',
 		text: 'Boston',
 		value: 'BOS',
 		valid: true,
 		data: 'BOS',
+	};
+	const denver = { text: 'Denver', value: 'Denver', valid: true, data: 'Denver' };
+	async function checkReplacement(input, autocomplete = false) {
+		async function checkDeselection() {
+			if (!autocomplete) return;
+			const option = await page.$eval('c-option[value="BOS"]', o => ({
+				selected: o.selected,
+				ariaSelected: o.getAttribute('aria-selected'),
+			}));
+			assert.equal(option.selected, false);
+			assert.notEqual(option.ariaSelected, 'true');
+			await page.$eval('c-autocomplete', el => {
+				el.append(document.createElement('c-option'));
+			});
+		}
+		const selectBoston = () => page.$eval('c-input-option', el => {
+			const option = document.querySelector('c-option[value="BOS"]') ??
+				document.createElement('c-option');
+			option.textContent = 'Boston';
+			option.value = 'BOS';
+			el.selected = option;
+		});
+		await input.focus();
+		await selectBoston();
+		await page.keyboard.press('Tab');
+		assert.deepEqual(await state(), selected);
+
+		await input.evaluate(el => el.select());
+		await page.keyboard.type('Denver');
+		await checkDeselection();
+		assert.deepEqual(await state(), denver);
+		await page.keyboard.press('Tab');
+		assert.deepEqual(await state(), denver);
+
+		await selectBoston();
+		await input.evaluate(el => el.select());
+		await page.keyboard.press('Backspace');
+		await checkDeselection();
+		assert.deepEqual(await state(), { text: '', valid: false, data: null });
+		await selectBoston();
+		await page.keyboard.press('Tab');
+		assert.deepEqual(await state(), selected);
+	}
+	await checkReplacement(input);
+	const external = await page.$eval('c-input-option', el => {
+		const option = el.selected;
+		option.selected = true;
+		document.body.append(option);
+		return option.selected;
 	});
+	assert.equal(external, true);
+	await input.evaluate(el => el.select());
+	await page.keyboard.type('Denver');
+	assert.equal(await page.$eval('c-option', o => o.selected), true);
 
 	await page.setContent(`
 		<form>
 			<c-field>
 				<c-input-option name="city" rules="required"></c-input-option>
 				<c-autocomplete>
+					<c-option value="BOS">Boston</c-option>
 					<c-option value="NY">New York</c-option>
 				</c-autocomplete>
 			</c-field>
 			<button>Next</button>
 		</form>
 	`);
-	await page.waitForSelector('c-input-option input[role="combobox"]');
+	const combo = await page.waitForSelector('c-input-option input[role="combobox"]');
 	await page.focus('c-input-option input');
 	await page.keyboard.type('NYC');
 	await page.keyboard.press('Tab');
@@ -116,11 +165,13 @@ test('c-input-option preserves custom text and selected values', async t => {
 	});
 	await page.$eval('c-input-option', el => (el.value = 'NY'));
 	assert.deepEqual(await state(), {
+		selected: 'NY',
 		text: 'New York',
 		value: 'NY',
 		valid: true,
 		data: 'NY',
 	});
+	await checkReplacement(combo, true);
 });
 
 test('autocomplete clears and restores active focus across empty results', async t => {
