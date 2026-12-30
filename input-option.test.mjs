@@ -330,6 +330,58 @@ test('debounced autocomplete respects focus transfer and option clicks', async t
 	}
 });
 
+test('Escape keeps autocomplete dismissed during debounce', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete debounce="400">
+				<c-option id="bos" value="BOS">Boston</c-option>
+				<c-option id="bou" value="BOU">Boulder</c-option>
+			</c-autocomplete>
+		</c-field>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const waitForBoston = () => page.waitForFunction(el =>
+		el.ariaExpanded === 'true' &&
+		el.getAttribute('aria-activedescendant') === 'bos' &&
+		document.querySelector('#bos').rendered?.checkVisibility(),
+		{}, input);
+	await input.focus();
+	await page.keyboard.type('B');
+	await waitForBoston();
+	await page.keyboard.type('o');
+	await page.keyboard.press('Escape');
+	await new Promise(resolve => setTimeout(resolve, 700));
+	assert.equal(await page.$eval('c-autocomplete', el => el.open), false);
+	assert.deepEqual(await input.evaluate(el => ({
+		expanded: el.ariaExpanded,
+		active: el.getAttribute('aria-activedescendant'),
+		focused: document.activeElement === el,
+		text: el.value,
+	})), { expanded: 'false', active: null, focused: true, text: 'Bo' });
+
+	await page.keyboard.press('ArrowDown');
+	await waitForBoston();
+	await page.keyboard.press('Enter');
+	assert.equal(await page.$eval('c-input-option', el => el.selected?.value), 'BOS');
+
+	await page.waitForFunction(el => el.ariaExpanded === 'false' &&
+		!document.querySelector('#bos').rendered?.checkVisibility(), {}, input);
+	await input.evaluate(el => el.select());
+	await page.keyboard.type('B');
+	await waitForBoston();
+	await page.keyboard.type('o');
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(el => el.ariaExpanded === 'false', {}, input);
+	await page.keyboard.type('u');
+	assert.equal(await input.evaluate(el => el.ariaExpanded), 'false');
+	await page.waitForFunction(el =>
+		el.ariaExpanded === 'true' && el.getAttribute('aria-activedescendant') === 'bou',
+		{}, input);
+	assert.equal(await page.$eval('#bos', el => el.hidden), true);
+});
+
 test('dynamic autocomplete searches once per edit and keyboard reopen', async t => {
 	const page = await setup(t);
 	await page.setContent(`
@@ -368,6 +420,15 @@ test('dynamic autocomplete searches once per edit and keyboard reopen', async t 
 		menu,
 	);
 	assert.deepEqual(await terms(), ['B', 'Bo', 'Bo']);
+
+	await page.keyboard.type('s');
+	await page.keyboard.press('Escape');
+	await new Promise(resolve => setTimeout(resolve, 500));
+	assert.equal(await isOpen(), false);
+	assert.deepEqual(await terms(), ['B', 'Bo', 'Bo']);
+	await page.keyboard.press('ArrowDown');
+	await page.waitForFunction(el => el.open, {}, menu);
+	assert.deepEqual(await terms(), ['B', 'Bo', 'Bo', 'Bos']);
 });
 
 test('dynamic autocomplete cancels stale searches across refocus', async t => {

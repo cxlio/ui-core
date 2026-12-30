@@ -207,9 +207,15 @@ export class Autocomplete extends Component {
 										$.open = true;
 									}),
 								get($, 'debounce').switchMap(v =>
-									merge(on(input, 'input'), on(input, 'blur'))
+									merge(
+										on(input, 'input'),
+										on(input, 'blur'),
+										on(menu, 'beforetoggle').filter(
+											ev => ev.newState === 'closed',
+										),
+									)
 										.switchMap(ev =>
-											ev.type === 'blur' ? EMPTY : timer(v),
+											ev.type === 'input' ? timer(v) : EMPTY,
 										)
 										.tap(() => {
 											if ($.open) search(input);
