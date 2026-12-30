@@ -1184,6 +1184,7 @@ export default spec('input-currency', a => {
 		'$25 (500g)', '$25 (5 kg)', '$25 (2.5 kg)', 'USD 25 (2 lbs)', 'US dollars 25 (4 oz)', '$25 (1 LB)',
 		'$25 (750 ml)', 'USD 25 (750ml)', '$99 (2 seats)', '$49 (4 users)', '$25(2.5 litres)',
 		'$25 (.50 litres)', 'USD 25 (,5L)',
+		'$25 (750 ml) each', '$25 (750 ml bottles)',
 	];
 	const billingTerms = ['Plan: $99 (12 months)', '$99 (30 days)', 'USD 99 (1 year)', '$99 (2 WEEKS)'];
 	['type', 'paste'].forEach(mode => {
