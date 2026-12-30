@@ -215,6 +215,22 @@ const currencyBySymbol: Record<string, string> = {
 	'₴': 'UAH', '₫': 'VND',
 };
 
+function labeledSuffixCode(text: string, locale: string, decimal: string) {
+	const label = text.indexOf(':');
+	if (label < 0) return;
+	const value = text.slice(label + 1).replaceAll(decimal, '.');
+	const boundary = /\d\.?[()\s+−-]*(?=\p{L})/u.exec(value);
+	if (!boundary) return;
+	const suffix = normalizeName(value.slice(boundary.index + boundary[0].length), locale);
+	const names = currencyNames(locale);
+	let longest = '';
+	for (const name of names.keys()) {
+		if (name.length <= longest.length || !suffix.startsWith(name)) continue;
+		if (!/^[\p{L}\p{M}\p{N}_]/u.test(suffix.slice(name.length))) longest = name;
+	}
+	return names.get(longest);
+}
+
 function hasForeignMarker(text: string, locale: string, currency: string, decimal: string) {
 	if (!/[\p{Sc}\p{L}]/u.test(text)) return false;
 	const amount = /\d(?:[\s\S]*\d)?/.exec(text);
@@ -236,7 +252,8 @@ function hasForeignMarker(text: string, locale: string, currency: string, decima
 		const code = currencyNames(locale).get(name);
 		if (code && code !== active) return true;
 	}
-	return false;
+	const suffixCode = labeledSuffixCode(text, locale, decimal);
+	return !!suffixCode && suffixCode !== active;
 }
 
 function labeledAmount(text: string, currency: string, markers: RegExp, decimal: string, group?: string) {
@@ -264,10 +281,10 @@ function hasForeignCode(text: string, currency: string, decimal: string, markers
 		const value = text.slice(label + 1).replace(markers, '$').replaceAll(decimal, '.');
 		for (const match of value.matchAll(/(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s\p{Sc}-]*\.?\d/gu))
 			if (isForeignCode(match[1], currency)) return true;
-		for (const match of value.matchAll(/\d\.?[)\s\p{Sc}+−-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/gu)) {
+		for (const match of value.matchAll(/\d\.?[)\s\p{Sc}+−-]*(?:([A-Za-z]{3})(?![\p{L}\p{M}_])|\(\s*([A-Za-z]{3})\s*\))/gu)) {
 			if (match[1]?.toUpperCase() === 'ALL'
 				&& /^\s+inclusive(?![\p{L}\p{M}\p{N}_])/iu.test(value.slice(match.index + match[0].length))) continue;
-			if (isForeignCode(match[1], currency)) return true;
+			if (isForeignCode(match[1] ?? match[2], currency)) return true;
 		}
 	}
 	const prefix = /^[()+−\s-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/u.exec(text)?.[1];

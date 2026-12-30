@@ -1612,6 +1612,16 @@ export default spec('input-currency', a => {
 			input.format = undefined;
 			await frame();
 			accept('Total: 125.00', 125);
+			[false, true].forEach(paste => {
+				reject('Total: 12,500 Japanese yen (estimated)', paste);
+				reject('Total: 125 Canadian dollars (ref #42)', paste);
+				accept('Total: 12,500 US dollars (estimated)', 12500, paste);
+				reject('Total: $125 (CAD) due', paste);
+				accept('Total: $125 (USD) due', 125, paste);
+			});
+			reject('Total: $125 (CAD)');
+			accept('Total: 125 euroscope due', 125);
+			accept('Total: 125 saved in Japanese yen today', 125);
 			reject('Total: Japanese yen 12,500', true);
 			accept('Total: US dollars 125.00', 125);
 			reject('Total: Canadian dollars 125.00');
@@ -1641,6 +1651,8 @@ export default spec('input-currency', a => {
 			await frame();
 			reject('Total: USD 125.00');
 			reject('Total: US dollars 125.00');
+			[false, true].forEach(paste =>
+				accept('Total: 12,500 Japanese yen (estimated)', 12500, paste));
 			accept('Total: Japanese yen 12,500', 12500);
 			accept('Total: JPY 12,500', 12500);
 			accept('JPY 12500', 12500);
