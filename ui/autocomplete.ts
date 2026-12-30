@@ -11,7 +11,7 @@ import {
 import { selectableHost } from './selectable-host.js';
 import { SelectOption, selectBehavior, selectMenuStyles } from './select.js';
 import { fieldInput } from './field-input.js';
-import { EMPTY, merge } from './rx.js';
+import { EMPTY, merge, timer } from './rx.js';
 import { on, onKeyAction } from './dom.js';
 import { ariaId, role } from './a11y.js';
 import { isNativeValue } from './input-proxy.js';
@@ -212,8 +212,10 @@ export class Autocomplete extends Component {
 										$.open = true;
 									}),
 								get($, 'debounce').switchMap(v =>
-									on(input, 'input')
-										.debounceTime(v)
+									merge(on(input, 'input'), on(input, 'blur'))
+										.switchMap(ev =>
+											ev.type === 'blur' ? EMPTY : timer(v),
+										)
 										.tap(() =>
 											$.open
 												? search(input)

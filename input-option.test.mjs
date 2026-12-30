@@ -272,3 +272,83 @@ test('dynamic autocomplete tracks consumer results at search time', async t => {
 	);
 	await search('Bxyz', 'new');
 });
+
+test('debounced autocomplete respects focus transfer and option clicks', async t => {
+	const page = await setup(t);
+	for (const mode of ['pointer', 'keyboard', 'select']) {
+		await t.test(mode, async () => {
+			await page.setContent(`
+				<form>
+					<c-field>
+						<c-input-option name="city"></c-input-option>
+						<c-autocomplete debounce="300">
+							<c-option id="boston" value="BOS">Boston</c-option>
+						</c-autocomplete>
+					</c-field>
+					<input name="street" id="street">
+				</form>
+			`);
+			const input = await page.waitForSelector('input[role="combobox"]');
+			const data = () => page.$eval('form', form =>
+				Object.fromEntries(new FormData(form)),
+			);
+			await input.focus();
+			await page.keyboard.type('Bo');
+			if (mode === 'keyboard') {
+				await page.keyboard.press('Tab');
+				if (!(await page.$eval('#street', el => el.matches(':focus'))))
+					await page.keyboard.press('Tab');
+			} else if (mode === 'pointer') await page.click('#street');
+			if (mode !== 'select') await page.keyboard.type('12');
+			await new Promise(resolve => setTimeout(resolve, 600));
+
+			if (mode === 'select') {
+				const option = await page.evaluateHandle(
+					() => document.querySelector('#boston').rendered,
+				);
+				await option.click();
+				assert.equal((await data()).city, 'BOS');
+				return;
+			}
+			assert.deepEqual(
+				await input.evaluate(el => [
+					document.activeElement.id,
+					document.querySelector('c-autocomplete').open,
+					el.getAttribute('aria-expanded'),
+					el.getAttribute('aria-activedescendant'),
+				]),
+				['street', false, 'false', null],
+			);
+			await page.click('#street');
+			assert.deepEqual(await data(), { city: 'Bo', street: '12' });
+			assert.ok(await page.$eval('#street', el => el.matches(':focus')));
+		});
+	}
+});
+
+test('dynamic autocomplete cancels stale searches across refocus', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete-dynamic debounce="300"></c-autocomplete-dynamic>
+		</c-field>
+		<button>Next</button>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el =>
+		el.addEventListener('search', event => {
+			el.dataset.term = event.detail;
+		}),
+	);
+	await input.focus();
+	await page.keyboard.type('B');
+	await page.focus('button');
+	await input.focus();
+	await new Promise(resolve => setTimeout(resolve, 600));
+	assert.equal(await menu.evaluate(el => el.dataset.term), undefined);
+	await page.keyboard.type('o');
+	await new Promise(resolve => setTimeout(resolve, 600));
+	assert.equal(await menu.evaluate(el => el.dataset.term), 'Bo');
+});
