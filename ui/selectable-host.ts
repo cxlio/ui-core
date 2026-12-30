@@ -215,6 +215,8 @@ export abstract class SelectableHost extends Input {
 								($._selected === Unselected && selected === $.pendingOption)
 							)
 								$.setSelected(selected);
+							if ($._selected === Unselected)
+								$.setFormValue(selected?.value);
 						})
 						.raf(() => {
 							if ($.selected?.selected === false)

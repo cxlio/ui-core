@@ -4,6 +4,43 @@ import { Button, ButtonSegmented, Checkbox, Form, FormSubmit, InputCurrency, Inp
 
 export default spec('form-enter', a => {
 	const frame = () => new Promise(requestAnimationFrame);
+	['c-button-segmented', 'c-select'].forEach(tag => {
+		a.test('native form submits explicitly selected first region: ' + tag, async a => {
+			const form = document.createElement('form');
+			form.innerHTML = `
+				<${tag} name="region">
+					<c-option value="latam" selected>Latin America</c-option>
+					<c-option value="asia">Asia</c-option>
+					<c-option value="africa">Africa</c-option>
+				</${tag}>`;
+			const control = form.querySelector(tag) as ButtonSegmented | Select;
+			let inputs = 0;
+			let changes = 0;
+			control.addEventListener('input', () => inputs++);
+			control.addEventListener('change', () => changes++);
+			a.dom.append(form);
+			await frame();
+			await frame();
+
+			function check(value: string, label: string, events: number) {
+				a.equal(control.selected?.textContent, label);
+				a.equal(control.selected?.selected, true);
+				a.equal(control.value, value);
+				a.equalValues(new FormData(form).getAll('region'), [value]);
+				a.equal(inputs, events);
+				a.equal(changes, events);
+			}
+
+			check('latam', 'Latin America', 0);
+			control.querySelector<Option>('[value="asia"]')?.click();
+			await frame();
+			check('asia', 'Asia', 1);
+			form.reset();
+			await frame();
+			check('latam', 'Latin America', 1);
+		});
+	});
+
 	['image', 'any'].forEach(initial => {
 		a.test('native form submits displayed format: ' + initial, async a => {
 			const form = document.createElement('form');
@@ -37,6 +74,29 @@ export default spec('form-enter', a => {
 				await frame();
 				check('image', 'Image');
 			}
+		});
+	});
+
+	['c-button-segmented', 'c-select'].forEach(tag => {
+		a.test('native form drops removed first region: ' + tag, async a => {
+			const form = document.createElement('form');
+			const control = document.createElement(tag) as ButtonSegmented | Select;
+			control.name = 'region';
+			const first = create(Option, { value: 'latam', selected: true }, 'Latin America');
+			control.append(first);
+			form.append(control);
+			a.dom.append(form);
+			await frame();
+			a.equalValues(new FormData(form).getAll('region'), ['latam']);
+
+			first.remove();
+			await frame();
+			a.equal(control.value, undefined);
+			a.equalValues(new FormData(form).getAll('region'), []);
+
+			control.append(create(Option, { value: 'asia', selected: true }, 'Asia'));
+			await frame();
+			a.equalValues(new FormData(form).getAll('region'), ['asia']);
 		});
 	});
 
