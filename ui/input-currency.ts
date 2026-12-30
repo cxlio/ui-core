@@ -124,6 +124,11 @@ function hasInteriorMarker(value: string, markers: RegExp) {
 
 function hasMarkedExpression(text: string) {
 	if (!/\p{Sc}/u.test(text)) return false;
+	if (text.includes('%')) {
+		const percentage = /%\s*\d+(?:[.,]\d+)?/.exec(text)
+			?? /(?<!\d)\d+(?:[.,]\d+)?\s*%/.exec(text);
+		if (percentage && /\d/.test(text.replace(percentage[0], ''))) return true;
+	}
 	const quantity = /(?<![\p{L}\p{M}_])(?:qty\.?|quantity)\s*(?::\s*)?\d+(?:[.,]\d+)*/iu.exec(text)
 		?? /(?<![\p{L}\p{M}\p{N}_])\d+(?:[.,]\d+)*\s*(?:item|unit|pc|piece|hour|hr|day|week|month|year)s?(?![\p{L}\p{M}\p{N}_])/iu.exec(text)
 		?? /(?<![\p{L}\p{M}\p{N}_])\d+(?:[.,]\d+)*\s*(?:k?g|lbs?|oz)(?![\p{L}\p{M}\p{N}_])/iu.exec(text);

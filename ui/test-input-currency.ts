@@ -1749,6 +1749,14 @@ export default spec('input-currency', a => {
 					['fr', '-1,23,45,678.90 €', '-12,34', -12.34],
 					['in', '12.34.567,89', '12,34,567.89', 1234567.89, 'INR'],
 					['fr', '-1,234,567', '1\u202f234\u202f567', 1234567],
+					['en', '$100 (20% off)', '$100.00', 100],
+					['en', 'USD 100 incl. 20% VAT', '$100.00', 100],
+					['en', '$100.00 (20% off)', '$100.00', 100],
+					['en', '$100, 20% off', '$100.00', 100],
+					['en', '20% off $100', '$100.00', 100],
+					['en', '₺100 (%20 indirim)', '₺100', 100, 'TRY'],
+					['en', '%7,5 indirim ₺100', '₺100', 100, 'TRY'],
+					['de', '100 € (7,5 % Rabatt)', '100 €', 100],
 					['en', '$100 + 20%', '+$100', 100],
 					['en', 'USD 100 + 20', '+$100', 100],
 					['en', '$100/200', '$100.00', 100],
@@ -1807,6 +1815,7 @@ export default spec('input-currency', a => {
 					input.focus();
 					enter(input, correction);
 					input.inputEl.blur();
+					a.equal(input.value, expected);
 					a.equal(input.inputEl.value, new Intl.NumberFormat(
 						{ en: 'en-US', de: 'de-DE', fr: 'fr-FR', in: 'en-IN' }[locale],
 						{ style: 'currency', currencyDisplay, currency: currency ?? (locale === 'en' ? 'USD' : 'EUR') },
@@ -1876,6 +1885,9 @@ export default spec('input-currency', a => {
 				['100/200', 100200],
 				['$100,200.00', 100200],
 				['$100/mo', 100],
+				['100 (20% off)', 10020],
+				['100 (%20 indirim)', 10020],
+				['$100 (tax included)', 100],
 				['($100)', -100],
 				['100€200', 100200],
 				['−$1,234.56', -1234.56],
