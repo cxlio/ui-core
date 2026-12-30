@@ -38,7 +38,44 @@ export default spec('date', a => {
 		});
 	}
 
+	a.test('rejects impossible calendar dates', (a: TestApi) => {
+		for (const input of ['2026-02-29', '1900-02-29', '2026-04-31'])
+			a.ok(Number.isNaN(parseDate(input).getTime()));
+	});
+
+	a.test('rejects initial and updated impossible dates and recovers', async (a: TestApi) => {
+		const el = document.createElement('c-date');
+		a.assert(el instanceof DateElement);
+		el.setAttribute('locale', 'en-US');
+		el.setAttribute('date', '2026-02-29');
+		a.dom.append(el);
+
+		const check = async (expected: Date) => {
+			await new Promise(requestAnimationFrame);
+			if (Number.isNaN(expected.getTime()))
+				a.ok(Number.isNaN(el.date?.getTime()));
+			else a.equal(el.date?.getTime(), expected.getTime());
+			a.equal(el.textContent, expected.toLocaleString('en-US'));
+		};
+
+		await new Promise(requestAnimationFrame);
+		await check(new Date(NaN));
+		el.setAttribute('date', '2026-04-30');
+		await check(new Date(2026, 3, 30));
+		el.setAttribute('date', '2026-04-31');
+		await check(new Date(NaN));
+		el.setAttribute('date', '2024-02-29');
+		await check(new Date(2024, 1, 29));
+		el.removeAttribute('date');
+		await new Promise(requestAnimationFrame);
+		a.equal(el.date, undefined);
+		a.equal(el.textContent, '');
+	});
+
 	a.test('keeps date-only input at local midnight', (a: TestApi) => {
+		a.equal(parseDate('2000-02-29').getTime(), new Date(2000, 1, 29).getTime());
+		a.equal(parseDate('2024-02-29').getTime(), new Date(2024, 1, 29).getTime());
+		a.equal(parseDate('2026-04-30').getTime(), new Date(2026, 3, 30).getTime());
 		a.equal(parseDate('2026-12-30').getTime(), new Date(2026, 11, 30).getTime());
 	});
 

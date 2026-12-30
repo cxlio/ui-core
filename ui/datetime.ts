@@ -11,7 +11,7 @@ export type DatePresetFormat =
 export const DAY = 24 * 60 * 60 * 1000;
 export const TimeRegex =
 	/^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*(?::(\d{1,2})\s*)?([pPaA][mM])?/;
-const SimpleDateRegex = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/;
+const SimpleDateRegex = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
 export function parseTime(time: string) {
 	const m = TimeRegex.exec(time);
@@ -28,12 +28,16 @@ export function parseTime(time: string) {
 }
 
 export function parseDate(date: string) {
-	let result = new Date(SimpleDateRegex.test(date) ? `${date}T00:00` : date);
-	if (isNaN(result.getTime())) {
-		// Try time?
-		result = parseTime(date);
-	}
-	return result;
+	const match = SimpleDateRegex.exec(date);
+	const result = new Date(match ? `${date}T00:00` : date);
+	if (
+		match?.[3] &&
+		(result.getFullYear() !== Number(match[1]) ||
+			result.getMonth() + 1 !== Number(match[2]) ||
+			result.getDate() !== Number(match[3]))
+	)
+		return new Date(NaN);
+	return isNaN(result.getTime()) ? parseTime(date) : result;
 }
 
 export function presetDateFormat(
