@@ -67,6 +67,7 @@ const core = spec('core', async a => {
 			import('./test-image-diff.js'),
 			import('./test-slider-reveal.js'),
 			import('./test-slider.js'),
+			import('./test-switch.js'),
 			import('./test-tooltip.js'),
 		])
 	).forEach(testModule => a.addSpec(testModule.default));

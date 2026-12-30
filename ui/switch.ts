@@ -127,7 +127,6 @@ export class Switch extends Input {
 :host([checked]) .knob {
 	background-color: var(--cxl-color-on-primary);
 	scale: 0.8571;
-	translate: 20px 0;
 }
 :host(:active) .knob {
 	width: 28px;
@@ -146,13 +145,14 @@ export class Switch extends Input {
 	transition: translate var(--cxl-speed);
 	display: block;
 	position: absolute;
-	left: -8px;
+	inset-inline-start: -8px;
 	width: 40px; height: 40px;
 	border-radius: 100%;
 	overflow: hidden;
 }
 ${buildMask('.mask')}
-:host([checked]) .mask { translate: 20px 0; }
+:host([checked]) :is(.knob, .mask) { translate: 20px 0; }
+:host([checked]:dir(rtl)) :is(.knob, .mask) { translate: -20px 0; }
 		`),
 				$ => {
 					$.defaultChecked = $.checked;
