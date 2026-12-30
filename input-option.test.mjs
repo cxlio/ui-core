@@ -196,6 +196,40 @@ async function cityAutocomplete(t, tag = 'c-autocomplete') {
 	return { page, input };
 }
 
+test('dynamic Enter preserves Boston when Boise arrives after search', async t => {
+	const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el => {
+		el.querySelector('#boise').remove();
+		el.terms = [];
+		el.addEventListener('search', ev => el.terms.push(ev.detail));
+	});
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await page.waitForFunction(el =>
+		el.terms.includes('Bo') && el.querySelector('#boston').focused, {}, menu);
+	await menu.evaluate(el => el.insertAdjacentHTML('beforeend',
+		'<c-option id="boise" value="BOI">Boise</c-option>',
+	));
+	await page.waitForFunction(el => el.options.length === 2, {}, menu);
+	assert.deepEqual(await menu.evaluate((el, native) => ({
+		open: el.open,
+		terms: el.terms,
+		text: native.value,
+		active: document.getElementById(native.getAttribute('aria-activedescendant'))
+			=== el.querySelector('#boston'),
+		focused: el.options.filter(o => o.focused).map(o => o.id),
+		selected: el.options.some(o => o.selected),
+	}), input), {
+		open: true, terms: ['Bo'], text: 'Bo', active: true,
+		focused: ['boston'], selected: false,
+	});
+	await page.keyboard.press('Enter');
+	assert.deepEqual(await cityState(page), {
+		selected: 'BOS', text: 'Boston', value: 'BOS', valid: true, data: 'BOS',
+	});
+});
+
 for (const pending of [true, false]) {
 	test(`dynamic Enter after ${pending ? 'pending Boise edit' : 'settled Bo and ArrowDown'}`, async t => {
 		const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
@@ -389,7 +423,8 @@ test('dynamic autocomplete clears active focus when the last result is removed',
 	await page.keyboard.type('Bo');
 	await checkFocus('Bo', 'bos');
 	assert.equal(await menu.evaluate(el => el.open), true);
-	await menu.evaluate(el => el.querySelector('#bos').remove());
+	const boston = await menu.$('#bos');
+	await boston.evaluate(el => el.remove());
 	assert.deepEqual(await menu.evaluate(el => ({
 		open: el.open,
 		searches: el.searches,
@@ -400,6 +435,11 @@ test('dynamic autocomplete clears active focus when the last result is removed',
 		selected: !!el.closest('c-input-option').selected,
 		active: el.getAttribute('aria-activedescendant'),
 	})), { text: 'Bo', selected: false, active: null });
+
+	await menu.evaluate((el, option) => el.append(option), boston);
+	assert.equal(await boston.evaluate(el => !!el.focused), false);
+	assert.equal(await input.evaluate(el => el.getAttribute('aria-activedescendant')), null);
+	await boston.evaluate(el => el.remove());
 
 	await menu.evaluate(el =>
 		el.insertAdjacentHTML('beforeend', '<c-option id="boise">Boise</c-option>'),
