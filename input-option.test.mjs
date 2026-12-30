@@ -358,6 +358,56 @@ test('dynamic autocomplete updates empty feedback as async results change', asyn
 	await check(['No results']);
 });
 
+test('dynamic autocomplete clears active focus when the last result is removed', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete-dynamic>
+				<c-option id="bos">Boston</c-option>
+				<span slot="empty">No results</span>
+			</c-autocomplete-dynamic>
+		</c-field>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el => {
+		el.searches = [];
+		el.addEventListener('search', event => el.searches.push(event.detail));
+	});
+	const checkFocus = async (term, id) => {
+		await page.waitForFunction((el, term) => el.searches.at(-1) === term, {}, menu, term);
+		assert.deepEqual(await menu.evaluate(el =>
+			el.options.filter(option => option.focused).map(option => option.id),
+		), [id]);
+		assert.equal(await input.evaluate(el =>
+			el.getAttribute('aria-activedescendant'),
+		), id);
+	};
+
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await checkFocus('Bo', 'bos');
+	assert.equal(await menu.evaluate(el => el.open), true);
+	await menu.evaluate(el => el.querySelector('#bos').remove());
+	assert.deepEqual(await menu.evaluate(el => ({
+		open: el.open,
+		searches: el.searches,
+		empty: el.querySelector('[slot="empty"]').getBoundingClientRect().height > 0,
+	})), { open: true, searches: ['Bo'], empty: true });
+	assert.deepEqual(await input.evaluate(el => ({
+		text: el.value,
+		selected: !!el.closest('c-input-option').selected,
+		active: el.getAttribute('aria-activedescendant'),
+	})), { text: 'Bo', selected: false, active: null });
+
+	await menu.evaluate(el =>
+		el.insertAdjacentHTML('beforeend', '<c-option id="boise">Boise</c-option>'),
+	);
+	await page.keyboard.type('i');
+	await checkFocus('Boi', 'boise');
+});
+
 test('dynamic autocomplete tracks consumer results at search time', async t => {
 	const page = await setup(t);
 	await page.setContent(`

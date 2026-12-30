@@ -253,10 +253,11 @@ export class Autocomplete extends Component {
 								}),
 								merge(
 									selectableHost($).tap(() => {
-										if ($.open && $.localName === 'c-autocomplete-dynamic')
-											emptySlot.style.display = $.options.some(o => !o.hidden)
-												? 'none'
-												: '';
+										if ($.open && $.localName === 'c-autocomplete-dynamic') {
+											const visible = $.options.some(o => !o.hidden);
+											emptySlot.style.display = visible ? 'none' : '';
+											if (!visible) input.setAria('activedescendant', null);
+										}
 									}),
 									input instanceof InputOption
 										? attributeChanged(input, 'selected').filter(
