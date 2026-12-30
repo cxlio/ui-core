@@ -245,7 +245,11 @@ export class Select extends SelectableHost {
 	}
 
 	protected setSelected(option: Option | undefined) {
-		super.setSelected(option); // ?? this.options[0]);
+		const resolvesPendingValue =
+			option && this._value === option.value && this.selected === option;
+		super.setSelected(option);
+		if (resolvesPendingValue) this.setFormValue(this.value);
+
 		if (!this.open) {
 			for (const o of this.options) if (o !== option) o.slot = '';
 			if (option) option.slot = 'selected';

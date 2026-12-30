@@ -4,6 +4,42 @@ import { Button, ButtonSegmented, Checkbox, Form, FormSubmit, InputCurrency, Inp
 
 export default spec('form-enter', a => {
 	const frame = () => new Promise(requestAnimationFrame);
+	['image', 'any'].forEach(initial => {
+		a.test('native form submits displayed format: ' + initial, async a => {
+			const form = document.createElement('form');
+			form.innerHTML = `
+				<c-field>
+					<c-select name="format" ${initial === 'image' ? 'value="image"' : ''}>
+						<c-option value="any">Any</c-option>
+						<c-option value="image">Image</c-option>
+						<c-option value="csv">CSV</c-option>
+					</c-select>
+				</c-field>`;
+			a.dom.append(form);
+			const select = form.querySelector('c-select') as Select;
+			await frame();
+			await frame();
+
+			function check(value: string, label: string) {
+				a.equal(select.open, false);
+				a.equal(select.querySelector('[slot="selected"]')?.textContent, label);
+				a.equal(select.value, value);
+				a.equalValues(new FormData(form).getAll('format'), [value]);
+			}
+
+			if (initial === 'any') check('any', 'Any');
+			else {
+				check('image', 'Image');
+				select.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+				await frame();
+				check('csv', 'CSV');
+				select.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+				await frame();
+				check('image', 'Image');
+			}
+		});
+	});
+
 	a.test('segmented button keeps its explicit first fallback after an unmatched write', async a => {
 		const first = create(Option, { value: 'a', selected: true }, 'A');
 		const group = create(ButtonSegmented, {}, first, create(Option, { value: 'b' }, 'B'));
