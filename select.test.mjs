@@ -21,7 +21,7 @@ async function setup(t, first = 'Any', last = 'CSV') {
 	const page = await browser.newPage();
 	await page.addScriptTag({ content: bundle.outputFiles[0].text });
 	await page.setContent(`
-		<form>
+		<form oninput="this.inputs = (this.inputs ?? 0) + 1" onchange="this.changes = (this.changes ?? 0) + 1">
 			<c-select aria-label="Format" name="format">
 				<c-option selected value="${first.toLowerCase()}">${first}</c-option>
 				<c-option id="image-option" value="image">Image</c-option>
@@ -152,4 +152,40 @@ test('Enter opens c-select and clicking the current option closes it', async t =
 	await page.click('c-option[selected] >>> c-select-option');
 	await page.waitForSelector('c-select[aria-expanded=false]');
 	assert.equal(await page.$eval('c-select', host => host.value), 'any');
+});
+
+test('closed c-select shows its explicitly selected first option before focus and after reset', async t => {
+	const { page, check } = await setup(t);
+
+	async function checkClosed(label, events) {
+		const state = await page.$eval('c-select', async host => {
+			await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			const form = host.closest('form');
+			const option = host.selected;
+			return {
+				open: host.open,
+				label: option.textContent,
+				slot: option.slot,
+				visible: option.rendered.checkVisibility({ visibilityProperty: true }),
+				value: host.value,
+				data: new FormData(form).getAll('format'),
+				inputs: form.inputs ?? 0,
+				changes: form.changes ?? 0,
+			};
+		});
+		const value = label.toLowerCase();
+		assert.deepEqual(state, {
+			open: false, label, slot: 'selected', visible: true, value,
+			data: [value], inputs: events, changes: events,
+		});
+	}
+
+	await checkClosed('Any', 0);
+	await check('Tab', null);
+	await check('ArrowDown', 'any');
+	await check('ArrowDown', 'image');
+	await check('Enter', null, 'image');
+	await checkClosed('Image', 1);
+	await page.$eval('form', form => form.reset());
+	await checkClosed('Any', 1);
 });

@@ -357,6 +357,11 @@ slot[name=selected] {
 
 			return merge(
 				merge(onVisible($), onFontsReady()).raf(setSize),
+				onMessage($, 'registable.selectable').raf(() => {
+					const selected = $.selected;
+					if (!$.open && selected?.selected && selected.slot !== 'selected')
+						selected.slot = 'selected';
+				}),
 				onMessage($, 'selectable.action').tap(option => {
 					if (
 						$.open &&
