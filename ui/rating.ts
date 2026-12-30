@@ -3,6 +3,7 @@ import {
 	Component,
 	styleAttribute,
 	get,
+	internals,
 	create,
 	numberAttribute,
 } from './component.js';
@@ -78,6 +79,7 @@ component(Rating, {
 	],
 	augment: [
 		role('img'),
+		$ => get($, 'alt').tap(alt => (internals($).ariaLabel = alt ?? null)),
 		css(`
 :host {
   display: inline-block;
@@ -98,7 +100,11 @@ component(Rating, {
 			render({
 				source: get($, 'max'),
 				renderFn: () =>
-					create('span', undefined, ...getStars($.max, 'bgstar')),
+					create(
+						'span',
+						{ ariaHidden: 'true' },
+						...getStars($.max, 'bgstar'),
+					),
 			})($),
 		$ =>
 			render({
@@ -106,7 +112,7 @@ component(Rating, {
 				renderFn: val =>
 					create(
 						'span',
-						{ className: 'group' },
+						{ className: 'group', ariaHidden: 'true' },
 						...getStars(
 							Number(val) > $.max ? $.max : Number(val),
 							'star',
