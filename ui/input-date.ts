@@ -2,6 +2,7 @@ import { Slot, component, create, attribute, get } from './component.js';
 import { on } from './dom.js';
 import { $valueProxy } from './input-proxy.js';
 import { InputTextBase, inputTextStyles } from './input-text.js';
+import { calendarDate } from './locale-date.js';
 import { content } from './locale.js';
 import type { DateFormat } from './datetime.js';
 import { combineLatest, merge } from './rx.js';
@@ -12,140 +13,12 @@ declare module './component.js' {
 	}
 }
 
-function dateFormatter(
-	locale?: string,
-	format?: Exclude<DateFormat, 'relative'>,
-) {
-	return new Intl.DateTimeFormat(
-		locale ?? content.locale.value.localeName,
-		typeof format === 'string'
-			? { dateStyle: format }
-			: (format ?? {
-					year: 'numeric',
-					month: 'numeric',
-					day: 'numeric',
-				}),
-	);
-}
-
-function usesShortYear(options: Intl.ResolvedDateTimeFormatOptions) {
-	return options.year === '2-digit' || options.dateStyle === 'short';
-}
-
-function formatDate(
-	formatter: Intl.DateTimeFormat,
-	date: Date,
-	focused: boolean,
-) {
-	const year = date.getFullYear();
-	if (!focused || (year >= 2000 && year <= 2099))
-		return formatter.format(date);
-
-	const options = formatter.resolvedOptions();
-	if (options.calendar !== 'gregory' || !usesShortYear(options))
-		return formatter.format(date);
-
-	const fullYear = new Intl.NumberFormat(options.locale, {
-		numberingSystem: options.numberingSystem,
-		useGrouping: false,
-		minimumIntegerDigits: 4,
-	}).format(year);
-	return formatter
-		.formatToParts(date)
-		.map(part => (part.type === 'year' ? fullYear : part.value))
-		.join('');
-}
-
-function calendarDate(year: number, month: number, day: number) {
-	if (year < 1 || year > 9999) return new Date(NaN);
-	const date = new Date(0);
-	date.setFullYear(year, month - 1, day);
-	date.setHours(0, 0, 0, 0);
-	return date.getFullYear() === year &&
-		date.getMonth() === month - 1 &&
-		date.getDate() === day
-		? date
-		: new Date(NaN);
-}
-
 function parseDateAttribute(value: string | null) {
 	if (!value) return undefined;
 	const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 	return parts
 		? calendarDate(Number(parts[1]), Number(parts[2]), Number(parts[3]))
 		: new Date(NaN);
-}
-
-function dateParser(formatter: Intl.DateTimeFormat) {
-	const options = formatter.resolvedOptions();
-	const digits = new Intl.NumberFormat(options.locale, {
-		useGrouping: false,
-		numberingSystem: options.numberingSystem,
-	});
-	const normalize = (text: string, trim = true) => {
-		for (let i = 0; i < 10; i++)
-			text = text.replaceAll(digits.format(i), String(i));
-		text = text
-			.replace(/[\u200e\u200f\u061c]/g, '')
-			.replace(/\s+/g, ' ')
-			.toLocaleLowerCase(options.locale);
-		return trim ? text.trim() : text;
-	};
-	const escape = (text: string) =>
-		normalize(text, false).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const parts = formatter.formatToParts(new Date(2006, 10, 22));
-	const months = Array.from({ length: 12 }, (_, month) =>
-		normalize(
-			formatter
-				.formatToParts(new Date(2006, month, 22))
-				.find(p => p.type === 'month')?.value ?? '',
-		),
-	);
-	const numericMonth = months.every(month => /^\d+$/.test(month));
-	const supported =
-		options.calendar === 'gregory' &&
-		options.timeZone ===
-			new Intl.DateTimeFormat().resolvedOptions().timeZone &&
-		!options.timeZoneName &&
-		parts.every(p =>
-			['year', 'month', 'day', 'weekday', 'literal'].includes(p.type),
-		) &&
-		['year', 'month', 'day'].every(type =>
-			parts.some(p => p.type === type),
-		) &&
-		new Set(months).size === 12;
-	const pattern = parts
-		.map(p => {
-			if (p.type === 'literal')
-				return escape(p.value).replaceAll(' ', '\\s*');
-			if (p.type === 'weekday') return '(?<weekday>.+?)';
-			if (p.type === 'month' && !numericMonth)
-				return `(?<month>${months.map(escape).join('|')})`;
-			return `(?<${p.type}>\\d{1,${p.type === 'year' ? 4 : 2}})`;
-		})
-		.join('');
-	const regex = supported ? new RegExp(`^${pattern}$`, 'u') : undefined;
-	return (text: string) => {
-		const fields = regex?.exec(normalize(text))?.groups;
-		if (!fields) return new Date(NaN);
-		const year =
-			Number(fields.year) +
-			(fields.year?.length === 2 && usesShortYear(options)
-				? 2000
-				: 0);
-		const month = numericMonth
-			? Number(fields.month)
-			: months.indexOf(fields.month ?? '') + 1;
-		const date = calendarDate(year, month, Number(fields.day));
-		if (fields.weekday && !isNaN(date.getTime())) {
-			const weekday = formatter
-				.formatToParts(date)
-				.find(p => p.type === 'weekday')?.value;
-			if (normalize(weekday ?? '') !== fields.weekday)
-				return new Date(NaN);
-		}
-		return date;
-	};
 }
 
 /**
@@ -193,8 +66,6 @@ export abstract class InputDateBase extends InputTextBase {
 				Slot,
 				$ => $.append($.inputEl),
 				$ => {
-					let formatter = dateFormatter($.locale, $.format);
-					let parse = dateParser(formatter);
 					const valid = () => !$.value || !isNaN($.value.getTime());
 					const invalid = get($, 'value')
 						.map(valid)
@@ -211,13 +82,15 @@ export abstract class InputDateBase extends InputTextBase {
 								? ''
 								: isNaN(date.getTime())
 									? old
-									: formatDate(
-											formatter,
-											date,
-											$.inputEl.matches(':focus'),
-										),
+									: $.formatValue(date),
 						toValue: text =>
-							text.trim() ? parse(text) : undefined,
+							text.trim()
+								? content.dateLocale($.locale).parseDate(
+										text,
+										$.format,
+										$.dateContext(),
+									)
+								: undefined,
 						update: merge(
 							invalid,
 							on($.inputEl, 'focus'),
@@ -225,10 +98,7 @@ export abstract class InputDateBase extends InputTextBase {
 								content.locale,
 								get($, 'locale'),
 								get($, 'format'),
-							).tap(() => {
-								formatter = dateFormatter($.locale, $.format);
-								parse = dateParser(formatter);
-							}),
+							),
 						),
 					});
 				},
@@ -241,13 +111,22 @@ export abstract class InputDateBase extends InputTextBase {
 		super.formResetCallback();
 		if (!this.value) this.setInputValue('');
 		else if (!isNaN(this.value.getTime()))
-			this.setInputValue(
-				formatDate(
-					dateFormatter(this.locale, this.format),
-					this.value,
-					this.inputEl.matches(':focus'),
-				),
-			);
+			this.setInputValue(this.formatValue(this.value));
+	}
+
+	private dateContext() {
+		return {
+			locale: this.locale ?? content.locale.value.localeName,
+			focused: this.inputEl.matches(':focus'),
+		};
+	}
+
+	private formatValue(date: Date) {
+		return content.dateLocale(this.locale).formatDate(
+			date,
+			this.format,
+			this.dateContext(),
+		);
 	}
 }
 

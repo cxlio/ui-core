@@ -2,10 +2,16 @@ import { Observable, be, combineLatest, of, fromAsync } from './rx.js';
 import { Component, get } from './component.js';
 import { type DateFormat, presetDateFormat } from './datetime.js';
 
+import { formatEditableDate, parseEditableDate } from './locale-date.js';
 import type { ValidationContent } from './validation.js';
 import type { BreakpointKey } from './theme.js';
 
 export type LocaleName = 'default' | 'en' | 'es' | 'fr';
+
+export interface DateContext {
+	locale: string;
+	focused: boolean;
+}
 
 interface LocaleBase {
 	/**
@@ -37,14 +43,26 @@ interface LocaleBase {
 	 */
 	weekStart: number;
 
-	formatDate: (date: Date, options?: DateFormat) => string;
+	formatDate: (
+		date: Date,
+		options?: DateFormat,
+		context?: DateContext,
+	) => string;
+	parseDate: (
+		text: string,
+		options?: DateFormat,
+		context?: DateContext,
+	) => Date;
 }
 
 export function defaultFormatDate(
 	locale: string,
 	date: Date,
 	options?: DateFormat,
+	context?: DateContext,
 ) {
+	if (context)
+		return formatEditableDate(context.locale, date, options, context.focused);
 	return typeof options === 'string'
 		? presetDateFormat(date, options, locale)
 		: date.toLocaleString(locale, options);
@@ -132,8 +150,12 @@ const defaultLocale: LocaleBase = {
 	currencyCode: 'USD',
 	decimalSeparator: (1.1).toLocaleString().substring(1, 2),
 	weekStart: 0,
-	formatDate: (date, options) =>
-		defaultFormatDate(defaultLocale.localeName, date, options),
+	formatDate: (date, options, context) =>
+		defaultFormatDate(defaultLocale.localeName, date, options, context),
+	parseDate(text, options, context) {
+		const locale = context?.locale ?? this.localeName;
+		return parseEditableDate(locale, text, options);
+	},
 };
 
 const englishLocale: LocaleBase = {
@@ -143,7 +165,9 @@ const englishLocale: LocaleBase = {
 	currencyCode: 'USD',
 	decimalSeparator: '.',
 	weekStart: 0,
-	formatDate: (date, options) => defaultFormatDate('en-US', date, options),
+	formatDate: (date, options, context) =>
+		defaultFormatDate('en-US', date, options, context),
+	parseDate: defaultLocale.parseDate,
 };
 
 export function ContentManager() {
@@ -187,6 +211,15 @@ export function ContentManager() {
 		content,
 		/** A registry containing instances of all registered locales */
 		registeredLocales,
+		dateLocale(id?: string) {
+			if (!id) return locale.value;
+			const [language] = id.split('-');
+			return (
+				registeredLocales[id] ??
+				registeredLocales[language ?? ''] ??
+				defaultLocale
+			);
+		},
 		locale,
 		setLocale,
 		getLocale(localeId?: string) {

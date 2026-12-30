@@ -72,6 +72,128 @@ export default spec('input-date', a => {
 		});
 	}
 
+	a.test('uses registered date methods for editing, focus and reset', (a: TestApi) => {
+		const previous = content.registeredLocales.es;
+		const active = content.locale.value;
+		try {
+			content.register({
+				...active,
+				name: 'es',
+				localeName: 'es-MX',
+				formatDate(date, format, context) {
+					if (!context) return 'display';
+					const mode = context.focused ? 'edit' : 'view';
+					return `${context.locale} ${format} ${mode} ${date.getDate()}`;
+				},
+				parseDate(text, format, context) {
+					return context?.focused &&
+						text === `${context.locale} ${format} edit 28`
+						? new Date(2024, 1, 28)
+						: new Date(NaN);
+				},
+			});
+			const form = document.createElement('form');
+			const input = create(InputDate, {
+				locale: 'es-ES',
+				format: 'short',
+				value: new Date(2024, 1, 29),
+			});
+			form.append(input);
+			a.dom.append(form);
+			a.equal(input.inputValue, 'es-ES short view 29');
+			input.focus();
+			a.equal(input.inputValue, 'es-ES short edit 29');
+			enter(input, 'es-ES short edit 28');
+			a.equal(input.value?.getDate(), 28);
+			form.reset();
+			a.equal(input.inputValue, 'es-ES short edit 29');
+			input.locale = undefined;
+			const registered = content.registeredLocales.es;
+			a.assert(registered);
+			content.locale.next(registered);
+			a.equal(input.inputValue, 'es-MX short edit 29');
+			enter(input, 'es-MX short edit 28');
+			a.equal(input.value?.getDate(), 28);
+			a.ok(form.checkValidity());
+		} finally {
+			content.locale.next(active);
+			if (previous) content.register(previous);
+			else delete content.registeredLocales.es;
+		}
+	});
+
+	a.test('keeps display-only dates independent of editable dates', (a: TestApi) => {
+		const locale = content.registeredLocales.en;
+		a.assert(locale);
+		const date = new Date(2024, 1, 29);
+		const options = { year: 'numeric', month: 'long' } as const;
+		a.equal(locale.formatDate(date, options), date.toLocaleString('en-US', options));
+	});
+
+	for (const locale of ['en-US', 'en-GB']) {
+		a.test(`respects inherited and non-enumerable options in ${locale}`, a => {
+			const date = new Date(2024, 1, 29);
+			const input = create(InputDate, { locale });
+			a.dom.append(input);
+			const formats: Intl.DateTimeFormatOptions[] = [
+				{},
+				Object.create({ calendar: 'buddhist' }),
+				Object.defineProperty({}, 'month', { value: 'long' }),
+			];
+			if (locale === 'en-GB') formats.reverse();
+			for (const format of formats) {
+				input.format = format;
+				input.value = date;
+				const text = new Intl.DateTimeFormat(locale, format).format(date);
+				a.equal(input.inputValue, text);
+				enter(input, text);
+				a.equal(input.checkValidity(), !format.month && !format.calendar);
+			}
+		});
+	}
+
+	for (const locale of ['fa-IR', 'th-TH']) {
+		a.test(`edits localized Gregorian dates in ${locale}`, a => {
+			const initial = new Date(2024, 1, 29);
+			const edited = new Date(2024, 1, 28);
+			const input = create(InputDate, { value: initial, locale: 'en-GB' });
+			const form = document.createElement('form');
+			form.append(input);
+			a.dom.append(form);
+			input.locale = locale;
+			const numeric = new Intl.DateTimeFormat(locale, { calendar: 'gregory' });
+			a.equal(input.inputValue, numeric.format(initial));
+			enter(input, input.inputValue);
+			a.equal(input.value?.getTime(), initial.getTime());
+			a.ok(form.checkValidity());
+			const impossible = numeric.formatToParts(initial)
+				.map(p => p.type === 'day' ? (30).toLocaleString(locale) : p.value)
+				.join('');
+			enter(input, impossible);
+			a.equal(input.inputValue, impossible);
+			a.ok(!form.checkValidity());
+			enter(input, numeric.format(edited));
+			a.equal(input.value?.getTime(), edited.getTime());
+			a.ok(form.checkValidity());
+
+			for (const format of [
+				'short',
+				{ year: 'numeric', month: '2-digit', day: '2-digit' },
+			] as const) {
+				input.format = format;
+				const formatter = new Intl.DateTimeFormat(locale, {
+					calendar: 'gregory',
+					...(format === 'short' ? { dateStyle: format } : format),
+				});
+				a.equal(input.inputValue, formatter.format(edited));
+				enter(input, formatter.format(initial));
+				a.equal(input.value?.getTime(), initial.getTime());
+				a.ok(form.checkValidity());
+				input.value = edited;
+			}
+		});
+	}
+
 	for (const format of ['short', 'medium', 'long', 'full'] as const) {
 		for (const locale of ['en-US', 'fr-FR']) {
 			a.test(`round-trips ${locale} ${format} dates`, a => {
@@ -172,6 +294,10 @@ export default spec('input-date', a => {
 			] as const) {
 				input.format = format;
 				input.value = new Date(2024, 1, 29);
+				a.equal(
+					input.inputValue,
+					new Intl.DateTimeFormat('en-US', format).format(input.value),
+				);
 				enter(input, input.inputValue);
 				a.ok(input.invalid);
 			}
