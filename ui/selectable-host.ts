@@ -67,7 +67,6 @@ export function selectableNavigation({
 			let i = first ? $.options.indexOf(first) : -1;
 			if (i === -1) return;
 			const start = i;
-			if (start + 1 >= $.options.length) i = 0;
 
 			const regex = new RegExp(`^\\s*${key}`, 'i');
 			let next: Option | undefined;

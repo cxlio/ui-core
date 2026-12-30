@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-async function setup(t) {
+async function setup(t, first = 'Any', last = 'CSV') {
 	const bundle = await build({
 		stdin: {
 			contents: "import './ui/select.ts'; import './ui/option.ts';",
@@ -23,15 +23,15 @@ async function setup(t) {
 	await page.setContent(`
 		<form>
 			<c-select aria-label="Format" name="format">
-				<c-option selected value="any">Any</c-option>
+				<c-option selected value="${first.toLowerCase()}">${first}</c-option>
 				<c-option id="image-option" value="image">Image</c-option>
-				<c-option value="csv">CSV</c-option>
+				<c-option value="${last.toLowerCase()}">${last}</c-option>
 			</c-select>
 			<button>Next</button>
 		</form>
 	`);
 
-	async function check(key, active, selected = 'any', leaving = false) {
+	async function check(key, active, selected = first.toLowerCase(), leaving = false) {
 		await page.keyboard.press(key);
 		await page.waitForSelector(`c-select[aria-expanded=${!!active}]`);
 		const state = await page.$eval('c-select', host => {
@@ -102,4 +102,20 @@ test('c-select exposes the highlighted option only while open', async t => {
 	await check('ArrowDown', 'image', 'image');
 	await check('ArrowDown', 'csv', 'image');
 	await check('Tab', null, 'image', true);
+});
+
+test('closed c-select cycles through matching options', async t => {
+	const { check } = await setup(t, 'CSV', 'Custom');
+	await check('Tab', null);
+	await check('c', null, 'custom');
+	await check('c', null, 'csv');
+});
+
+test('open c-select wraps the highlight before committing with Enter', async t => {
+	const { check } = await setup(t, 'CSV', 'Custom');
+	await check('Tab', null);
+	await check('c', null, 'custom');
+	await check('ArrowDown', 'custom', 'custom');
+	await check('c', 'csv', 'custom');
+	await check('Enter', null, 'csv');
 });
