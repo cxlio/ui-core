@@ -189,3 +189,61 @@ test('closed c-select shows its explicitly selected first option before focus an
 	await page.$eval('form', form => form.reset());
 	await checkClosed('Any', 1);
 });
+
+for (const removed of ['image', 'csv']) {
+	test(`open c-select keeps focus references valid after removing ${removed}`, async t => {
+		const { page, check } = await setup(t);
+		await check('Tab', null);
+		await check('ArrowDown', 'any');
+		await check('ArrowDown', 'image');
+
+		await page.$eval(`c-option[value="${removed}"]`, option => option.remove());
+
+		async function state() {
+			return page.$eval('c-select', host => {
+				const form = host.closest('form');
+				const id = host.getAttribute('aria-activedescendant');
+				return {
+					focused: document.activeElement === host,
+					open: host.open,
+					expanded: host.getAttribute('aria-expanded'),
+					active: id === null ? null : document.getElementById(id)?.value,
+					highlight: Array.from(host.querySelectorAll('[focused]'), o => o.value),
+					selected: Array.from(host.querySelectorAll('[aria-selected=true]'), o => o.value),
+					data: new FormData(form).getAll('format'),
+					inputs: form.inputs ?? 0,
+					changes: form.changes ?? 0,
+				};
+			});
+		}
+
+		const expected = {
+			focused: true,
+			open: true,
+			expanded: 'true',
+			active: removed === 'image' ? null : 'image',
+			highlight: removed === 'image' ? [] : ['image'],
+			selected: ['any'],
+			data: ['any'],
+			inputs: 0,
+			changes: 0,
+		};
+		assert.deepEqual(await state(), expected);
+
+		if (removed === 'image') {
+			await page.keyboard.press('ArrowDown');
+			assert.deepEqual(await state(), { ...expected, active: 'csv', highlight: ['csv'] });
+			await page.keyboard.press('Enter');
+			await page.waitForSelector('c-select[aria-expanded=false]');
+			assert.deepEqual(await state(), {
+				...expected,
+				open: false,
+				expanded: 'false',
+				selected: ['csv'],
+				data: ['csv'],
+				inputs: 1,
+				changes: 1,
+			});
+		}
+	});
+}

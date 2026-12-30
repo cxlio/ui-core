@@ -322,7 +322,8 @@ slot[name=selected] {
 }
 		`),
 		$ => {
-			const menu = create('div', { className: 'menu' }, create('slot'));
+			const optionsSlot = create('slot');
+			const menu = create('div', { className: 'menu' }, optionsSlot);
 			const selectedSlot = create('slot', { name: 'selected' });
 			const style = menu.style;
 			const hostStyle = stylesheet($);
@@ -357,6 +358,12 @@ slot[name=selected] {
 
 			return merge(
 				merge(onVisible($), onFontsReady()).raf(setSize),
+				on(optionsSlot, 'slotchange').tap(() => {
+					if (!$.open) return;
+					const id = $.getAttribute('aria-activedescendant');
+					if (id && !$.options.some(option => option.id === id))
+						$.setAria('activedescendant', null);
+				}),
 				onMessage($, 'registable.selectable').raf(() => {
 					const selected = $.selected;
 					if (!$.open && selected?.selected && selected.slot !== 'selected')
