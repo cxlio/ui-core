@@ -264,8 +264,11 @@ function hasForeignCode(text: string, currency: string, decimal: string, markers
 		const value = text.slice(label + 1).replace(markers, '$').replaceAll(decimal, '.');
 		for (const match of value.matchAll(/(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s\p{Sc}-]*\.?\d/gu))
 			if (isForeignCode(match[1], currency)) return true;
-		for (const match of value.matchAll(/\d\.?[)\s\p{Sc}+−-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/gu))
+		for (const match of value.matchAll(/\d\.?[)\s\p{Sc}+−-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/gu)) {
+			if (match[1]?.toUpperCase() === 'ALL'
+				&& /^\s+inclusive(?![\p{L}\p{M}\p{N}_])/iu.test(value.slice(match.index + match[0].length))) continue;
 			if (isForeignCode(match[1], currency)) return true;
+		}
 	}
 	const prefix = /^[()+−\s-]*([A-Za-z]{3})(?![\p{L}\p{M}_])/u.exec(text)?.[1];
 	const suffix = /(?<![\p{L}\p{M}_])([A-Za-z]{3})[()+−\s-]*$/u.exec(text)?.[1];

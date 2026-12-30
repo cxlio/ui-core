@@ -1355,6 +1355,11 @@ export default spec('input-currency', a => {
 			}
 
 			for (const paste of [false, true]) {
+				for (const code of ['ALL', 'cad (estimated)', 'all inclusive2']) {
+					reject('Total: $125 ' + code, paste);
+					accept('Total: $125 all inclusive', 125, paste);
+					a.equal(input.value, 125);
+				}
 				for (const text of quantities) {
 					reject(text, paste);
 					accept('$25', 25, paste);
