@@ -1,5 +1,5 @@
 import { spec, type TestApi } from '@cxl/spec';
-import { Progress, theme } from './index.js';
+import { Progress, ProgressCircular, theme } from './index.js';
 
 function checkProgress(a: TestApi, progress: Progress, value: number) {
 	const unknown = value === Infinity;
@@ -48,6 +48,51 @@ export default spec('progress', a => {
 				progress.removeAttribute('value');
 				checkProgress(a, progress, Infinity);
 				for (const bar of bars) a.equal(bar.getAnimations().length, 1);
+			}
+		} finally {
+			theme.disableAnimations = disableAnimations;
+			theme.prefersReducedMotion = prefersReducedMotion;
+		}
+	});
+
+	a.test('removing value restores the circular spinner', (a: TestApi) => {
+		const { disableAnimations, prefersReducedMotion } = theme;
+		try {
+			theme.disableAnimations = false;
+			theme.prefersReducedMotion = false;
+			const progress = a.element(ProgressCircular);
+			const circle = progress.shadowRoot?.querySelector('circle:last-child');
+			a.assert(circle instanceof SVGCircleElement);
+
+			const checkAnimations = (spinning: boolean) => {
+				for (const target of [progress, circle]) {
+					const animations = target.getAnimations().filter(
+						animation => animation.effect?.getTiming().iterations === Infinity,
+					);
+					a.equal(animations.length, spinning ? 1 : 0);
+					if (spinning) a.equal(animations[0]?.playState, 'running');
+				}
+			};
+
+			function checkSpinner() {
+				a.equal(progress.value, Infinity);
+				a.equal(progress.getAttribute('aria-busy'), 'true');
+				a.equal(progress.getAttribute('aria-valuenow'), null);
+				checkAnimations(true);
+			}
+
+			checkSpinner();
+			for (const value of [0.5, 1, 0.5]) {
+				progress.setAttribute('value', String(value));
+				a.equal(progress.value, value);
+				a.equal(progress.getAttribute('aria-busy'), String(value !== 1));
+				a.equal(progress.getAttribute('aria-valuenow'), String(value));
+				checkAnimations(false);
+				const offset = parseFloat(circle.style.strokeDashoffset);
+				a.assert(Math.abs(offset - 282.743 * (1 - value)) < 0.001);
+
+				progress.removeAttribute('value');
+				checkSpinner();
 			}
 		} finally {
 			theme.disableAnimations = disableAnimations;

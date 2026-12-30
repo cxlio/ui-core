@@ -40,6 +40,18 @@ export class ProgressCircular extends Component {
 	 * <c-progress-circular aria-label="Spinner Demo" value="0.75"></c-progress-circular>
 	 */
 	value = Infinity;
+
+	protected override attributeChangedCallback(
+		name: string,
+		oldValue: string | null,
+		value: string | null,
+	) {
+		if (name === 'value' && value === null) {
+			this.value = Infinity;
+			return;
+		}
+		super.attributeChangedCallback(name, oldValue, value);
+	}
 }
 
 component(ProgressCircular, {
