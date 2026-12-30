@@ -97,10 +97,28 @@ export class ButtonSegmented extends SelectableHost {
 
 	size?: Size;
 
+	#initial?: { value: unknown };
+
 	protected get pendingOption() {
 		if (this._value === undefined || this.options.some(o => o.selected))
 			return undefined;
 		return this.options.find(o => o.value === this._value);
+	}
+
+	formResetCallback() {
+		const initial = this.#initial?.value;
+		if (
+			this.defaultValue === undefined &&
+			initial !== undefined &&
+			this.options.some(option => option.value === initial)
+		)
+			this.defaultValue = initial;
+		super.formResetCallback();
+	}
+
+	protected connectedCallback() {
+		this.#initial ??= { value: this._value };
+		super.connectedCallback();
 	}
 
 	protected setSelected(option: Option | undefined) {

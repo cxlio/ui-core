@@ -152,7 +152,7 @@ export default spec('form-enter', a => {
 		});
 	});
 
-	a.test('native form submits the preloaded segmented region', async a => {
+	a.test('native form submits and resets the preloaded segmented region', async a => {
 		const form = document.createElement('form');
 		form.innerHTML = `
 			<c-button-segmented name="region" value="asia">
@@ -160,13 +160,31 @@ export default spec('form-enter', a => {
 				<c-option value="asia">Asia</c-option>
 				<c-option value="africa">Africa</c-option>
 			</c-button-segmented>`;
+		const control = form.firstElementChild as ButtonSegmented;
+		const options = Array.from(control.querySelectorAll<Option>('c-option'));
+		let inputs = 0;
+		let changes = 0;
+		control.addEventListener('input', () => inputs++);
+		control.addEventListener('change', () => changes++);
 		a.dom.append(form);
 		await frame();
 		await frame();
-		a.equalValues(new FormData(form).getAll('region'), ['asia']);
-		form.querySelector<Option>('[value="africa"]')?.click();
+
+		function check(value: string, label: string, events: number) {
+			a.equalValues(options.filter(o => o.selected).map(o => o.textContent), [label]);
+			a.equal(control.value, value);
+			a.equalValues(new FormData(form).getAll('region'), [value]);
+			a.equal(inputs, events);
+			a.equal(changes, events);
+		}
+
+		check('asia', 'Asia', 0);
+		options[2]?.click();
 		await frame();
-		a.equalValues(new FormData(form).getAll('region'), ['africa']);
+		check('africa', 'Africa', 1);
+		form.reset();
+		await frame();
+		check('asia', 'Asia', 1);
 	});
 
 	['before', 'after', 'absent', 'explicit'].forEach(mode => {
