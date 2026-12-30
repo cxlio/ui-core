@@ -330,6 +330,46 @@ test('debounced autocomplete respects focus transfer and option clicks', async t
 	}
 });
 
+test('dynamic autocomplete searches once per edit and keyboard reopen', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete-dynamic debounce="300">
+				<c-option value="BOS">Boston</c-option>
+			</c-autocomplete-dynamic>
+		</c-field>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el => {
+		window.terms = [];
+		el.addEventListener('search', event => window.terms.push(event.detail));
+	});
+	const terms = () => page.evaluate(() => window.terms);
+	const isOpen = () => menu.evaluate(el => el.open);
+
+	await input.focus();
+	assert.equal(await isOpen(), false);
+	await page.keyboard.type('B');
+	await new Promise(resolve => setTimeout(resolve, 500));
+	assert.deepEqual(await terms(), ['B']);
+	assert.equal(await isOpen(), true);
+	await page.keyboard.type('o');
+	await new Promise(resolve => setTimeout(resolve, 500));
+	assert.deepEqual(await terms(), ['B', 'Bo']);
+
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(el => !el.open, {}, menu);
+	await page.keyboard.press('ArrowDown');
+	await page.waitForFunction(
+		el => el.open && el.querySelector('c-option').rendered?.checkVisibility(),
+		{},
+		menu,
+	);
+	assert.deepEqual(await terms(), ['B', 'Bo', 'Bo']);
+});
+
 test('dynamic autocomplete cancels stale searches across refocus', async t => {
 	const page = await setup(t);
 	await page.setContent(`

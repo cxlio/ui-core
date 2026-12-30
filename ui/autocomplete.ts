@@ -147,11 +147,6 @@ export class Autocomplete extends Component {
 					caret.style.cursor = 'pointer';
 					emptySlot.style.display = 'none';
 
-					function open(input: InputWithValue) {
-						$.open = true;
-						search(input);
-					}
-
 					function setFocused(
 						input: InputWithValue,
 						newFocused: Option,
@@ -185,7 +180,7 @@ export class Autocomplete extends Component {
 								get($, 'open').tap(v => {
 									if (v) {
 										caret.tabIndex = -1;
-										open(input);
+										search(input);
 									} else {
 										for (const op of $.options)
 											op.focused = false;
@@ -216,11 +211,10 @@ export class Autocomplete extends Component {
 										.switchMap(ev =>
 											ev.type === 'blur' ? EMPTY : timer(v),
 										)
-										.tap(() =>
-											$.open
-												? search(input)
-												: open(input),
-										),
+										.tap(() => {
+											if ($.open) search(input);
+											else $.open = true;
+										}),
 								),
 								on($, 'change').tap(ev => {
 									if (ev.target === $)
