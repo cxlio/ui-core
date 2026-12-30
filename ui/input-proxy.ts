@@ -32,6 +32,12 @@ export interface ValueProxyOptions<T extends InputProxy> {
 
 export const proxyStyle = `display:block;border:0;padding:0;font:inherit;color:inherit;outline:0;width:100%;min-height:20px;background-color:transparent;text-align:start;white-space:pre-wrap;max-height:100%;resize:inherit;`;
 
+const nativeValues = new WeakMap<InputProxy, unknown>();
+
+export function isNativeValue(host: InputProxy) {
+	return nativeValues.has(host) && Object.is(nativeValues.get(host), host.value);
+}
+
 export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>) {
 	const { host, input: el, toText, toValue, update } = options;
 	el.className = 'cxl-native-input';
@@ -39,8 +45,6 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 	// Set value attribute so the form reset action works
 	el.setAttribute('form', '__cxl_ignore__');
 
-	const idle = Symbol();
-	let nativeValue: unknown = idle;
 	let nativeEdit = false;
 	let formattedText: string | undefined;
 
@@ -48,12 +52,14 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 		if (ev.type !== 'change' || el.value !== formattedText) {
 			formattedText = undefined;
 			const value = toValue ? toValue(el.value || '') : el.value;
-			const previous = nativeValue;
-			nativeValue = value;
+			const nested = nativeValues.has(host);
+			const previous = nativeValues.get(host);
+			nativeValues.set(host, value);
 			try {
 				host.value = value;
 			} finally {
-				nativeValue = previous;
+				if (nested) nativeValues.set(host, previous);
+				else nativeValues.delete(host);
 			}
 		}
 		ev.stopPropagation();
@@ -83,7 +89,7 @@ export function $valueProxy<T extends InputProxy>(options: ValueProxyOptions<T>)
 			return el.form ? on(el.form, 'reset').tap(updateValue) : EMPTY;
 		}),
 		get(host, 'value').tap(() => {
-			nativeEdit = Object.is(nativeValue, host.value);
+			nativeEdit = isNativeValue(host);
 			if (toText && el.matches(':focus') && (!options.formatFocusedUpdates || nativeEdit))
 				return;
 			apply();

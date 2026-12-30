@@ -74,9 +74,13 @@ export class InputOption extends InputTextBase {
 					$valueProxy({
 						host,
 						input: host.inputEl,
-						toText: () => host.selected?.textContent ?? '',
-						toValue: val =>
-							val !== '' ? host.selected?.value : undefined,
+						toText: val =>
+							host.selected?.textContent ??
+							(typeof val === 'string' ? val : ''),
+						toValue: val => {
+							if (!val) return undefined;
+							return host.selected ? host.selected.value : val;
+						},
 					}),
 				$ => {
 					return attributeChanged($, 'selected').tap(val => {

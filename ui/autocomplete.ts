@@ -14,6 +14,7 @@ import { fieldInput } from './field-input.js';
 import { merge } from './rx.js';
 import { on, onKeyAction } from './dom.js';
 import { ariaId, role } from './a11y.js';
+import { isNativeValue } from './input-proxy.js';
 import { InputOption } from './input-option.js';
 import { displayContents } from './theme.js';
 import { svgPath } from './svg.js';
@@ -233,12 +234,16 @@ export class Autocomplete extends Component {
 								}),
 								merge(
 									selectableHost($),
-									attributeChanged(input, 'value').map(
-										value => {
-											for (const o of $.options)
-												if (o.value === value) return o;
-										},
-									),
+									attributeChanged(input, 'value')
+										.filter(
+											() =>
+												!(input instanceof InputOption) ||
+												!!input.selected ||
+												!isNativeValue(input),
+										)
+										.map(value =>
+											$.options.find(o => o.value === value),
+										),
 								).tap(option => {
 									for (const o of $.options)
 										o.focused = o.selected = false;
