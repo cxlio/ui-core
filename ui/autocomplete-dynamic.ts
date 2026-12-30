@@ -25,7 +25,9 @@ export class AutocompleteDynamic extends Autocomplete {
 
 	protected doSearch<T>(this: AutocompleteDynamic, term: T) {
 		trigger(this, 'search', { detail: String(term) });
-		return this.options[0];
+		const first = this.options.find(option => !option.hidden);
+		for (const option of this.options) option.focused = option === first;
+		return first;
 	}
 }
 

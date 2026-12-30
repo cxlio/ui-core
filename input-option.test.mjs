@@ -398,3 +398,75 @@ for (const autocomplete of [false, true]) {
 		assert.deepEqual(await cityState(page), initial);
 	});
 }
+
+for (const term of ['B', 'Bo', 'Boi']) {
+	test(`dynamic autocomplete selects the announced city after searching ${term}`, async t => {
+		const page = await setup(t);
+		await page.setContent(`
+			<form>
+				<c-field>
+					<c-input-option name="city"></c-input-option>
+					<c-autocomplete-dynamic>
+						<c-option id="boston" value="BOS">Boston</c-option>
+						<c-option id="boise" value="BOI">Boise</c-option>
+					</c-autocomplete-dynamic>
+				</c-field>
+			</form>
+		`);
+		const input = await page.waitForSelector('input[role="combobox"]');
+		const search = async text => {
+			const menu = await page.$('c-autocomplete-dynamic');
+			await menu.evaluate(el => {
+				el.result = new Promise(resolve =>
+					el.addEventListener('search', ev => resolve(ev.detail), {
+						once: true,
+					}),
+				);
+			});
+			await page.keyboard.type(text.at(-1));
+			assert.equal(await menu.evaluate(el => el.result), text);
+		};
+		const check = async active => {
+			assert.deepEqual(
+				await input.evaluate(el => [
+					el.getAttribute('aria-activedescendant'),
+					...Array.from(document.querySelectorAll('c-option'))
+						.filter(o => o.focused)
+						.map(o => o.id),
+				]),
+				active ? [active, active] : [null],
+			);
+		};
+
+		await input.focus();
+		await search('B');
+		await check('boston');
+		if (term === 'Bo') {
+			await page.keyboard.press('ArrowDown');
+			await check('boise');
+			await search('Bo');
+			await check('boston');
+		}
+		if (term === 'Boi') {
+			await page.$eval('c-autocomplete-dynamic', el => {
+				el.addEventListener('search', ev => {
+					el.querySelector('#boston').hidden = true;
+					el.querySelector('#boise').hidden = ev.detail === 'Bo';
+				});
+			});
+			await search('Bo');
+			await check(null);
+			await search('Boi');
+			await check('boise');
+		}
+		await page.keyboard.press('Enter');
+		assert.deepEqual(
+			await input.evaluate(el => [
+				document.querySelector('#boston').selected,
+				document.querySelector('#boise').selected,
+				new FormData(el.closest('form')).get('city'),
+			]),
+			term === 'Boi' ? [false, true, 'BOI'] : [true, false, 'BOS'],
+		);
+	});
+}
