@@ -3,6 +3,7 @@ import {
 	Component,
 	component,
 	create,
+	get,
 	getShadow,
 	styleAttribute,
 } from './component.js';
@@ -14,7 +15,7 @@ import {
 	stylesheet,
 	onFontsReady,
 } from './theme.js';
-import { role } from './a11y.js';
+import { ariaId, role } from './a11y.js';
 import { svgPath } from './svg.js';
 import { popoverBehavior } from './popover.js';
 import {
@@ -355,9 +356,17 @@ slot[name=selected] {
 
 			return merge(
 				merge(onVisible($), onFontsReady()).raf(setSize),
+				get($, 'open').tap(open => {
+					const active = open && ($.options.find(o => o.focused) ?? $.selected);
+					if (active && !active.hidden) {
+						active.focused = true;
+						$.setAria('activedescendant', ariaId(active));
+					} else $.setAria('activedescendant', null);
+				}),
 				selectComponent({
 					host: $,
 					target: menu,
+					input: $,
 					handleOther: true,
 					beforeToggle(isOpen) {
 						setSize();

@@ -90,7 +90,8 @@ export function selectableNavigation({
 
 		if (newFocused) {
 			newFocused.focused = true;
-			input?.setAria('activedescendant', ariaId(newFocused));
+			if (input && ($.open !== false || !input.isSameNode($)))
+				input.setAria('activedescendant', ariaId(newFocused));
 			newFocused.rendered?.scrollIntoView({ block: 'nearest' });
 		} else input?.setAria('activedescendant', null);
 	}

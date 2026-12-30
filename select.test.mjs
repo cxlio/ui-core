@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import process from 'node:process';
+import test from 'node:test';
+import { build } from 'esbuild-wasm';
+import puppeteer from 'puppeteer';
+
+test('c-select exposes the highlighted option only while open', async t => {
+	const bundle = await build({
+		stdin: {
+			contents: "import './ui/select.ts'; import './ui/option.ts';",
+			resolveDir: process.cwd(),
+		},
+		ignoreAnnotations: true,
+		bundle: true,
+		write: false,
+	});
+	const browser = await puppeteer.launch({
+		args: process.getuid?.() === 0 ? ['--no-sandbox'] : [],
+	});
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+	await page.setContent(`
+		<form>
+			<c-select aria-label="Format" name="format">
+				<c-option selected value="any">Any</c-option>
+				<c-option id="image-option" value="image">Image</c-option>
+				<c-option value="csv">CSV</c-option>
+			</c-select>
+			<button>Next</button>
+		</form>
+	`);
+
+	async function check(key, active, selected = 'any', leaving = false) {
+		await page.keyboard.press(key);
+		await page.waitForSelector(`c-select[aria-expanded=${!!active}]`);
+		const state = await page.$eval('c-select', host => {
+			const id = host.getAttribute('aria-activedescendant');
+			const option = id && document.getElementById(id);
+			return {
+				listboxFocused: document.activeElement === host && host.role === 'listbox',
+				open: host.open,
+				active: id === null ? null : option?.matches('c-option[focused]') &&
+					host.contains(option) && option.value,
+				imageId: host.children[1].id,
+				selected: Array.from(host.querySelectorAll('[aria-selected=true]'), o => o.value),
+				data: new FormData(host.closest('form')).getAll('format'),
+			};
+		});
+		assert.deepEqual(state, {
+			listboxFocused: !leaving,
+			open: !!active,
+			active,
+			imageId: 'image-option',
+			selected: [selected],
+			data: [selected],
+		}, key);
+	}
+
+	await check('Tab', null);
+	await check('ArrowDown', 'any');
+	await check('ArrowDown', 'image');
+	await check('ArrowUp', 'any');
+	await check('ArrowDown', 'image');
+	await check('Escape', null);
+	await check('ArrowDown', 'image');
+	await check('Enter', null, 'image');
+	await check('ArrowDown', 'image', 'image');
+	await check('ArrowDown', 'csv', 'image');
+	await check('Tab', null, 'image', true);
+});
