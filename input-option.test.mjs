@@ -29,6 +29,23 @@ async function setup(t) {
 	return page;
 }
 
+const cityState = page =>
+	page.$eval('c-input-option', el => ({
+		selected: el.selected?.value,
+		text: el.querySelector('input').value,
+		value: el.value,
+		valid: el.checkValidity(),
+		data: new FormData(el.closest('form')).get('city'),
+	}));
+
+const selectBoston = page => page.$eval('c-input-option', el => {
+	const option = document.querySelector('c-option[value="BOS"]') ??
+		document.createElement('c-option');
+	option.textContent = 'Boston';
+	option.value = 'BOS';
+	el.selected = option;
+});
+
 test('c-input-option preserves custom text and selected values', async t => {
 	const page = await setup(t);
 	await page.setContent(`
@@ -40,14 +57,7 @@ test('c-input-option preserves custom text and selected values', async t => {
 		</form>
 	`);
 	const input = await page.waitForSelector('c-input-option input');
-	const state = () =>
-		page.$eval('c-input-option', el => ({
-			selected: el.selected?.value,
-			text: el.querySelector('input').value,
-			value: el.value,
-			valid: el.checkValidity(),
-			data: new FormData(el.closest('form')).get('city'),
-		}));
+	const state = () => cityState(page);
 
 	await input.focus();
 	await page.keyboard.type('Boston');
@@ -101,15 +111,8 @@ test('c-input-option preserves custom text and selected values', async t => {
 				el.append(document.createElement('c-option'));
 			});
 		}
-		const selectBoston = () => page.$eval('c-input-option', el => {
-			const option = document.querySelector('c-option[value="BOS"]') ??
-				document.createElement('c-option');
-			option.textContent = 'Boston';
-			option.value = 'BOS';
-			el.selected = option;
-		});
 		await input.focus();
-		await selectBoston();
+		await selectBoston(page);
 		await page.keyboard.press('Tab');
 		assert.deepEqual(await state(), selected);
 
@@ -120,12 +123,12 @@ test('c-input-option preserves custom text and selected values', async t => {
 		await page.keyboard.press('Tab');
 		assert.deepEqual(await state(), denver);
 
-		await selectBoston();
+		await selectBoston(page);
 		await input.evaluate(el => el.select());
 		await page.keyboard.press('Backspace');
 		await checkDeselection();
 		assert.deepEqual(await state(), { text: '', valid: false, data: null });
-		await selectBoston();
+		await selectBoston(page);
 		await page.keyboard.press('Tab');
 		assert.deepEqual(await state(), selected);
 	}
@@ -352,3 +355,46 @@ test('dynamic autocomplete cancels stale searches across refocus', async t => {
 	await new Promise(resolve => setTimeout(resolve, 600));
 	assert.equal(await menu.evaluate(el => el.dataset.term), 'Bo');
 });
+
+for (const autocomplete of [false, true]) {
+	const mode = autocomplete ? 'with autocomplete' : 'standalone';
+	test(`native reset restores a custom c-input-option default ${mode}`, async t => {
+		const page = await setup(t);
+		const menu = autocomplete
+			? '<c-autocomplete><c-option value="BOS">Boston</c-option></c-autocomplete>'
+			: '';
+		await page.setContent(`
+			<form>
+				<c-field>
+					<c-input-option name="city" rules="required" value="Denver"></c-input-option>
+					${menu}
+				</c-field>
+				<button type="reset">Reset</button>
+			</form>
+		`);
+		await page.waitForSelector(
+			autocomplete ? 'input[role="combobox"]' : 'c-input-option input',
+		);
+		const initial = { text: 'Denver', value: 'Denver', valid: true, data: 'Denver' };
+		assert.deepEqual(await cityState(page), initial);
+		await selectBoston(page);
+		assert.deepEqual(await cityState(page), {
+			selected: 'BOS',
+			text: 'Boston',
+			value: 'BOS',
+			valid: true,
+			data: 'BOS',
+		});
+		if (autocomplete)
+			assert.equal(await page.$eval('c-option', o => o.selected), true);
+		await page.click('button');
+		assert.deepEqual(await cityState(page), initial);
+		if (autocomplete)
+			assert.equal(await page.$eval('c-option', o => o.selected), false);
+
+		await selectBoston(page);
+		await page.focus('c-input-option input');
+		await page.$eval('form', form => form.reset());
+		assert.deepEqual(await cityState(page), initial);
+	});
+}

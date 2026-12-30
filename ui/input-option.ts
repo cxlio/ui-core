@@ -76,9 +76,7 @@ export class InputOption extends InputTextBase {
 					$valueProxy({
 						host,
 						input: host.inputEl,
-						toText: val =>
-							host.selected?.textContent ??
-							(typeof val === 'string' ? val : ''),
+						toText: () => host.displayText(),
 						toValue: val => {
 							if (host.selected) {
 								if (val && val === host.selected.textContent)
@@ -104,5 +102,16 @@ export class InputOption extends InputTextBase {
 				},
 			],
 		});
+	}
+
+	formResetCallback() {
+		this.selected = undefined;
+		super.formResetCallback();
+		this.setInputValue(this.displayText());
+	}
+
+	private displayText() {
+		return this.selected?.textContent ??
+			(typeof this.value === 'string' ? this.value : '');
 	}
 }
