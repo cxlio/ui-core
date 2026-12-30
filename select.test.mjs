@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-test('c-select exposes the highlighted option only while open', async t => {
+async function setup(t) {
 	const bundle = await build({
 		stdin: {
 			contents: "import './ui/select.ts'; import './ui/option.ts';",
@@ -57,6 +57,40 @@ test('c-select exposes the highlighted option only while open', async t => {
 		}, key);
 	}
 
+	return { page, check };
+}
+
+test('c-select distinguishes copy shortcuts from character navigation', async t => {
+	const { page, check } = await setup(t);
+	await check('Tab', null);
+
+	async function checkShortcuts(active) {
+		for (const modifier of ['Control', 'Meta']) {
+			await page.$eval('c-select', host => {
+				window.events = [];
+				host.oninput = host.onchange = ev => window.events.push(ev.type);
+				host.onkeydown = ev => {
+					if (ev.key === 'c') window.events.push(ev.defaultPrevented);
+				};
+			});
+			await page.keyboard.down(modifier);
+			await check('c', active);
+			await page.keyboard.up(modifier);
+			assert.deepEqual(await page.evaluate(() => window.events), [false], modifier);
+		}
+	}
+
+	await checkShortcuts(null);
+	await check('ArrowDown', 'any');
+	await checkShortcuts('any');
+	await check('c', 'csv');
+	await check('Home', 'any');
+	await check('Escape', null);
+	await check('c', null, 'csv');
+});
+
+test('c-select exposes the highlighted option only while open', async t => {
+	const { check } = await setup(t);
 	await check('Tab', null);
 	await check('ArrowDown', 'any');
 	await check('ArrowDown', 'image');

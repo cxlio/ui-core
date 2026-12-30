@@ -60,6 +60,7 @@ export function selectableNavigation({
 	}
 
 	function other(ev: KeyboardEvent) {
+		if (ev.ctrlKey || ev.metaKey) return;
 		const key = ev.key;
 		if (/^\w$/.test(key)) {
 			const first = getFocused();
