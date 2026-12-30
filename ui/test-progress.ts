@@ -1,5 +1,5 @@
 import { spec, type TestApi } from '@cxl/spec';
-import { Progress } from './index.js';
+import { Progress, theme } from './index.js';
 
 function checkProgress(a: TestApi, progress: Progress, value: number) {
 	const unknown = value === Infinity;
@@ -30,6 +30,40 @@ export default spec('progress', a => {
 				}
 		});
 	}
+
+	a.test('removing value restores indeterminate progress', (a: TestApi) => {
+		const { disableAnimations, prefersReducedMotion } = theme;
+		try {
+			theme.disableAnimations = false;
+			theme.prefersReducedMotion = false;
+			const progress = a.element(Progress);
+			const bars = progress.shadowRoot?.querySelectorAll('.bar');
+			a.assert(bars);
+			a.equal(bars.length, 2);
+			for (const value of [0.5, 1, 0.5]) {
+				progress.setAttribute('value', String(value));
+				checkProgress(a, progress, value);
+				for (const bar of bars) a.equal(bar.getAnimations().length, 0);
+
+				progress.removeAttribute('value');
+				checkProgress(a, progress, Infinity);
+				for (const bar of bars) a.equal(bar.getAnimations().length, 1);
+			}
+		} finally {
+			theme.disableAnimations = disableAnimations;
+			theme.prefersReducedMotion = prefersReducedMotion;
+		}
+	});
+
+	a.test('preserves numeric attribute parsing', (a: TestApi) => {
+		const progress = a.element(Progress);
+		for (const value of ['0', '', 'Infinity', 'infinity']) {
+			progress.setAttribute('value', value);
+			checkProgress(a, progress, value === '0' || value === '' ? 0 : Infinity);
+		}
+		progress.setAttribute('value', 'invalid');
+		a.assert(Number.isNaN(progress.value));
+	});
 
 	a.test('clamps numeric properties for display only', a => {
 		const progress = a.element(Progress);

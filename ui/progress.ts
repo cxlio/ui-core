@@ -62,6 +62,18 @@ export class Progress extends Component {
 	 * @attribute
 	 */
 	color?: SurfaceColorKey;
+
+	protected override attributeChangedCallback(
+		name: string,
+		oldValue: string | null,
+		value: string | null,
+	) {
+		if (name === 'value' && value === null) {
+			this.value = Infinity;
+			return;
+		}
+		super.attributeChangedCallback(name, oldValue, value);
+	}
 }
 const options: KeyframeAnimationOptions = {
 	duration: 2000,
