@@ -19,9 +19,16 @@ function withFixedDate(run: () => void) {
 
 export default spec('date', a => {
 	for (const parse of [parseTime, parseDate]) {
+		a.test(`${parse.name} rejects impossible times`, (a: TestApi) => {
+			for (const input of ['25:15', '23:60', '10:15:60', '00:30 AM', '13:30 PM'])
+				a.ok(Number.isNaN(parse(input).getTime()));
+		});
+
 		a.test(`${parse.name} resolves local clock fields`, (a: TestApi) => {
 			withFixedDate(() => {
 				for (const [input, hour, minute, second] of [
+					['00:00', 0, 0, 0],
+					['23:59:59', 23, 59, 59],
 					['12:15 AM', 0, 15, 0],
 					['12:15 am', 0, 15, 0],
 					['12:15 PM', 12, 15, 0],
@@ -38,16 +45,20 @@ export default spec('date', a => {
 		});
 	}
 
+	a.test('preserves the instant of a UTC timestamp', (a: TestApi) => {
+		a.equal(parseDate('2026-12-30T23:45:00Z').getTime(), Date.UTC(2026, 11, 30, 23, 45));
+	});
+
 	a.test('rejects impossible calendar dates', (a: TestApi) => {
 		for (const input of ['2026-02-29', '1900-02-29', '2026-04-31'])
 			a.ok(Number.isNaN(parseDate(input).getTime()));
 	});
 
-	a.test('rejects initial and updated impossible dates and recovers', async (a: TestApi) => {
+	async function checkInvalidDate(a: TestApi, initial: string) {
 		const el = document.createElement('c-date');
 		a.assert(el instanceof DateElement);
 		el.setAttribute('locale', 'en-US');
-		el.setAttribute('date', '2026-02-29');
+		el.setAttribute('date', initial);
 		a.dom.append(el);
 
 		const check = async (expected: Date) => {
@@ -60,6 +71,22 @@ export default spec('date', a => {
 
 		await new Promise(requestAnimationFrame);
 		await check(new Date(NaN));
+		return { el, check };
+	}
+
+	a.test('rejects initial and updated impossible times and recovers', async (a: TestApi) => {
+		const { el, check } = await checkInvalidDate(a, '25:15');
+		const setTime = (input: string) => withFixedDate(() => el.setAttribute('date', input));
+		setTime('12:15 PM');
+		await check(new Date(2026, 11, 30, 12, 15));
+		setTime('23:60');
+		await check(new Date(NaN));
+		setTime('23:59:59');
+		await check(new Date(2026, 11, 30, 23, 59, 59));
+	});
+
+	a.test('rejects initial and updated impossible dates and recovers', async (a: TestApi) => {
+		const { el, check } = await checkInvalidDate(a, '2026-02-29');
 		el.setAttribute('date', '2026-04-30');
 		await check(new Date(2026, 3, 30));
 		el.setAttribute('date', '2026-04-31');

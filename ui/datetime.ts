@@ -13,21 +13,35 @@ export const TimeRegex =
 	/^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*(?::(\d{1,2})\s*)?([pPaA][mM])?/;
 const SimpleDateRegex = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
+function isCompleteTime(m: RegExpExecArray) {
+	return !m.input.slice(m[0].length).trim();
+}
+
+function parseClock(m: RegExpExecArray) {
+	let hours = Number(m[1]);
+	const minutes = Number(m[2]);
+	const seconds = Number(m[3] ?? 0);
+	const marker = m[4]?.toLowerCase();
+	const invalidHour = marker ? hours < 1 || hours > 12 : hours > 23;
+	if ((invalidHour || minutes > 59 || seconds > 59) && isCompleteTime(m))
+		return new Date(NaN);
+
+	if (marker && hours === 12) hours = 0;
+	if (marker === 'pm') hours += 12;
+	const result = new Date();
+	result.setHours(hours, minutes, seconds, 0);
+	return result;
+}
+
 export function parseTime(time: string) {
-	const m = TimeRegex.exec(time);
-	if (m) {
-		const result = new Date();
-		let hours = +(m[1] ?? 0);
-		const marker = m[4]?.toLowerCase();
-		if (marker && hours === 12) hours = 0;
-		if (marker === 'pm') hours += 12;
-		result.setHours(hours, +(m[2] ?? 0), +(m[3] ?? 0), 0);
-		return result;
-	}
-	return new Date(NaN);
+	const match = TimeRegex.exec(time);
+	return match ? parseClock(match) : new Date(NaN);
 }
 
 export function parseDate(date: string) {
+	const time = TimeRegex.exec(date);
+	if (time && isCompleteTime(time)) return parseClock(time);
+
 	const match = SimpleDateRegex.exec(date);
 	const result = new Date(match ? `${date}T00:00` : date);
 	if (
@@ -37,7 +51,7 @@ export function parseDate(date: string) {
 			result.getDate() !== Number(match[3]))
 	)
 		return new Date(NaN);
-	return isNaN(result.getTime()) ? parseTime(date) : result;
+	return time && isNaN(result.getTime()) ? parseClock(time) : result;
 }
 
 export function presetDateFormat(
