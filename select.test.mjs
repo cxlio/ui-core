@@ -190,13 +190,14 @@ test('closed c-select shows its explicitly selected first option before focus an
 	await checkClosed('Any', 1);
 });
 
-for (const [action, value] of [
+for (const [action, value, whileClosed = false] of [
 	['removing', 'image'],
 	['removing', 'csv'],
 	['hiding', 'image'],
 	['hiding', 'csv'],
+	['hiding', 'image', true],
 ]) {
-	test(`open c-select keeps focus references valid after ${action} ${value}`, async t => {
+	test(`open c-select keeps focus references valid after ${action} ${value}${whileClosed ? ' while closed' : ''}`, async t => {
 		const { page, check } = await setup(t);
 		await check('Tab', null);
 		await check('ArrowDown', 'any');
@@ -204,6 +205,13 @@ for (const [action, value] of [
 
 		if (action === 'removing')
 			await page.$eval(`c-option[value="${value}"]`, option => option.remove());
+
+		if (whileClosed) {
+			await check('Escape', null);
+			await page.$eval('#image-option', option => option.hidden = true);
+			await page.keyboard.press('ArrowDown');
+			await page.evaluate(() => new Promise(requestAnimationFrame));
+		}
 
 		async function state(hide) {
 			return page.$eval('c-select', async (host, hide) => {
@@ -240,7 +248,7 @@ for (const [action, value] of [
 			inputs: 0,
 			changes: 0,
 		};
-		assert.deepEqual(await state(action === 'hiding' ? value : undefined), expected);
+		assert.deepEqual(await state(action === 'hiding' && !whileClosed ? value : undefined), expected);
 
 		if (value === 'image') {
 			await page.keyboard.press('ArrowDown');

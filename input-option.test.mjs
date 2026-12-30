@@ -965,3 +965,30 @@ for (const mode of ['standalone', 'with autocomplete', 'with late input registra
 		assert.deepEqual(await state(), { selected: null, text: '', valid: false, data: {} });
 	});
 }
+
+test('autocomplete restores only visible focus on arrow reopen', async t => {
+	const { page, input } = await cityAutocomplete(t);
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await page.waitForSelector('#boston[focused]');
+	for (const hide of [false, true]) {
+		await page.$eval('c-autocomplete', menu => menu.open = false);
+		await page.waitForSelector('input[aria-expanded=false]');
+		if (hide)
+			await input.evaluate(el => {
+				el.addEventListener('keydown', () => requestAnimationFrame(() => {
+					document.querySelector('#boston').hidden = true;
+				}), { capture: true, once: true });
+			});
+		await page.keyboard.press('ArrowDown');
+		assert.deepEqual(await input.evaluate(async el => {
+			await new Promise(requestAnimationFrame);
+			return [
+				el.getAttribute('aria-expanded'),
+				el.getAttribute('aria-activedescendant'),
+				document.querySelector('#boston').hidden,
+				document.querySelector('#boston').focused,
+			];
+		}), ['true', hide ? null : 'boston', hide, !hide]);
+	}
+});
