@@ -312,6 +312,52 @@ test('autocomplete clears and restores active focus across empty results', async
 	);
 });
 
+test('dynamic autocomplete updates empty feedback as async results change', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-option></c-input-option>
+			<c-autocomplete-dynamic debounce="100">
+				<span slot="empty">No results</span>
+			</c-autocomplete-dynamic>
+		</c-field>
+	`);
+	const input = await page.waitForSelector('input[role="combobox"]');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el => {
+		el.searches = [];
+		el.addEventListener('search', event => el.searches.push(event.detail));
+	});
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await page.waitForFunction(el => el.searches.includes('Bo'), {}, menu);
+
+	async function check(visible) {
+		const state = await menu.evaluate(el => {
+			const rendered = Array.from(el.children).filter(child => {
+				const range = document.createRange();
+				range.selectNodeContents(child);
+				return range.getBoundingClientRect().height > 0;
+			});
+			return {
+				open: el.open,
+				searches: el.searches,
+				visible: rendered.map(child => child.textContent),
+			};
+		});
+		assert.deepEqual(state, { open: true, searches: ['Bo'], visible });
+		assert.equal(await input.evaluate(el => el.value), 'Bo');
+	}
+
+	await check(['No results']);
+	await menu.evaluate(el =>
+		el.insertAdjacentHTML('beforeend', '<c-option>Boston</c-option>'),
+	);
+	await check(['Boston']);
+	await menu.evaluate(el => el.querySelector('c-option').remove());
+	await check(['No results']);
+});
+
 test('dynamic autocomplete tracks consumer results at search time', async t => {
 	const page = await setup(t);
 	await page.setContent(`

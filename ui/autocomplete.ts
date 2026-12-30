@@ -252,7 +252,12 @@ export class Autocomplete extends Component {
 									input,
 								}),
 								merge(
-									selectableHost($),
+									selectableHost($).tap(() => {
+										if ($.open && $.localName === 'c-autocomplete-dynamic')
+											emptySlot.style.display = $.options.some(o => !o.hidden)
+												? 'none'
+												: '';
+									}),
 									input instanceof InputOption
 										? attributeChanged(input, 'selected').filter(
 												option => !option,
