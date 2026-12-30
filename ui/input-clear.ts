@@ -53,7 +53,9 @@ component(InputClear, {
 		$ => ariaLabel($, text('input.clear')),
 		$ =>
 			fieldInput($).switchMap(input =>
-				onAction($).tap(() => (input.value = '')),
+				onAction($).tap(() => {
+					if (!input.effectiveDisabled) input.value = '';
+				}),
 			),
 	],
 });
