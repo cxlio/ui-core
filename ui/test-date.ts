@@ -1,6 +1,6 @@
 import { spec, type TestApi } from '@cxl/spec';
 import { Date as DateElement } from './index.js';
-import { parseDate, parseTime } from './datetime.js';
+import { parseDate, parseTime, TimeRegex } from './datetime.js';
 
 function withFixedDate(run: () => void) {
 	const Original = Date;
@@ -20,13 +20,17 @@ function withFixedDate(run: () => void) {
 export default spec('date', a => {
 	for (const parse of [parseTime, parseDate]) {
 		a.test(`${parse.name} rejects impossible times`, (a: TestApi) => {
-			for (const input of ['25:15', '23:60', '10:15:60', '00:30 AM', '13:30 PM'])
+			for (const input of [
+				'25:15', '23:60', '10:15:60', '00:30 AM', '13:30 PM',
+				'23:60:00.000', '25:15:00.000', '10:15:60.500',
+			])
 				a.ok(Number.isNaN(parse(input).getTime()));
 		});
 
 		a.test(`${parse.name} resolves local clock fields`, (a: TestApi) => {
 			withFixedDate(() => {
 				for (const [input, hour, minute, second] of [
+					['23:59:59.500', 23, 59, 59],
 					['00:00', 0, 0, 0],
 					['23:59:59', 23, 59, 59],
 					['12:15 AM', 0, 15, 0],
@@ -45,6 +49,21 @@ export default spec('date', a => {
 		});
 	}
 
+	a.test('keeps clock prefix captures', (a: TestApi) => {
+		const match = TimeRegex.exec('10:15:30.500');
+		a.assert(match);
+		a.equal(match[0], '10:15:30');
+		a.equal(match[1], '10');
+		a.equal(match[2], '15');
+		a.equal(match[3], '30');
+		a.equal(match[4], undefined);
+	});
+
+	a.test('preserves native parsing after a clock prefix', (a: TestApi) => {
+		const input = '12:30 May 5 2020';
+		a.equal(parseDate(input).getTime(), new Date(input).getTime());
+	});
+
 	a.test('preserves the instant of a UTC timestamp', (a: TestApi) => {
 		a.equal(parseDate('2026-12-30T23:45:00Z').getTime(), Date.UTC(2026, 11, 30, 23, 45));
 	});
@@ -60,8 +79,8 @@ export default spec('date', a => {
 
 	a.test('preserves offset and local timestamp semantics', (a: TestApi) => {
 		a.equal(
-			parseDate('2024-02-29T23:30:00-05:00').getTime(),
-			Date.UTC(2024, 2, 1, 4, 30),
+			parseDate('2024-02-29T23:30:00.500-05:00').getTime(),
+			Date.UTC(2024, 2, 1, 4, 30, 0, 500),
 		);
 		a.equal(
 			parseDate('2026-04-30T12:30').getTime(),
@@ -135,6 +154,16 @@ export default spec('date', a => {
 		await check(new Date(NaN));
 		setTime('23:59:59');
 		await check(new Date(2026, 11, 30, 23, 59, 59));
+	});
+
+	a.test('rejects fractional clock overflow and recovers', async (a: TestApi) => {
+		const { el, check } = await checkInvalidDate(a, '23:60:00.000');
+		for (const input of ['25:15:00.000', '10:15:60.500']) {
+			withFixedDate(() => el.setAttribute('date', '23:59:59.500'));
+			await check(new Date(2026, 11, 30, 23, 59, 59));
+			el.setAttribute('date', input);
+			await check(new Date(NaN));
+		}
 	});
 
 	a.test('rejects initial and updated impossible dates and recovers', async (a: TestApi) => {

@@ -15,7 +15,11 @@ const TimestampDateRegex = /^(\d{4}-\d{2}-(\d{2}))(?:[Tt]|\s+\d{1,2}:)/;
 const SimpleDateRegex = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
 function isCompleteTime(m: RegExpExecArray) {
-	return !m.input.slice(m[0].length).trim();
+	const suffix = m.input.slice(m[0].length);
+	return (
+		!suffix.trim() ||
+		(m[3] !== undefined && m[0].endsWith(m[3]) && /^\.\d+\s*$/.test(suffix))
+	);
 }
 
 function parseClock(m: RegExpExecArray) {
