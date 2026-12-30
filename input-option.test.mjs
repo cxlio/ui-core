@@ -178,22 +178,67 @@ test('c-input-option preserves custom text and selected values', async t => {
 	await checkReplacement(combo, true);
 });
 
-async function cityAutocomplete(t) {
+async function cityAutocomplete(t, tag = 'c-autocomplete') {
 	const page = await setup(t);
 	await page.setContent(`
 		<form>
 			<c-field>
 				<c-input-option name="city"></c-input-option>
-				<c-autocomplete>
+				<${tag} ${tag === 'c-autocomplete-dynamic' ? 'debounce="300"' : ''}>
 					<c-option id="boston" value="BOS">Boston</c-option>
 					<c-option id="boise" value="BOI">Boise</c-option>
 					<span slot="empty">No results</span>
-				</c-autocomplete>
+				</${tag}>
 			</c-field>
 		</form>
 	`);
 	const input = await page.waitForSelector('input[role="combobox"]');
 	return { page, input };
+}
+
+for (const pending of [true, false]) {
+	test(`dynamic Enter after ${pending ? 'pending Boise edit' : 'settled Bo and ArrowDown'}`, async t => {
+		const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
+		const menu = await page.$('c-autocomplete-dynamic');
+		await menu.evaluate(el => {
+			el.terms = [];
+			el.firstSearch = new Promise(resolve => {
+				el.addEventListener('search', ev => {
+					el.terms.push(ev.detail);
+					for (const option of el.querySelectorAll('c-option'))
+						option.hidden = !option.textContent.startsWith(ev.detail);
+					resolve();
+				});
+			});
+		});
+		const checkFocus = async id => {
+			assert.deepEqual(await input.evaluate(el => [
+				el.getAttribute('aria-activedescendant'),
+				...Array.from(document.querySelectorAll('c-option'))
+					.filter(o => o.focused).map(o => o.id),
+			]), id ? [id, id] : [null]);
+		};
+		await input.focus();
+		await page.keyboard.type('Bo');
+		await menu.evaluate(el => el.firstSearch);
+		await checkFocus('boston');
+		if (pending) {
+			await page.keyboard.type('ise');
+			await page.keyboard.press('Enter');
+			const custom = { text: 'Boise', value: 'Boise', valid: true, data: 'Boise' };
+			assert.deepEqual(await cityState(page), custom);
+			await checkFocus(null);
+			assert.deepEqual(await menu.evaluate(el => el.terms), ['Bo']);
+			await new Promise(resolve => setTimeout(resolve, 500));
+			assert.deepEqual(await cityState(page), custom);
+		} else await page.keyboard.press('ArrowDown');
+		await checkFocus('boise');
+		await page.keyboard.press('Enter');
+		assert.deepEqual(await cityState(page), {
+			selected: 'BOI', text: 'Boise', value: 'BOI', valid: true, data: 'BOI',
+		});
+		assert.deepEqual(await menu.evaluate(el => el.terms), pending ? ['Bo', 'Boise'] : ['Bo']);
+	});
 }
 
 for (const suffix of ['ise', 'z', '']) {

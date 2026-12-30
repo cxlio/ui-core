@@ -176,6 +176,11 @@ export class Autocomplete extends Component {
 							input.setAria('haspopup', $.role);
 							input.setAttribute('autocomplete', 'off');
 
+							const clearFocus = () => {
+								for (const op of $.options) op.focused = false;
+								input.setAria('activedescendant', null);
+							};
+
 							const acceptPending = onKeypress(input, 'Enter', {
 								capture: true,
 							}).filter(() => $.open);
@@ -186,10 +191,8 @@ export class Autocomplete extends Component {
 										caret.tabIndex = -1;
 										search(input);
 									} else {
-										for (const op of $.options)
-											op.focused = false;
+										clearFocus();
 										caret.tabIndex = 0;
-										input.setAria('activedescendant', null);
 									}
 
 									input.setAria('expanded', String(v));
@@ -221,6 +224,11 @@ export class Autocomplete extends Component {
 										.switchMap(ev => {
 											if (ev.type !== 'input') return EMPTY;
 											const delay = timer(v);
+											if ($.localName === 'c-autocomplete-dynamic')
+												return merge(
+													delay,
+													acceptPending.tap(clearFocus).ignoreElements(),
+												).first();
 											return $.localName === 'c-autocomplete'
 												? merge(delay, acceptPending).first()
 												: delay;
