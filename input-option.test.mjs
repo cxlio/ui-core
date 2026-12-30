@@ -178,7 +178,7 @@ test('c-input-option preserves custom text and selected values', async t => {
 	await checkReplacement(combo, true);
 });
 
-test('autocomplete clears and restores active focus across empty results', async t => {
+async function cityAutocomplete(t) {
 	const page = await setup(t);
 	await page.setContent(`
 		<form>
@@ -193,6 +193,40 @@ test('autocomplete clears and restores active focus across empty results', async
 		</form>
 	`);
 	const input = await page.waitForSelector('input[role="combobox"]');
+	return { page, input };
+}
+
+for (const suffix of ['ise', 'z', '']) {
+	test(`local autocomplete Enter on Bo${suffix || ' → ArrowDown'}`, async t => {
+		const { page, input } = await cityAutocomplete(t);
+		await input.focus();
+		await page.keyboard.type('Bo');
+		await page.waitForFunction(() => document.querySelector('#boston').focused);
+		if (suffix) await page.keyboard.type(suffix);
+		else await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+
+		const expected = suffix === 'z'
+			? { text: 'Boz', value: 'Boz', valid: true, data: 'Boz' }
+			: { selected: 'BOI', text: 'Boise', value: 'BOI', valid: true, data: 'BOI' };
+		assert.deepEqual(await cityState(page), expected);
+		await page.$eval('c-autocomplete', el =>
+			new Promise(resolve => setTimeout(resolve, el.debounce + 50)),
+		);
+		assert.deepEqual(await cityState(page), expected);
+		assert.deepEqual(
+			await page.$$eval('c-option', options =>
+				options.filter(o => o.selected).map(o => o.value),
+			),
+			suffix === 'z' ? [] : ['BOI'],
+		);
+		if (suffix !== 'z')
+			assert.equal(await page.$eval('c-autocomplete', el => el.open), false);
+	});
+}
+
+test('autocomplete clears and restores active focus across empty results', async t => {
+	const { page, input } = await cityAutocomplete(t);
 	const check = async active => {
 		assert.deepEqual(
 			await input.evaluate(el => [

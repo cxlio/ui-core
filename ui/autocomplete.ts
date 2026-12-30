@@ -12,7 +12,7 @@ import { selectableHost } from './selectable-host.js';
 import { SelectOption, selectBehavior, selectMenuStyles } from './select.js';
 import { fieldInput } from './field-input.js';
 import { EMPTY, merge, timer } from './rx.js';
-import { on, onKeyAction } from './dom.js';
+import { on, onKeyAction, onKeypress } from './dom.js';
 import { ariaId, role } from './a11y.js';
 import { isNativeValue } from './input-proxy.js';
 import { InputOption } from './input-option.js';
@@ -176,6 +176,10 @@ export class Autocomplete extends Component {
 							input.setAria('haspopup', $.role);
 							input.setAttribute('autocomplete', 'off');
 
+							const acceptPending = onKeypress(input, 'Enter', {
+								capture: true,
+							}).filter(() => $.open);
+
 							return merge(
 								get($, 'open').tap(v => {
 									if (v) {
@@ -214,9 +218,13 @@ export class Autocomplete extends Component {
 											ev => ev.newState === 'closed',
 										),
 									)
-										.switchMap(ev =>
-											ev.type === 'input' ? timer(v) : EMPTY,
-										)
+										.switchMap(ev => {
+											if (ev.type !== 'input') return EMPTY;
+											const delay = timer(v);
+											return $.localName === 'c-autocomplete'
+												? merge(delay, acceptPending).first()
+												: delay;
+										})
 										.tap(() => {
 											if ($.open) search(input);
 											else $.open = true;
