@@ -41,7 +41,52 @@ export default spec('form-enter', a => {
 		});
 	});
 
+	a.test('explicit format selection overrides the configured reset value', async a => {
+		const form = document.createElement('form');
+		form.innerHTML = `
+			<c-select name="format" value="image">
+				<c-option value="image">Image</c-option>
+				<c-option value="csv" selected>CSV</c-option>
+			</c-select>`;
+		a.dom.append(form);
+		const select = form.querySelector('c-select') as Select;
+		await frame();
+		await frame();
+		a.equal(select.value, 'csv');
+		select.value = 'image';
+		a.equal(select.value, 'image');
+		form.reset();
+		await frame();
+		a.equal(select.value, 'csv');
+		a.equalValues(new FormData(form).getAll('format'), ['csv']);
+	});
+
 	['image', 'any'].forEach(initial => {
+		for (const timing of ['before', 'after']) {
+			a.test(`native reset ignores edits ${timing} option registration: ${initial}`, async a => {
+				const form = document.createElement('form');
+				const select = create(Select, { name: 'format' });
+				const options = [
+					create(Option, { value: 'any' }, 'Any'),
+					create(Option, { value: 'image' }, 'Image'),
+					create(Option, { value: 'csv' }, 'CSV'),
+				];
+				if (initial === 'image') select.value = initial;
+				form.append(select);
+				a.dom.append(form);
+				if (timing === 'after') select.append(...options);
+				select.value = 'csv';
+				if (timing === 'before') select.append(...options);
+				await frame();
+				await frame();
+				a.equal(select.value, 'csv');
+				form.reset();
+				await frame();
+				a.equal(select.value, initial);
+				a.equalValues(new FormData(form).getAll('format'), [initial]);
+			});
+		}
+
 		a.test('native form submits displayed format: ' + initial, async a => {
 			const form = document.createElement('form');
 			form.innerHTML = `
@@ -64,9 +109,16 @@ export default spec('form-enter', a => {
 				a.equalValues(new FormData(form).getAll('format'), [value]);
 			}
 
-			if (initial === 'any') check('any', 'Any');
-			else {
-				check('image', 'Image');
+			const label = initial === 'image' ? 'Image' : 'Any';
+			check(initial, label);
+			select.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+			await frame();
+			check('csv', 'CSV');
+			form.reset();
+			await frame();
+			check(initial, label);
+
+			if (initial === 'image') {
 				select.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
 				await frame();
 				check('csv', 'CSV');

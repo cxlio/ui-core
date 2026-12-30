@@ -238,10 +238,28 @@ export class Select extends SelectableHost {
 	 */
 	readonly optionView = SelectOption;
 
+	#initial?: { value: unknown };
+
 	protected get pendingOption() {
 		return this._value === undefined
 			? undefined
 			: this.options.find(o => o.value === this._value);
+	}
+
+	formResetCallback() {
+		const initial = this.#initial?.value;
+		if (
+			this.defaultValue === undefined &&
+			initial !== undefined &&
+			this.options.some(option => option.value === initial)
+		)
+			this.defaultValue = initial;
+		super.formResetCallback();
+	}
+
+	protected connectedCallback() {
+		this.#initial ??= { value: this._value };
+		super.connectedCallback();
 	}
 
 	protected setSelected(option: Option | undefined) {
