@@ -47,6 +47,10 @@ export function selectableNavigation({
 		} else return go(offset);
 	}
 
+	function goHorizontal(offset: number) {
+		return openOrGo(getComputedStyle($).direction === 'rtl' ? -offset : offset);
+	}
+
 	function go(offset = 1, startIndex?: number) {
 		const active = getFocused();
 		let i = startIndex ?? (active ? $.options.indexOf(active) : -1);
@@ -102,8 +106,8 @@ export function selectableNavigation({
 			host: input ?? $,
 			...(axis === 'x'
 				? {
-						goLeft: () => openOrGo(-1),
-						goRight: () => openOrGo(1),
+						goLeft: () => goHorizontal(-1),
+						goRight: () => goHorizontal(1),
 				  }
 				: {
 						goDown: () => openOrGo(1),
