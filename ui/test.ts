@@ -57,6 +57,7 @@ const core = spec('core', async a => {
 			import('./test-dialog-confirm.js'),
 			import('./test-kbd.js'),
 			import('./test-navigation.js'),
+			import('./test-progress.js'),
 			import('./test-router-tab.js'),
 			import('./test-tab-panel.js'),
 			import('./test-validation.js'),

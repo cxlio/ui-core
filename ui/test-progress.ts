@@ -1,0 +1,42 @@
+import { spec, type TestApi } from '@cxl/spec';
+import { Progress } from './index.js';
+
+function checkProgress(a: TestApi, progress: Progress, value: number) {
+	const unknown = value === Infinity;
+	const level = Math.max(0, Math.min(value, 1));
+	const bar = progress.shadowRoot?.querySelector<HTMLElement>('.bar');
+	a.assert(bar);
+	a.equal(progress.value, value);
+	a.equal(progress.hasAttribute('indeterminate'), unknown);
+	a.equal(progress.getAttribute('aria-busy'), String(unknown || level !== 1));
+	a.equal(progress.getAttribute('aria-valuenow'), unknown ? null : String(level));
+	a.equal(bar.style.transform, unknown ? '' : 'scaleX(' + level + ')');
+}
+
+export default spec('progress', a => {
+	for (const initial of [1, Infinity]) {
+		a.test('mounts with value ' + initial, (a: TestApi) => {
+			const wrapper = document.createElement('div');
+			wrapper.innerHTML = `<c-progress value="${initial}"></c-progress>`;
+			a.dom.append(wrapper);
+			const progress = wrapper.querySelector('c-progress');
+			a.assert(progress instanceof Progress);
+			checkProgress(a, progress, initial);
+
+			if (initial === Infinity)
+				for (const value of [0.5, 1, Infinity]) {
+					progress.setAttribute('value', String(value));
+					checkProgress(a, progress, value);
+				}
+		});
+	}
+
+	a.test('clamps numeric properties for display only', a => {
+		const progress = a.element(Progress);
+		checkProgress(a, progress, Infinity);
+		for (const value of [-1, 0.5, 1, 2, Infinity]) {
+			progress.value = value;
+			checkProgress(a, progress, value);
+		}
+	});
+});

@@ -1,6 +1,6 @@
 import {
 	Component,
-	attribute,
+	numberAttribute,
 	component,
 	create,
 	get,
@@ -71,7 +71,7 @@ const options: KeyframeAnimationOptions = {
 
 component(Progress, {
 	tagName: 'c-progress',
-	init: [attribute('value'), colorAttribute('color', 'primary', '.bar')],
+	init: [numberAttribute('value'), colorAttribute('color', 'primary', '.bar')],
 	augment: [
 		role('progressbar'),
 		aria('valuemax', '1'),
