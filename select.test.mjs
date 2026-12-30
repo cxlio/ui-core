@@ -190,23 +190,34 @@ test('closed c-select shows its explicitly selected first option before focus an
 	await checkClosed('Any', 1);
 });
 
-for (const removed of ['image', 'csv']) {
-	test(`open c-select keeps focus references valid after removing ${removed}`, async t => {
+for (const [action, value] of [
+	['removing', 'image'],
+	['removing', 'csv'],
+	['hiding', 'image'],
+	['hiding', 'csv'],
+]) {
+	test(`open c-select keeps focus references valid after ${action} ${value}`, async t => {
 		const { page, check } = await setup(t);
 		await check('Tab', null);
 		await check('ArrowDown', 'any');
 		await check('ArrowDown', 'image');
 
-		await page.$eval(`c-option[value="${removed}"]`, option => option.remove());
+		if (action === 'removing')
+			await page.$eval(`c-option[value="${value}"]`, option => option.remove());
 
-		async function state() {
-			return page.$eval('c-select', host => {
+		async function state(hide) {
+			return page.$eval('c-select', async (host, hide) => {
+				if (hide) {
+					host.querySelector(`c-option[value="${hide}"]`).hidden = true;
+					await new Promise(requestAnimationFrame);
+				}
 				const form = host.closest('form');
 				const id = host.getAttribute('aria-activedescendant');
 				return {
 					focused: document.activeElement === host,
 					open: host.open,
 					expanded: host.getAttribute('aria-expanded'),
+					imageId: host.querySelector('[value=image]')?.id ?? null,
 					active: id === null ? null : document.getElementById(id)?.value,
 					highlight: Array.from(host.querySelectorAll('[focused]'), o => o.value),
 					selected: Array.from(host.querySelectorAll('[aria-selected=true]'), o => o.value),
@@ -214,23 +225,24 @@ for (const removed of ['image', 'csv']) {
 					inputs: form.inputs ?? 0,
 					changes: form.changes ?? 0,
 				};
-			});
+			}, hide);
 		}
 
 		const expected = {
 			focused: true,
 			open: true,
 			expanded: 'true',
-			active: removed === 'image' ? null : 'image',
-			highlight: removed === 'image' ? [] : ['image'],
+			imageId: action === 'removing' && value === 'image' ? null : 'image-option',
+			active: value === 'image' ? null : 'image',
+			highlight: value === 'image' ? [] : ['image'],
 			selected: ['any'],
 			data: ['any'],
 			inputs: 0,
 			changes: 0,
 		};
-		assert.deepEqual(await state(), expected);
+		assert.deepEqual(await state(action === 'hiding' ? value : undefined), expected);
 
-		if (removed === 'image') {
+		if (value === 'image') {
 			await page.keyboard.press('ArrowDown');
 			assert.deepEqual(await state(), { ...expected, active: 'csv', highlight: ['csv'] });
 			await page.keyboard.press('Enter');

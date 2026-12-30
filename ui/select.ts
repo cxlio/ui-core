@@ -26,7 +26,7 @@ import {
 } from './selectable-host.js';
 import { Option } from './option.js';
 import { EMPTY, merge } from './rx.js';
-import { on, onVisible } from './dom.js';
+import { on, onMutation, onVisible } from './dom.js';
 import { focusable } from './focusable.js';
 import { FieldBase } from './field.js';
 
@@ -380,12 +380,24 @@ slot[name=selected] {
 					)
 						$.open = false;
 				}),
-				get($, 'open').tap(open => {
+				get($, 'open').switchMap(open => {
 					const active = open && ($.options.find(o => o.focused) ?? $.selected);
 					if (active && !active.hidden) {
 						active.focused = true;
 						$.setAria('activedescendant', ariaId(active));
 					} else $.setAria('activedescendant', null);
+
+					if (!open) return EMPTY;
+					return onMutation($, {
+						subtree: true,
+						attributeFilter: ['hidden'],
+					}).tap(() => {
+						const focused = $.options.find(o => o.focused);
+						if (focused?.hidden) {
+							focused.focused = false;
+							$.setAria('activedescendant', null);
+						}
+					});
 				}),
 				selectComponent({
 					host: $,
