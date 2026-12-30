@@ -265,6 +265,7 @@ export class Autocomplete extends Component {
 													if (!o.hidden && o.id === active) preserve = true;
 													else o.focused = false;
 												}
+												if (!preserve) input.setAria('activedescendant', null);
 												return !preserve;
 											}
 										}
