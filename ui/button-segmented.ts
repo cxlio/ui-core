@@ -11,6 +11,7 @@ import { ripple } from './ripple.js';
 import { SelectableHost, selectableNavigation } from './selectable-host.js';
 import { focusable } from './focusable.js';
 import { role } from './a11y.js';
+import type { Option } from './option.js';
 import { Icon } from './icon.js';
 
 declare module './component.js' {
@@ -95,6 +96,18 @@ export class ButtonSegmented extends SelectableHost {
 	readonly optionView = ButtonSegmentedView;
 
 	size?: Size;
+
+	protected get pendingOption() {
+		if (this._value === undefined || this.options.some(o => o.selected))
+			return undefined;
+		return this.options.find(o => o.value === this._value);
+	}
+
+	protected setSelected(option: Option | undefined) {
+		const resolvesPendingValue = option && option === this.pendingOption;
+		super.setSelected(option);
+		if (resolvesPendingValue) this.setFormValue(this.value);
+	}
 }
 
 component(ButtonSegmented, {

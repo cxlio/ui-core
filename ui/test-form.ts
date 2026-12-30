@@ -152,6 +152,58 @@ export default spec('form-enter', a => {
 		});
 	});
 
+	a.test('native form submits the preloaded segmented region', async a => {
+		const form = document.createElement('form');
+		form.innerHTML = `
+			<c-button-segmented name="region" value="asia">
+				<c-option value="latam">Latin America</c-option>
+				<c-option value="asia">Asia</c-option>
+				<c-option value="africa">Africa</c-option>
+			</c-button-segmented>`;
+		a.dom.append(form);
+		await frame();
+		await frame();
+		a.equalValues(new FormData(form).getAll('region'), ['asia']);
+		form.querySelector<Option>('[value="africa"]')?.click();
+		await frame();
+		a.equalValues(new FormData(form).getAll('region'), ['africa']);
+	});
+
+	['before', 'after', 'absent', 'explicit'].forEach(mode => {
+		a.test('segmented region: ' + mode, async a => {
+			const form = new Form();
+			a.dom.append(form);
+			if (mode === 'before' || mode === 'explicit')
+				form.setFormData({ region: 'asia' });
+
+			const latam = create(Option, { value: 'latam' }, 'Latin America');
+			const asia = create(Option, { value: 'asia' }, 'Asia');
+			const africa = create(Option, { value: 'africa' }, 'Africa');
+			if (mode === 'explicit') latam.selected = true;
+			const group = create(ButtonSegmented, { name: 'region' }, latam, asia, africa);
+			form.append(group);
+			await frame();
+			await frame();
+			if (mode === 'after') form.setFormData({ region: 'asia' });
+			await frame();
+
+			function check(expected: Option) {
+				for (const option of [latam, asia, africa])
+					a.equal(option.selected, option === expected);
+				a.equal(group.selected, expected);
+				a.equal(group.value, expected.value);
+				a.equal(form.getFormData().region, expected.value);
+			}
+
+			check(mode === 'absent' || mode === 'explicit' ? latam : asia);
+			if (mode === 'before') {
+				africa.click();
+				await frame();
+				check(africa);
+			}
+		});
+	});
+
 	a.test('segmented button keeps its explicit first fallback after an unmatched write', async a => {
 		const first = create(Option, { value: 'a', selected: true }, 'A');
 		const group = create(ButtonSegmented, {}, first, create(Option, { value: 'b' }, 'B'));
