@@ -83,7 +83,7 @@ export function selectableNavigation({
 			}
 		}
 	}
-	const findFocused = () => $.options.find(o => o.focused);
+	const findFocused = () => $.options.find(o => o.focused && !o.hidden);
 
 	function setFocused(newFocused: Option | null | undefined) {
 		for (const o of $.options) o.focused = false;

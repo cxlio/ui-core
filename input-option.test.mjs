@@ -196,6 +196,76 @@ async function cityAutocomplete(t, tag = 'c-autocomplete') {
 	return { page, input };
 }
 
+async function searchCities(t) {
+	const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
+	const menu = await page.$('c-autocomplete-dynamic');
+	await menu.evaluate(el => {
+		el.terms = [];
+		el.addEventListener('search', ev => el.terms.push(ev.detail));
+	});
+	await input.focus();
+	await page.keyboard.type('Bo');
+	await page.waitForFunction(el => el.terms.includes('Bo'), {}, menu);
+	const check = async (active, empty = false) => {
+		assert.deepEqual(await menu.evaluate((el, native) => ({
+			open: el.open,
+			text: native.value,
+			terms: el.terms,
+			active: native.getAttribute('aria-activedescendant'),
+			focused: el.options.filter(o => o.focused).map(o => o.id),
+			empty: el.querySelector('[slot=empty]').getBoundingClientRect().height > 0,
+		}), input), {
+			open: true, text: 'Bo', terms: ['Bo'], active,
+			focused: active ? [active] : [], empty,
+		});
+	};
+	await check('boston');
+	return { page, input, check };
+}
+
+for (const last of [false, true]) {
+	for (const immediate of [false, true]) {
+		test(`dynamic hidden Boston: last=${last}, immediate Enter=${immediate}`, async t => {
+			const { page, input, check } = await searchCities(t);
+			if (last) await page.$eval('#boise', o => o.hidden = true);
+			await input.evaluate((native, enter) => {
+				document.querySelector('#boston').hidden = true;
+				if (enter) native.dispatchEvent(new KeyboardEvent('keydown', {
+					key: 'Enter', bubbles: true, cancelable: true,
+				}));
+			}, immediate);
+			if (!immediate) {
+				await check(null, last);
+				await page.keyboard.press('Enter');
+			}
+			assert.deepEqual(await cityState(page), {
+				text: 'Bo', value: 'Bo', valid: true, data: 'Bo',
+			});
+		});
+	}
+}
+
+test('dynamic hidden results preserve visible focus and recover from empty', async t => {
+	const { page, check } = await searchCities(t);
+	const hide = (id, hidden) => page.$eval(id, (o, v) => o.hidden = v, hidden);
+	await hide('#boise', true);
+	await check('boston');
+	await hide('#boise', false);
+	await check('boston');
+	await hide('#boston', true);
+	await check(null);
+	await hide('#boise', true);
+	await check(null, true);
+	await hide('#boise', false);
+	await check(null);
+	await page.keyboard.press('ArrowDown');
+	await check('boise');
+	await page.keyboard.press('Enter');
+	assert.deepEqual(await cityState(page), {
+		selected: 'BOI', text: 'Boise', value: 'BOI', valid: true, data: 'BOI',
+	});
+});
+
 test('dynamic autocomplete clears focus when only the active result is removed', async t => {
 	const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
 	const menu = await page.$('c-autocomplete-dynamic');

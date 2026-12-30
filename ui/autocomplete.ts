@@ -11,7 +11,7 @@ import {
 import { selectableHost } from './selectable-host.js';
 import { SelectOption, selectBehavior, selectMenuStyles } from './select.js';
 import { fieldInput } from './field-input.js';
-import { EMPTY, merge, timer } from './rx.js';
+import { EMPTY, merge, Observable, timer } from './rx.js';
 import { on, onKeyAction, onKeypress } from './dom.js';
 import { ariaId, role } from './a11y.js';
 import { isNativeValue } from './input-proxy.js';
@@ -27,6 +27,15 @@ declare module './component.js' {
 		'c-autocomplete': Autocomplete;
 	}
 }
+
+function hiddenChanges(host: Autocomplete) {
+	return new Observable<void>(subs => {
+		const observer = new MutationObserver(() => subs.next());
+		observer.observe(host, { subtree: true, attributeFilter: ['hidden'] });
+		subs.signal.subscribe(() => observer.disconnect());
+	});
+}
+
 export function prefixMatcher(term: string) {
 	return substringMatcher(term, '^');
 }
@@ -181,12 +190,20 @@ export class Autocomplete extends Component {
 								input.setAria('activedescendant', null);
 							};
 
+							const dynamic = $.localName === 'c-autocomplete-dynamic';
+							const updateEmpty = () => {
+								const visible = $.options.some(o => !o.hidden);
+								emptySlot.style.display = visible ? 'none' : '';
+								if (!visible) input.setAria('activedescendant', null);
+								return visible;
+							};
+
 							const acceptPending = onKeypress(input, 'Enter', {
 								capture: true,
 							}).filter(() => $.open);
 
 							return merge(
-								get($, 'open').tap(v => {
+								get($, 'open').switchMap(v => {
 									if (v) {
 										caret.tabIndex = -1;
 										search(input);
@@ -196,6 +213,12 @@ export class Autocomplete extends Component {
 									}
 
 									input.setAria('expanded', String(v));
+									if (!v || !dynamic) return EMPTY;
+									return hiddenChanges($).tap(() => {
+										updateEmpty();
+										if ($.options.some(o => o.focused && o.hidden))
+											clearFocus();
+									});
 								}),
 								merge(
 									onKeyAction(caret),
@@ -224,7 +247,7 @@ export class Autocomplete extends Component {
 										.switchMap(ev => {
 											if (ev.type !== 'input') return EMPTY;
 											const delay = timer(v);
-											if ($.localName === 'c-autocomplete-dynamic')
+											if (dynamic)
 												return merge(
 													delay,
 													acceptPending.tap(clearFocus).ignoreElements(),
@@ -253,11 +276,8 @@ export class Autocomplete extends Component {
 								}),
 								merge(
 									selectableHost($).filter(option => {
-										if ($.open && $.localName === 'c-autocomplete-dynamic') {
-											const visible = $.options.some(o => !o.hidden);
-											emptySlot.style.display = visible ? 'none' : '';
-											if (!visible) input.setAria('activedescendant', null);
-											else if (!option && input instanceof InputOption && !input.selected) {
+										if ($.open && dynamic && updateEmpty()) {
+											if (!option && input instanceof InputOption && !input.selected) {
 												const active = input.querySelector('input')?.getAttribute('aria-activedescendant');
 												let preserve = false;
 												for (const o of $.options) {
