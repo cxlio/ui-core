@@ -19,6 +19,13 @@ function enter(input: InputCurrency, value: string, event = 'input') {
 	input.inputEl.dispatchEvent(new Event(event, { bubbles: true }));
 }
 
+function createValidationForm(native: boolean) {
+	if (!native) return new Form();
+	const form = document.createElement('form');
+	form.addEventListener('invalid', event => event.preventDefault(), true);
+	return form;
+}
+
 function registerDotLocales(a: TestApi) {
 	for (const [name, localeName, currencyCode] of [
 		['gb', 'en-GB', 'GBP'], ['ca', 'en-CA', 'CAD'], ['in', 'en-IN', 'INR'],
@@ -291,7 +298,7 @@ export default spec('input-currency', a => {
 			const commaDecimal = locale === 'fr' || locale === 'de';
 			const [foreign, local] = commaDecimal ? ['.', ','] : [',', '.'];
 			a.test(`rejects foreign separators in optional ${locale} ${currency} (native=${native})`, async a => {
-				const form = native ? document.createElement('form') : new Form();
+				const form = createValidationForm(native);
 				const input = create(InputCurrency, { locale, name: 'amount' });
 				if (currency !== content.registeredLocales[locale]?.currencyCode) input.format = { currency };
 				form.append(input);
@@ -387,7 +394,7 @@ export default spec('input-currency', a => {
 		[false, true].forEach(required => {
 			const kind = native ? 'native' : 'custom';
 			a.test(`rejects scaled edits in ${required ? 'required' : 'optional'} ${kind} currency`, async a => {
-				const form = native ? document.createElement('form') : new Form();
+				const form = createValidationForm(native);
 				const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 				if (required) input.setAttribute('rules', 'required');
 				form.append(input);
@@ -472,7 +479,7 @@ export default spec('input-currency', a => {
 					decimalSeparator,
 				});
 				try {
-					const form = native ? document.createElement('form') : new Form();
+					const form = createValidationForm(native);
 					const input = create(InputCurrency, { locale, name: 'amount' });
 					form.append(input);
 					a.dom.append(form);
@@ -1188,12 +1195,12 @@ export default spec('input-currency', a => {
 	];
 	const billingTerms = ['Plan: $99 (12 months)', '$99 (30 days)', 'USD 99 (1 year)', '$99 (2 WEEKS)'];
 	['type', 'paste'].forEach(mode => {
-		a.testElement(`rejects billing durations and quantities in standalone inputs on ${mode}`, async a => {
-			for (const [value, amount, expected] of [
-				...['$125', 'USD 125', '125 US dollars'].map(amount => [amount + ' (3 hours)', amount, 125] as const),
-				...quantities.map(value => [value, '$25', 25] as const),
-				...billingTerms.map(value => [value, '$99.00', 99] as const),
-			]) {
+		for (const [value, amount, expected] of [
+			...['$125', 'USD 125', '125 US dollars'].map(amount => [amount + ' (3 hours)', amount, 125] as const),
+			...quantities.map(value => [value, '$25', 25] as const),
+			...billingTerms.map(value => [value, '$99.00', 99] as const),
+		]) {
+			a.testElement(`rejects ${value} in standalone inputs on ${mode}`, async a => {
 				const input = create(InputCurrency, { locale: 'en' });
 				a.dom.append(input);
 				await frame();
@@ -1213,8 +1220,8 @@ export default spec('input-currency', a => {
 				enter(input, amount);
 				a.ok(!input.invalid);
 				a.equal(input.value, expected);
-			}
-		});
+			});
+		}
 	});
 
 	a.testElement('accepts keyboard entry and commits on Tab', async a => {
@@ -1304,10 +1311,141 @@ export default spec('input-currency', a => {
 		a.equal(input.value, -1234.5);
 	});
 
-	for (const native of [true, false]) {
+	const rejectedAmounts = [
+		['en', '$99 every 12 months', '$99.00', 99],
+		['en', 'USD 99 EVERY 12 months', '$99.00', 99],
+		['en', '$99 for 12 months', '$99.00', 99],
+		['en', '$20 per 5 users', '$99.00', 99],
+		['en', 'USD 99 for 12 months', '$99.00', 99],
+		['en', '$99 PER 12 months', '$1,299.00', 1299],
+		['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'code'],
+		['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'name'],
+		['en', 'K (1K)', 'K (100)', -100, 'MMK', 'code'],
+		['en', '$ (100 200)', '$100', 100, 'USD', 'code'],
+		['en', '(100 200) $', '$100', 100, 'USD', 'name'],
+		['en', '$125 (3 items)', '$125', 125],
+		['en', '(3 items) 125 USD', '$125', 125],
+		['en', '$125 (1,000 items)', '$125', 125],
+		['en', 'USD 125 (3 units)', '$125', 125],
+		['en', '$125 1 item', '$125', 125],
+		['en', '$125 1 UNIT', '$125', 125],
+		['en', 'Total: $125 (Qty. 3)', '$125', 125],
+		...billingTerms.map(value => ['en', value, '$99.00', 99] as const),
+		['en', '$125 (3 hours)', '$125', 125],
+		['en', 'Labor: $125 (3 hrs)', '$125', 125],
+		['en', 'USD 125 (2.5 hours)', '$125', 125],
+		['en', '$125 (1 hour)', '$125', 125],
+		['en', '$125 (1 HR)', '$125', 125],
+		['en', '$125 (3 pcs)', '$125', 125],
+		['en', 'Total: $125 (3 pcs)', '$125', 125],
+		['en', 'QTY. 3 125 USD', '125 USD', 125, 'USD', 'code'],
+		['en', '(3 PCS) 125 US dollars', '125 US dollars', 125, 'USD', 'name'],
+		['en', '$125 (1 pc)', '$125', 125],
+		['en', '$125 (1 piece)', '$125', 125],
+		['en', '$125 (1,000 pieces)', '$125', 125],
+		['en', '$125 (Qty: 3)', '$125', 125],
+		['en', 'USD 125 quantity 3', '$125', 125],
+		['en', 'Qty: 3 125 USD', '$125', 125],
+		['en', '(Quantity 3) 125 $', '$125', 125],
+		['en', '$125 QTY:3', '$125', 125],
+		['en', '$125 × 3', '$125', 125],
+		['en', '$125 x 3', '$125', 125],
+		['en', '100 $ 200', '$−100', -100, 'USD', 'code'],
+		['en', '100 $ 200', '$100', 100, 'USD', 'name'],
+		['en', '100 to 1 US dollar', '1 US dollar', 1, 'USD', 'name'],
+		['en', '100 to 1 US dollar', '$1', 1, 'USD', 'symbol'],
+		['en', '100 to 2 US dollars', '$2', 2, 'USD', 'narrowSymbol'],
+		['fr', '100 euros 200', '200 EUR', 200, 'EUR', 'code'],
+		['en', '100 $ 200', 'CA$200', 200, 'CAD', 'symbol'],
+		['en', '3 × 1 US dollar', '125 US dollars', 125, 'USD', 'name'],
+		['en', '3 xUSD 125', 'USD 125', 125],
+		['en', '125 USDx 3', 'USD 125', 125],
+		['en', '3xUSD 125', 'USD 125', 125],
+		['en', '125usdX3', 'USD 125', 125],
+		['en', '$125X3', '$125', 125],
+		['en', '$125*3', '$125', 125],
+		['fr', '3 × 125 €', '125 €', 125],
+		['en', 'USD 125 USD 300', 'USD 125', 125],
+		['en', '125 USD 300 USD', '125 USD', 125],
+		['en', 'EUR 125 EUR 300', 'EUR 125', 125, 'EUR'],
+		['fr', 'EUR (100 à 200)', 'EUR (1.234,56)', -1234.56],
+		['fr', '(100,00 200,00) EUR', '(1\u202f234,56) EUR', -1234.56],
+		['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56],
+		['en', 'USD (100 to 200)', 'USD (100)', -100],
+		['en', 'USD (100 to 200)', 'USD (100)', -100, 'USD', 'code'],
+		['en', '(100 200) USD', '(1,234.56) USD', -1234.56, 'USD', 'code'],
+		['en', '(USD 100 to 200)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
+		['en', '(100 200 USD)', '(1,234.56 USD)', -1234.56, 'USD', 'code'],
+		['en', '100 USD 200.50', 'USD 1,234.56', 1234.56],
+		['en', '100 US dollars 200.50', '200.50 US dollars', 200.5, 'USD', 'name'],
+		['en', '(100 US dollar 200.50)', '-200.50 US dollars', -200.5, 'USD', 'name'],
+		['fr', '100 euro 200,50', '1,00 euro', 1, 'EUR', 'name'],
+		['fr', '100 euros 200,50', '200,50 euros', 200.5, 'EUR', 'name'],
+		['en', '100usd200.50', '1,234.56 USD', 1234.56, 'USD', 'code'],
+		['en', '100$200.50', '$1,234.56', 1234.56],
+		['en', '(100 $ 200.50)', '($1,234.56)', -1234.56],
+		['en', '(100$200.50)', '(1,234.56$)', -1234.56],
+		['de', '100 € 200,50', '1.234,56 €', 1234.56],
+		['en', '(100 USD 200.50)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
+		['en', '(100 usd 200.50)', '(1,234.56 USD)', -1234.56],
+		['de', '(100 EUR 200,50)', '(1.234,56 EUR)', -1234.56, 'EUR', 'name'],
+		['en', '(Net 100 to 200 USD)', '(1,234.56 USD)', -1234.56, 'USD', 'code'],
+		['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56, 'EUR', 'code'],
+		['en', '(100 200) USD', '(200) USD', -200],
+		['en', 'USD (100.00 200.00)', 'USD (100)', -100],
+		['en', 'USD (100 - 200)', 'USD (100)', -100],
+		['en', '(100−200) USD', '(200) USD', -200],
+		['en', 'USD 100-200', 'USD −100', -100],
+		['en', '$100−200', '−$100', -100],
+		['en', '$100−200', '$100', 100, 'USD', 'code'],
+		['de', '100 − 200 EUR', '−200 EUR', -200],
+		['en', '1.234.567', '1,234,567', 1234567],
+		['fr', '1,234,567', '1\u202f234\u202f567', 1234567],
+		['fr', '12,34,567', '12,34', 12.34],
+		['fr', '12,34,567.89', '1\u202f234\u202f567,89', 1234567.89],
+		['fr', '-1,23,45,678.90 €', '-12,34', -12.34],
+		['in', '12.34.567,89', '12,34,567.89', 1234567.89, 'INR'],
+		['fr', '-1,234,567', '1\u202f234\u202f567', 1234567],
+		['en', '$100 (20% off)', '$100.00', 100],
+		['en', 'USD 100 incl. 20% VAT', '$100.00', 100],
+		['en', '$100.00 (20% off)', '$100.00', 100],
+		['en', '$100, 20% off', '$100.00', 100],
+		['en', '20% off $100', '$100.00', 100],
+		['en', '₺100 (%20 indirim)', '₺100', 100, 'TRY'],
+		['en', '%7,5 indirim ₺100', '₺100', 100, 'TRY'],
+		['de', '100 € (7,5 % Rabatt)', '100 €', 100],
+		['en', '$100 + 20%', '+$100', 100],
+		['en', 'USD 100 + 20', '+$100', 100],
+		['en', '$100/200', '$100.00', 100],
+		['en', 'USD 100 / 200', '$100.00', 100],
+		['en', '$100+200', '+$100', 100],
+		['de', '100 + 20 €', '+100 €', 100],
+		['fr', '100 à 200 €', '1\u202f234,56 €', 1234.56],
+		['de', '100 bis 200 €', '1.234,56 €', 1234.56],
+		['en', '$100 to 200', '$100', 100],
+		['en', 'USD 100 TO 200', 'USD 100', 100],
+		['en', '$100 - 200', '-$100', -100],
+		['en', '100-$200', '$200', 200],
+		['de', '100-200 €', '200 €', 200],
+		['en', '$100 — $200', '$200', 200],
+		['de', '100—200 €', '200 €', 200],
+		['en', '$100 - $200', '$200', 200],
+		['en', '$100-$200', '$200', 200],
+		['de', '100 € - 200 €', '200 €', 200],
+		['en', '$100 – $200', '$200', 200],
+		['de', '100–200 €', '200 €', 200],
+		['en', '$125 $300', '$125', 125],
+		['en', '$125.00 $300.00', '$125.00', 125],
+		['fr', '125 € 300 €', '125 €', 125],
+		['en', '$125\t$300', '\t$125\t', 125],
+		['en', '$125.00\t$300.00', '\t$125.00\t', 125],
+		['fr', '125 €\t300 €', '\t125 €\t', 125],
+	] as const;
+
+	[true, false].forEach(native => {
 		const kind = native ? 'native' : 'custom';
-		a.test(`checks currency markers and digits in ${kind} forms`, async a => {
-			const form = native ? document.createElement('form') : new Form();
+		async function markerFixture(a: TestApi) {
+			const form = createValidationForm(native);
 			const input = create(InputCurrency, { locale: 'en', name: 'amount' });
 			form.append(input);
 			a.dom.append(form);
@@ -1354,6 +1492,11 @@ export default spec('input-currency', a => {
 				a.equal(submitted.length, 1);
 				a.equal(submitted.pop(), native ? String(expected) : expected);
 			}
+			return { form, input, accept, reject };
+		}
+
+		a.test(`checks currency markers and digits in ${kind} forms`, async a => {
+			const { form, input, accept, reject } = await markerFixture(a);
 
 			for (const paste of [false, true]) {
 				for (const code of ['ALL', 'cad (estimated)', 'all inclusive2']) {
@@ -1429,6 +1572,10 @@ export default spec('input-currency', a => {
 				reject(text);
 				accept('$125.00', 125);
 			}
+		});
+
+		a.test(`checks currency display and locale changes in ${kind} forms`, async a => {
+			const { form, input, accept, reject } = await markerFixture(a);
 			for (const currencyDisplay of ['symbol', 'narrowSymbol', 'code', 'name'] as const) {
 				input.format = { currency: 'USD', currencyDisplay };
 				await frame();
@@ -1544,6 +1691,10 @@ export default spec('input-currency', a => {
 				accept('Invoice #42: (125) $ (estimated)', -125, paste);
 				accept('Total: $(1,234.50)', -1234.5, paste);
 			}
+		});
+
+		a.test(`checks accounting credits and currency names in ${kind} forms`, async a => {
+			const { input, accept, reject } = await markerFixture(a);
 			accept('Total: $125 (estimated)', 125);
 			accept('100€200 (estimated)', 100200);
 			reject('Total: $100 ($20)');
@@ -1662,152 +1813,22 @@ export default spec('input-currency', a => {
 			accept('12500 jpy', 12500);
 		});
 
-		a.test(`rejects repeated decimal grouping and multiple currency amounts in ${kind} forms`, async a => {
-			const previous = content.registeredLocales.de;
-			content.register({
-				...content.locale.value,
-				name: 'de' as LocaleName,
-				localeName: 'de-DE',
-				decimalSeparator: ',',
-				currencyCode: 'EUR',
-			});
-			try {
-				for (const [locale, rejected, correction, expected, currency, currencyDisplay] of [
-					['en', '$99 every 12 months', '$99.00', 99],
-					['en', 'USD 99 EVERY 12 months', '$99.00', 99],
-					['en', '$99 for 12 months', '$99.00', 99],
-					['en', '$20 per 5 users', '$99.00', 99],
-					['en', 'USD 99 for 12 months', '$99.00', 99],
-					['en', '$99 PER 12 months', '$1,299.00', 1299],
-					['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'code'],
-					['en', '€ (1,234.56)', '$1,234.56', 1234.56, 'USD', 'name'],
-					['en', 'K (1K)', 'K (100)', -100, 'MMK', 'code'],
-					['en', '$ (100 200)', '$100', 100, 'USD', 'code'],
-					['en', '(100 200) $', '$100', 100, 'USD', 'name'],
-					['en', '$125 (3 items)', '$125', 125],
-					['en', '(3 items) 125 USD', '$125', 125],
-					['en', '$125 (1,000 items)', '$125', 125],
-					['en', 'USD 125 (3 units)', '$125', 125],
-					['en', '$125 1 item', '$125', 125],
-					['en', '$125 1 UNIT', '$125', 125],
-					['en', 'Total: $125 (Qty. 3)', '$125', 125],
-					...billingTerms.map(value => ['en', value, '$99.00', 99] as const),
-					['en', '$125 (3 hours)', '$125', 125],
-					['en', 'Labor: $125 (3 hrs)', '$125', 125],
-					['en', 'USD 125 (2.5 hours)', '$125', 125],
-					['en', '$125 (1 hour)', '$125', 125],
-					['en', '$125 (1 HR)', '$125', 125],
-					['en', '$125 (3 pcs)', '$125', 125],
-					['en', 'Total: $125 (3 pcs)', '$125', 125],
-					['en', 'QTY. 3 125 USD', '125 USD', 125, 'USD', 'code'],
-					['en', '(3 PCS) 125 US dollars', '125 US dollars', 125, 'USD', 'name'],
-					['en', '$125 (1 pc)', '$125', 125],
-					['en', '$125 (1 piece)', '$125', 125],
-					['en', '$125 (1,000 pieces)', '$125', 125],
-					['en', '$125 (Qty: 3)', '$125', 125],
-					['en', 'USD 125 quantity 3', '$125', 125],
-					['en', 'Qty: 3 125 USD', '$125', 125],
-					['en', '(Quantity 3) 125 $', '$125', 125],
-					['en', '$125 QTY:3', '$125', 125],
-					['en', '$125 × 3', '$125', 125],
-					['en', '$125 x 3', '$125', 125],
-					['en', '100 $ 200', '$−100', -100, 'USD', 'code'],
-					['en', '100 $ 200', '$100', 100, 'USD', 'name'],
-					['en', '100 to 1 US dollar', '1 US dollar', 1, 'USD', 'name'],
-					['en', '100 to 1 US dollar', '$1', 1, 'USD', 'symbol'],
-					['en', '100 to 2 US dollars', '$2', 2, 'USD', 'narrowSymbol'],
-					['fr', '100 euros 200', '200 EUR', 200, 'EUR', 'code'],
-					['en', '100 $ 200', 'CA$200', 200, 'CAD', 'symbol'],
-					['en', '3 × 1 US dollar', '125 US dollars', 125, 'USD', 'name'],
-					['en', '3 xUSD 125', 'USD 125', 125],
-					['en', '125 USDx 3', 'USD 125', 125],
-					['en', '3xUSD 125', 'USD 125', 125],
-					['en', '125usdX3', 'USD 125', 125],
-					['en', '$125X3', '$125', 125],
-					['en', '$125*3', '$125', 125],
-					['fr', '3 × 125 €', '125 €', 125],
-					['en', 'USD 125 USD 300', 'USD 125', 125],
-					['en', '125 USD 300 USD', '125 USD', 125],
-					['en', 'EUR 125 EUR 300', 'EUR 125', 125, 'EUR'],
-					['fr', 'EUR (100 à 200)', 'EUR (1.234,56)', -1234.56],
-					['fr', '(100,00 200,00) EUR', '(1\u202f234,56) EUR', -1234.56],
-					['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56],
-					['en', 'USD (100 to 200)', 'USD (100)', -100],
-					['en', 'USD (100 to 200)', 'USD (100)', -100, 'USD', 'code'],
-					['en', '(100 200) USD', '(1,234.56) USD', -1234.56, 'USD', 'code'],
-					['en', '(USD 100 to 200)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
-					['en', '(100 200 USD)', '(1,234.56 USD)', -1234.56, 'USD', 'code'],
-					['en', '100 USD 200.50', 'USD 1,234.56', 1234.56],
-					['en', '100 US dollars 200.50', '200.50 US dollars', 200.5, 'USD', 'name'],
-					['en', '(100 US dollar 200.50)', '-200.50 US dollars', -200.5, 'USD', 'name'],
-					['fr', '100 euro 200,50', '1,00 euro', 1, 'EUR', 'name'],
-					['fr', '100 euros 200,50', '200,50 euros', 200.5, 'EUR', 'name'],
-					['en', '100usd200.50', '1,234.56 USD', 1234.56, 'USD', 'code'],
-					['en', '100$200.50', '$1,234.56', 1234.56],
-					['en', '(100 $ 200.50)', '($1,234.56)', -1234.56],
-					['en', '(100$200.50)', '(1,234.56$)', -1234.56],
-					['de', '100 € 200,50', '1.234,56 €', 1234.56],
-					['en', '(100 USD 200.50)', '(USD 1,234.56)', -1234.56, 'USD', 'code'],
-					['en', '(100 usd 200.50)', '(1,234.56 USD)', -1234.56],
-					['de', '(100 EUR 200,50)', '(1.234,56 EUR)', -1234.56, 'EUR', 'name'],
-					['en', '(Net 100 to 200 USD)', '(1,234.56 USD)', -1234.56, 'USD', 'code'],
-					['de', '(100 bis 200) EUR', 'EUR (1.234,56)', -1234.56, 'EUR', 'code'],
-					['en', '(100 200) USD', '(200) USD', -200],
-					['en', 'USD (100.00 200.00)', 'USD (100)', -100],
-					['en', 'USD (100 - 200)', 'USD (100)', -100],
-					['en', '(100−200) USD', '(200) USD', -200],
-					['en', 'USD 100-200', 'USD −100', -100],
-					['en', '$100−200', '−$100', -100],
-					['en', '$100−200', '$100', 100, 'USD', 'code'],
-					['de', '100 − 200 EUR', '−200 EUR', -200],
-					['en', '1.234.567', '1,234,567', 1234567],
-					['fr', '1,234,567', '1\u202f234\u202f567', 1234567],
-					['fr', '12,34,567', '12,34', 12.34],
-					['fr', '12,34,567.89', '1\u202f234\u202f567,89', 1234567.89],
-					['fr', '-1,23,45,678.90 €', '-12,34', -12.34],
-					['in', '12.34.567,89', '12,34,567.89', 1234567.89, 'INR'],
-					['fr', '-1,234,567', '1\u202f234\u202f567', 1234567],
-					['en', '$100 (20% off)', '$100.00', 100],
-					['en', 'USD 100 incl. 20% VAT', '$100.00', 100],
-					['en', '$100.00 (20% off)', '$100.00', 100],
-					['en', '$100, 20% off', '$100.00', 100],
-					['en', '20% off $100', '$100.00', 100],
-					['en', '₺100 (%20 indirim)', '₺100', 100, 'TRY'],
-					['en', '%7,5 indirim ₺100', '₺100', 100, 'TRY'],
-					['de', '100 € (7,5 % Rabatt)', '100 €', 100],
-					['en', '$100 + 20%', '+$100', 100],
-					['en', 'USD 100 + 20', '+$100', 100],
-					['en', '$100/200', '$100.00', 100],
-					['en', 'USD 100 / 200', '$100.00', 100],
-					['en', '$100+200', '+$100', 100],
-					['de', '100 + 20 €', '+100 €', 100],
-					['fr', '100 à 200 €', '1\u202f234,56 €', 1234.56],
-					['de', '100 bis 200 €', '1.234,56 €', 1234.56],
-					['en', '$100 to 200', '$100', 100],
-					['en', 'USD 100 TO 200', 'USD 100', 100],
-					['en', '$100 - 200', '-$100', -100],
-					['en', '100-$200', '$200', 200],
-					['de', '100-200 €', '200 €', 200],
-					['en', '$100 — $200', '$200', 200],
-					['de', '100—200 €', '200 €', 200],
-					['en', '$100 - $200', '$200', 200],
-					['en', '$100-$200', '$200', 200],
-					['de', '100 € - 200 €', '200 €', 200],
-					['en', '$100 – $200', '$200', 200],
-					['de', '100–200 €', '200 €', 200],
-					['en', '$125 $300', '$125', 125],
-					['en', '$125.00 $300.00', '$125.00', 125],
-					['fr', '125 € 300 €', '125 €', 125],
-					['en', '$125\t$300', '\t$125\t', 125],
-					['en', '$125.00\t$300.00', '\t$125.00\t', 125],
-					['fr', '125 €\t300 €', '\t125 €\t', 125],
-				] as const) {
-					const form = native ? document.createElement('form') : new Form();
+		const batchSize = 8;
+		for (let start = 0; start < rejectedAmounts.length; start += batchSize) {
+			const batch = rejectedAmounts.slice(start, start + batchSize);
+			const range = `${start + 1}-${start + batch.length}`;
+			a.test(`rejects repeated decimal grouping and multiple currency amounts in ${kind} forms (${range})`, async a => {
+				const fixtures = batch.map(([locale, rejected, correction, expected, currency, currencyDisplay]) => {
+					const form = createValidationForm(native);
 					const input = create(InputCurrency, { locale, name: 'amount' });
 					if (currency) input.format = { currency, currencyDisplay };
 					form.append(input);
 					a.dom.append(form);
-					await frame();
+					return { form, input, locale, rejected, correction, expected, currency, currencyDisplay };
+				});
+				await frame();
+				for (const fixture of fixtures) {
+					const { form, input, locale, rejected, correction, expected, currency, currencyDisplay } = fixture;
 					const submitted: unknown[] = [];
 					form.addEventListener('submit', ev => {
 						ev.preventDefault();
@@ -1844,11 +1865,8 @@ export default spec('input-currency', a => {
 					a.equal(submitted.length, 1);
 					a.equal(submitted[0], native ? String(expected) : expected);
 				}
-			} finally {
-				if (previous) content.register(previous);
-				else delete content.registeredLocales.de;
-			}
-		});
+			});
+		}
 
 		a.testElement(`parses pasted currency signs in ${kind} forms`, async a => {
 			const form = native ? document.createElement('form') : new Form();
@@ -2012,5 +2030,5 @@ export default spec('input-currency', a => {
 			input.disabled = true;
 			a.equal(data(), native ? null : undefined);
 		});
-	}
+	});
 });
