@@ -238,6 +238,12 @@ export class Select extends SelectableHost {
 	 */
 	readonly optionView = SelectOption;
 
+	protected get pendingOption() {
+		return this._value === undefined
+			? undefined
+			: this.options.find(o => o.value === this._value);
+	}
+
 	protected setSelected(option: Option | undefined) {
 		super.setSelected(option); // ?? this.options[0]);
 		if (!this.open) {

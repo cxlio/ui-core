@@ -1,8 +1,77 @@
 import { getSchemaInput } from './schema-input.js';
 import { spec } from '@cxl/spec';
-import { Button, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Radio, Subject, Switch, TextArea, create } from './index.js';
+import { Button, ButtonSegmented, Checkbox, Form, FormSubmit, InputCurrency, InputNumber, InputText, Option, Radio, Select, Subject, Switch, TextArea, create } from './index.js';
 
 export default spec('form-enter', a => {
+	const frame = () => new Promise(requestAnimationFrame);
+	a.test('segmented button keeps its explicit first fallback after an unmatched write', async a => {
+		const first = create(Option, { value: 'a', selected: true }, 'A');
+		const group = create(ButtonSegmented, {}, first, create(Option, { value: 'b' }, 'B'));
+		a.dom.append(group);
+		await frame();
+		await frame();
+		group.value = 'missing';
+		await frame();
+		a.equal(group.value, 'a');
+		a.equal(group.selected, first);
+		a.equal(first.selected, true);
+	});
+
+	['before', 'after', 'absent', 'unmatched', 'explicit', 'both', 'replace'].forEach(mode => {
+		a.test('shipping select: ' + mode, async a => {
+			const form = new Form();
+			a.dom.append(form);
+			if (['before', 'both', 'replace'].includes(mode))
+				form.setFormData({ shipping: 'express' });
+			if (mode === 'unmatched') form.setFormData({ shipping: 'unknown' });
+
+			const standard = create(Option, { value: 'standard' }, 'Standard');
+			const express = create(Option, { value: 'express' }, 'Express');
+			if (mode === 'explicit' || mode === 'both') express.selected = true;
+			const select = create(Select, { name: 'shipping' }, standard, express);
+			form.append(select);
+			await frame();
+			await frame();
+			if (mode === 'after') form.setFormData({ shipping: 'express' });
+			await frame();
+
+			function check(expected: Option) {
+				a.equal(select.open, false);
+				a.equal(standard.selected, expected === standard);
+				a.equal(express.selected, expected === express);
+				a.equal(select.querySelector('[slot="selected"]')?.textContent, expected.textContent);
+				a.equal(select.value, expected.value);
+				a.equal(form.getFormData().shipping, expected.value);
+			}
+
+			check(mode === 'absent' || mode === 'unmatched' ? standard : express);
+			if (mode === 'both') {
+				select.value = 'unknown';
+				await frame();
+				a.equal(select.value, undefined);
+				a.equal(select.selected, undefined);
+			}
+			if (mode === 'replace') {
+				const first = create(Option, { value: 'standard' }, 'Standard');
+				select.replaceChildren(first, create(Option, { value: 'express' }, 'Express'));
+				await frame();
+				await frame();
+				a.equal(select.selected, first);
+				a.equal(form.getFormData().shipping, 'standard');
+			}
+			if (mode === 'before' || mode === 'after') {
+				select.open = true;
+				await frame();
+				await frame();
+				standard.rendered?.click();
+				await frame();
+				check(standard);
+				await frame();
+				check(standard);
+			}
+		});
+	});
+
 	(['c-form', 'form'] as const).forEach(tag => {
 		a.test(tag + ' waits for the current value and ignores stale passes', async a => {
 			const form = tag === 'form' ? document.createElement('form') : new Form();

@@ -209,7 +209,11 @@ export abstract class SelectableHost extends Input {
 				$ => {
 					return selectableHost($)
 						.tap(selected => {
-							if (!selected || selected !== $.selected)
+							if (
+								!selected ||
+								selected !== $.selected ||
+								($._selected === Unselected && selected === $.pendingOption)
+							)
 								$.setSelected(selected);
 						})
 						.raf(() => {
@@ -223,7 +227,7 @@ export abstract class SelectableHost extends Input {
 
 	get value() {
 		return this._selected === Unselected
-			? this.options[0]?.value
+			? this.initialOption?.value
 			: this._value;
 	}
 
@@ -233,9 +237,17 @@ export abstract class SelectableHost extends Input {
 	 * If `undefined`, no option is currently selected.
 	 */
 	get selected(): Option | undefined {
-		if (this._selected === Unselected && this.options[0])
-			return this.options[0];
-		return this._selected === Unselected ? undefined : this._selected;
+		return this._selected === Unselected
+			? this.initialOption
+			: this._selected;
+	}
+
+	protected get pendingOption(): Option | undefined {
+		return undefined;
+	}
+
+	private get initialOption(): Option | undefined {
+		return this.pendingOption ?? this.options[0];
 	}
 
 	set value(val: SelectableHost['_value']) {
@@ -277,7 +289,10 @@ export abstract class SelectableHost extends Input {
 				this.options.includes(this._selected)
 			)
 				this._selected = undefined;
-			else this._selected = Unselected;
+			else {
+				this._value = undefined;
+				this._selected = Unselected;
+			}
 		}
 	}
 }
