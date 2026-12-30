@@ -1,0 +1,61 @@
+import { spec, type TestApi } from '@cxl/spec';
+import { Date as DateElement } from './index.js';
+import { parseDate, parseTime } from './datetime.js';
+
+function withFixedDate(run: () => void) {
+	const Original = Date;
+	const now = new Date(2026, 11, 30, 9, 4, 37, 456);
+	globalThis.Date = new Proxy(Original, {
+		construct(target, args, receiver): Date {
+			return Reflect.construct(target, args.length ? args : [now], receiver) as Date;
+		},
+	});
+	try {
+		run();
+	} finally {
+		globalThis.Date = Original;
+	}
+}
+
+export default spec('date', a => {
+	for (const parse of [parseTime, parseDate]) {
+		a.test(`${parse.name} resolves local clock fields`, (a: TestApi) => {
+			withFixedDate(() => {
+				for (const [input, hour, minute, second] of [
+					['12:15 AM', 0, 15, 0],
+					['12:15 am', 0, 15, 0],
+					['12:15 PM', 12, 15, 0],
+					['12:15 pm', 12, 15, 0],
+					['13:45:05', 13, 45, 5],
+					['1:30 pm', 13, 30, 0],
+					['12:00', 12, 0, 0],
+				] as const) {
+					const expected = new Date(2026, 11, 30, hour, minute, second);
+					a.equal(parse(input).getTime(), expected.getTime());
+				}
+				a.ok(Number.isNaN(parse('bad').getTime()));
+			});
+		});
+	}
+
+	a.test('keeps date-only input at local midnight', (a: TestApi) => {
+		a.equal(parseDate('2026-12-30').getTime(), new Date(2026, 11, 30).getTime());
+	});
+
+	a.test('updates, clears and restores the date attribute', (a: TestApi) => {
+		const el = a.element('c-date');
+		a.assert(el instanceof DateElement);
+		withFixedDate(() => {
+			const noon = new Date(2026, 11, 30, 12, 15);
+			const midnight = new Date(2026, 11, 30, 0, 15);
+			el.setAttribute('date', '12:15 PM');
+			a.equal(el.date?.getTime(), noon.getTime());
+			el.setAttribute('date', '12:15 AM');
+			a.equal(el.date?.getTime(), midnight.getTime());
+			el.removeAttribute('date');
+			a.equal(el.date, undefined);
+			el.setAttribute('date', '12:15 PM');
+			a.equal(el.date?.getTime(), noon.getTime());
+		});
+	});
+});

@@ -52,6 +52,7 @@ const core = spec('core', async a => {
 			import('./test-form-submit.js'),
 			import('./test-input-currency.js'),
 			import('./test-input-date.js'),
+			import('./test-date.js'),
 			import('./test-datepicker.js'),
 			import('./test-dialog-confirm.js'),
 			import('./test-kbd.js'),

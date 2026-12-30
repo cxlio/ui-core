@@ -17,10 +17,11 @@ export function parseTime(time: string) {
 	const m = TimeRegex.exec(time);
 	if (m) {
 		const result = new Date();
-		const hours = +(m[1] ?? 0);
-		const pm = m[4]?.toLowerCase() === 'pm';
-		result.setHours(pm ? hours + 12 : hours);
-		result.setMinutes(+(m[2] ?? 0));
+		let hours = +(m[1] ?? 0);
+		const marker = m[4]?.toLowerCase();
+		if (marker && hours === 12) hours = 0;
+		if (marker === 'pm') hours += 12;
+		result.setHours(hours, +(m[2] ?? 0), +(m[3] ?? 0), 0);
 		return result;
 	}
 	return new Date(NaN);
