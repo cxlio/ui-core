@@ -5,6 +5,7 @@ import {
 	create,
 	get,
 	getShadow,
+	onMessage,
 	styleAttribute,
 } from './component.js';
 import {
@@ -356,6 +357,17 @@ slot[name=selected] {
 
 			return merge(
 				merge(onVisible($), onFontsReady()).raf(setSize),
+				onMessage($, 'selectable.action').tap(option => {
+					if (
+						$.open &&
+						option === $.selected &&
+						!option.hidden &&
+						!$.disabled &&
+						!$.matches(':disabled') &&
+						$.options.includes(option)
+					)
+						$.open = false;
+				}),
 				get($, 'open').tap(open => {
 					const active = open && ($.options.find(o => o.focused) ?? $.selected);
 					if (active && !active.hidden) {

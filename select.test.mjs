@@ -40,6 +40,7 @@ async function setup(t, first = 'Any', last = 'CSV') {
 			return {
 				listboxFocused: document.activeElement === host && host.role === 'listbox',
 				open: host.open,
+				value: host.value,
 				active: id === null ? null : option?.matches('c-option[focused]') &&
 					host.contains(option) && option.value,
 				imageId: host.children[1].id,
@@ -50,6 +51,7 @@ async function setup(t, first = 'Any', last = 'CSV') {
 		assert.deepEqual(state, {
 			listboxFocused: !leaving,
 			open: !!active,
+			value: selected,
 			active,
 			imageId: 'image-option',
 			selected: [selected],
@@ -118,4 +120,36 @@ test('open c-select wraps the highlight before committing with Enter', async t =
 	await check('ArrowDown', 'custom', 'custom');
 	await check('c', 'csv', 'custom');
 	await check('Enter', null, 'csv');
+});
+
+test('Enter closes c-select even when confirming the current option', async t => {
+	const { page, check } = await setup(t);
+	await check('Tab', null);
+	await page.$eval('c-select', host => {
+		window.events = [];
+		host.oninput = host.onchange = ev => window.events.push(ev.type);
+	});
+	const events = () => page.evaluate(() => window.events.sort());
+
+	await check('ArrowDown', 'any');
+	await check('Enter', null);
+	assert.deepEqual(await events(), []);
+
+	await check('ArrowDown', 'any');
+	await check('ArrowDown', 'image');
+	await check('Enter', null, 'image');
+	assert.deepEqual(await events(), ['change', 'input']);
+
+	await check('ArrowDown', 'image', 'image');
+	await check('Enter', null, 'image');
+	assert.deepEqual(await events(), ['change', 'input']);
+});
+
+test('Enter opens c-select and clicking the current option closes it', async t => {
+	const { page, check } = await setup(t);
+	await check('Tab', null);
+	await check('Enter', 'any');
+	await page.click('c-option[selected] >>> c-select-option');
+	await page.waitForSelector('c-select[aria-expanded=false]');
+	assert.equal(await page.$eval('c-select', host => host.value), 'any');
 });
