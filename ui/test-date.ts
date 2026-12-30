@@ -74,6 +74,28 @@ export default spec('date', a => {
 			a.ok(Number.isNaN(parseDate(input).getTime()));
 	});
 
+	for (const [invalid, valid, expected] of [
+		['2026-02-29 ', ' 2024-02-29 ', new Date(2024, 1, 29)],
+		['2026-02-29 10:00:00', '2024-02-29 10:00:00', new Date(2024, 1, 29, 10)],
+	] as const) {
+		a.test(`parseDate validates "${invalid}"`, (a: TestApi) => {
+			a.ok(Number.isNaN(parseDate(invalid).getTime()));
+			a.ok(Number.isNaN(parseDate(' ' + invalid).getTime()));
+			a.equal(parseDate(valid).getTime(), expected.getTime());
+		});
+
+		a.test(`c-date rejects "${invalid}" and recovers`, async (a: TestApi) => {
+			const { el, check } = await checkInvalidDate(a, invalid);
+			el.setAttribute('date', valid);
+			await check(expected);
+		});
+	}
+
+	a.test('preserves native date formats', (a: TestApi) => {
+		const input = 'Thu, 29 Feb 2024 10:00:00 GMT';
+		a.equal(parseDate(input).getTime(), Date.parse(input));
+	});
+
 	async function checkInvalidDate(a: TestApi, initial: string) {
 		const el = document.createElement('c-date');
 		a.assert(el instanceof DateElement);
