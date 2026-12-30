@@ -9,6 +9,7 @@ async function setup(t) {
 		stdin: {
 			contents: `
 				import './ui/field.ts';
+				import './ui/form.ts';
 				import './ui/input-option.ts';
 				import './ui/option.ts';
 				import './ui/autocomplete.ts';
@@ -468,5 +469,72 @@ for (const term of ['B', 'Bo', 'Boi']) {
 			]),
 			term === 'Boi' ? [false, true, 'BOI'] : [true, false, 'BOS'],
 		);
+	});
+}
+
+for (const mode of ['standalone', 'with autocomplete', 'with late input registration']) {
+	const autocomplete = mode !== 'standalone';
+	const late = mode === 'with late input registration';
+	const city = '<c-input-option name="city" rules="required"></c-input-option>';
+	test(`setFormData replaces a selected city with custom text ${mode}`, async t => {
+		const page = await setup(t);
+		const options = `
+			<c-option value="BOS">Boston</c-option>
+			<c-option value="SEA">Seattle</c-option>`;
+		const menu = autocomplete
+			? `<c-autocomplete>${late ? '' : options}</c-autocomplete>`
+			: '';
+		await page.setContent(`
+			<c-form>
+				<c-field>
+					${late ? '' : city}
+					${menu}
+				</c-field>
+				<button>Next</button>
+			</c-form>
+		`);
+		if (late) {
+			await page.$eval('c-field', (field, html) =>
+				field.insertAdjacentHTML('afterbegin', html), city);
+			await page.$eval('c-autocomplete', (el, html) => {
+				el.innerHTML = html;
+			}, options);
+		}
+		const input = await page.waitForSelector(
+			autocomplete ? 'input[role="combobox"]' : 'c-input-option input',
+		);
+		const state = () => page.$eval('c-input-option', el => ({
+			selected: el.selected?.value ?? null,
+			text: el.querySelector('input').value,
+			value: el.value,
+			valid: el.checkValidity(),
+			data: el.closest('c-form').getFormData(),
+		}));
+		if (autocomplete) {
+			await input.type('Bo');
+			await page.waitForFunction(() => document.querySelector('c-option').focused);
+			await page.keyboard.press('Enter');
+			await page.focus('button');
+			assert.equal(await page.$eval('c-option', o => o.selected), true);
+		} else await selectBoston(page);
+		assert.deepEqual(await state(), {
+			selected: 'BOS', text: 'Boston', value: 'BOS', valid: true, data: { city: 'BOS' },
+		});
+		await page.$eval('c-form', form => form.setFormData({ city: 'Denver' }));
+		assert.deepEqual(await state(), {
+			selected: null, text: 'Denver', value: 'Denver', valid: true, data: { city: 'Denver' },
+		});
+		assert.ok(await page.$eval('c-input-option', el => el.selected === undefined));
+		if (autocomplete) {
+			assert.equal(await page.$eval('c-option', o => o.selected), false);
+			await selectBoston(page);
+			await page.$eval('c-form', form => form.setFormData({ city: 'SEA' }));
+			assert.deepEqual(await state(), {
+				selected: 'SEA', text: 'Seattle', value: 'SEA', valid: true, data: { city: 'SEA' },
+			});
+			assert.equal(await page.$eval('[value="SEA"]', o => o.selected), true);
+		} else await selectBoston(page);
+		await page.$eval('c-input-option', el => { el.selected = undefined; });
+		assert.deepEqual(await state(), { selected: null, text: '', valid: false, data: {} });
 	});
 }

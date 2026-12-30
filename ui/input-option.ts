@@ -72,6 +72,16 @@ export class InputOption extends InputTextBase {
 			augment: [
 				...inputTextBase,
 				$ => $.append($.inputEl),
+				$ =>
+					attributeChanged($, 'value').tap(value => {
+						if (
+							$.selected &&
+							typeof value === 'string' &&
+							value &&
+							value !== $.selected.value
+						)
+							$.clearSelectionForText();
+					}),
 				host =>
 					$valueProxy({
 						host,
@@ -81,19 +91,17 @@ export class InputOption extends InputTextBase {
 							if (host.selected) {
 								if (val && val === host.selected.textContent)
 									return host.selected.value;
-								host.editingSelection = true;
-								try {
-									host.selected = undefined;
-								} finally {
-									host.editingSelection = false;
-								}
+								host.clearSelectionForText();
 							}
 							return val || undefined;
 						},
 					}),
 				$ => {
 					return attributeChanged($, 'selected').tap(val => {
-						if ($.editingSelection && !val) return;
+						if ($.editingSelection) {
+							$.editingSelection = false;
+							if (!val) return;
+						}
 						const text = val?.textContent;
 						$.value = val?.value;
 						$.setInputValue(text ?? '');
@@ -108,6 +116,11 @@ export class InputOption extends InputTextBase {
 		this.selected = undefined;
 		super.formResetCallback();
 		this.setInputValue(this.displayText());
+	}
+
+	private clearSelectionForText() {
+		this.editingSelection = true;
+		this.selected = undefined;
 	}
 
 	private displayText() {

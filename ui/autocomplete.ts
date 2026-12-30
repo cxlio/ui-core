@@ -251,6 +251,14 @@ export class Autocomplete extends Component {
 										)
 										.map(value =>
 											$.options.find(o => o.value === value),
+										)
+										.filter(
+											option =>
+												!!option ||
+												!(input instanceof InputOption) ||
+												!input.selected ||
+												typeof input.value !== 'string' ||
+												!input.value,
 										),
 								).tap(option => {
 									for (const o of $.options)
