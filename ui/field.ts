@@ -15,7 +15,7 @@ import { type Size, css, font, buildMask, sizeAttribute } from './theme.js';
 import { ariaId } from './a11y.js';
 import { registableHost } from './registable.js';
 import { FieldHelp } from './field-help.js';
-import { Input } from './input.js';
+import { Input, type InputWithValue } from './input.js';
 
 declare module './registable.js' {
 	interface RegistableMap {
@@ -201,10 +201,16 @@ export function fieldBehavior(host: FieldBase) {
 		}
 	}
 
+	function needsDisplayValue(input: Input) {
+		return input.localName === 'c-input-number' && Number.isNaN(input.value);
+	}
+
 	function onChange() {
-		const value = host.input?.value;
+		const input: InputWithValue | undefined = host.input;
+		const value =
+			input && needsDisplayValue(input) ? input.inputValue : input?.value;
 		const noValue =
-			!host.input?.hasAttribute('autofilled') &&
+			!input?.hasAttribute('autofilled') &&
 			((!value && value !== 0) ||
 				(Array.isArray(value) && value.length === 0));
 
@@ -232,7 +238,10 @@ export function fieldBehavior(host: FieldBase) {
 						on(input, 'focusable.change').tap(onChange),
 						on(input, 'focus').tap(update),
 						on(input, 'invalid').tap(update),
-						on(input, 'update').tap(onChange),
+						on(input, 'update').tap(() => {
+							if (needsDisplayValue(input)) queueMicrotask(onChange);
+							else onChange();
+						}),
 						merge(
 							attributeChanged(input, 'touched'),
 							attributeChanged(input, 'effectiveDisabled'),

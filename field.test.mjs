@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-test('floating labels stay above numeric zero until cleared', async t => {
+test('floating labels stay above visible numeric edits and zero until cleared', async t => {
 	const bundle = await build({
 		stdin: {
 			contents: `
@@ -42,20 +42,41 @@ test('floating labels stay above numeric zero until cleared', async t => {
 					return {
 						focused: field.matches(':focus-within'),
 						value: input.value,
+						invalid: field.querySelector('c-input-number').invalid,
 						visible: label.height > 0 && input.offsetHeight > 0,
 						raised: label.bottom <= input.getBoundingClientRect().top,
 					};
 				});
-			const zero = { focused: false, value: '0', visible: true, raised: true };
+			const zero = { focused: false, value: '0', invalid: false, visible: true, raised: true };
 			assert.deepEqual(await state(), zero);
 
-			for (const value of ['1', '0', '']) {
+			const edit = async value => {
 				await page.$eval('input', input => input.select());
 				if (value) await page.keyboard.type(value);
 				else await page.keyboard.press('Backspace');
 				await page.keyboard.press('Tab');
+			};
+			for (const value of ['1', '0', '']) {
+				await edit(value);
 				assert.deepEqual(await state(), { ...zero, value, raised: value !== '' });
 			}
+
+			for (const [value, correction] of [['12..5', '12.5'], ['1e309', '0']]) {
+				await edit(value);
+				assert.deepEqual(await state(), { ...zero, value, invalid: true });
+				await edit(correction);
+				assert.deepEqual(await state(), { ...zero, value: correction });
+			}
+
+			await edit('');
+			assert.deepEqual(await state(), { ...zero, value: '', raised: false });
+			await edit('1');
+			await page.$eval('c-input-number', input => {
+				input.value = NaN;
+			});
+			assert.deepEqual(await state(), {
+				...zero, value: '', invalid: true, raised: false,
+			});
 		});
 	}
 });
