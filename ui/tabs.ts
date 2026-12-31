@@ -135,19 +135,6 @@ component(Tabs, {
 			}
 		`),
 		Slot,
-		host => {
-			let previous: Tab | undefined;
-			return get(host, 'selected').tap(selected => {
-				const tabToSync = selected ?? previous;
-				previous = selected;
-				if (!tabToSync || !host.tabs.has(tabToSync)) return;
-				for (const tab of host.tabs) {
-					const active = tab === selected;
-					if (tab.selected !== active) tab.selected = active;
-				}
-			});
-		},
-
 		$ => {
 			function getNext(step: 1 | -1, fromEdge = false) {
 				const all = Array.from($.tabs).sort(nodeSort);
@@ -212,13 +199,32 @@ component(Tabs, {
 				}),
 			);
 
+			function syncSelection(selected: Tab | undefined) {
+				for (const tab of host.tabs) {
+					const active = tab === selected;
+					if (tab.selected !== active) tab.selected = active;
+				}
+			}
+
+			let previous: Tab | undefined;
+			let pending = false;
+			const selection = get(host, 'selected').tap(selected => {
+				const tabToSync = selected ?? previous;
+				pending = !!selected && !host.tabs.has(selected) && (pending || selected !== previous);
+				previous = selected;
+				if (tabToSync && host.tabs.has(tabToSync)) syncSelection(selected);
+			});
+
 			let recovering = false;
-			return registableHost('tabs', host, host.tabs)
+			const registration = registableHost('tabs', host, host.tabs)
 				.raf()
 				.switchMap(ev => {
 					if (host.selected && !ev.elements.has(host.selected)) {
 						host.selected = undefined;
 						recovering = true;
+					} else if (pending) {
+						pending = false;
+						syncSelection(host.selected);
 					}
 
 					const bindings: Observable<unknown>[] = [];
@@ -252,6 +258,7 @@ component(Tabs, {
 					}
 					return merge(...bindings);
 				});
+			return merge(selection, registration);
 		},
 	],
 });

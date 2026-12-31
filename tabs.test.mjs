@@ -189,6 +189,53 @@ for (const selected of ['A', 'B']) {
 	});
 }
 
+async function checkSelection(page, active, names = ['A', 'B']) {
+	const state = await page.$eval('c-tabs', host => ({
+		selected: host.selected?.name ?? null,
+		tabs: Array.from(host.children, tab => [
+			tab.selected, tab.ariaSelected, tab.tabIndex,
+		]),
+		panels: Array.from(document.querySelectorAll('c-tab-panel'), panel =>
+			[panel.open, panel.firstElementChild.checkVisibility()],
+		),
+	}));
+	assert.deepEqual(state, {
+		selected: active,
+		tabs: names.map(name => [
+			name === active, String(name === active), name === active ? 0 : -1,
+		]),
+		panels: ['A', 'B'].map(name => [name === active, name === active]),
+	});
+}
+
+for (const reconnect of [false, true]) {
+	test(`disconnected selection wins on ${reconnect ? 'reattachment' : 'first attachment'}`, async t => {
+		const page = await tabPage(t);
+		await page.evaluate(reconnect => {
+			const host = document.createElement('c-tabs');
+			host.id = 'group';
+			host.innerHTML = '<c-tab name="A">A</c-tab><c-tab name="B" selected>B</c-tab>';
+			if (!reconnect) host.selected = host.children[0];
+			document.body.append(host);
+			host.insertAdjacentHTML('afterend', `
+				<c-tab-panel tabs="group" name="A"><span>A</span></c-tab-panel>
+				<c-tab-panel tabs="group" name="B"><span>B</span></c-tab-panel>
+			`);
+		}, reconnect);
+		if (reconnect) {
+			await settleTabs(page);
+			await checkSelection(page, 'B');
+			await page.$eval('c-tabs', host => {
+				host.remove();
+				host.selected = host.children[0];
+				document.body.prepend(host);
+			});
+		}
+		await settleTabs(page);
+		await checkSelection(page, 'A');
+	});
+}
+
 test('assigning the selected tab keeps focus order and sibling panels in sync', async t => {
 	const page = await tabPage(t);
 	await page.setContent(`
@@ -203,25 +250,7 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 	));
 
-	async function check(active, names = ['A', 'B']) {
-		const state = await page.$eval('c-tabs', host => ({
-			selected: host.selected?.name ?? null,
-			tabs: Array.from(host.children, tab => [
-				tab.selected, tab.ariaSelected, tab.tabIndex,
-			]),
-			panels: Array.from(document.querySelectorAll('c-tab-panel'), panel =>
-				[panel.open, panel.firstElementChild.checkVisibility()],
-			),
-		}));
-		assert.deepEqual(state, {
-			selected: active,
-			tabs: names.map(name => [
-				name === active, String(name === active), name === active ? 0 : -1,
-			]),
-			panels: ['A', 'B'].map(name => [name === active, name === active]),
-		});
-	}
-
+	const check = (active, names) => checkSelection(page, active, names);
 	await check('A');
 	await page.$eval('c-tabs', host => {
 		host.selected = host.children[1];
