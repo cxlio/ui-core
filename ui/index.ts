@@ -73,6 +73,7 @@ export * from './input-password.js';
 export * from './input-placeholder.js';
 export * from './input-text.js';
 export * from './item.js';
+export * from './item-menu.js';
 export * from './kbd.js';
 export * from './label.js';
 export * from './layout.js';
