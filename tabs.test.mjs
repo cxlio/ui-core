@@ -236,7 +236,7 @@ for (const reconnect of [false, true]) {
 	});
 }
 
-test('assigning the selected tab keeps focus order and sibling panels in sync', async t => {
+async function selectedTabsPage(t) {
 	const page = await tabPage(t);
 	await page.setContent(`
 		<c-tabs id="group">
@@ -246,9 +246,34 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 		<c-tab-panel tabs="group" name="A"><span>A</span></c-tab-panel>
 		<c-tab-panel tabs="group" name="B"><span>B</span></c-tab-panel>
 	`);
-	await page.evaluate(() => new Promise(resolve =>
-		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-	));
+	await settleTabs(page);
+	return page;
+}
+
+for (const repeat of [false, true]) {
+	test(`detached clear survives ${repeat ? 'two rapid reattachments' : 'reattachment'}`, async t => {
+		const page = await selectedTabsPage(t);
+		await checkSelection(page, 'A');
+		for (const clear of [false, true]) {
+			await page.$eval('c-tabs', (host, { clear, repeat }) => {
+				host.remove();
+				if (clear) host.selected = undefined;
+				document.body.prepend(host);
+				if (clear && repeat) {
+					host.remove();
+					document.body.prepend(host);
+				}
+			}, { clear, repeat });
+			await settleTabs(page);
+			await checkSelection(page, clear ? null : 'A');
+		}
+		await page.click('c-tab[name=B]');
+		await checkSelection(page, 'B');
+	});
+}
+
+test('assigning the selected tab keeps focus order and sibling panels in sync', async t => {
+	const page = await selectedTabsPage(t);
 
 	const check = (active, names) => checkSelection(page, active, names);
 	await check('A');

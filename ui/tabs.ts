@@ -9,7 +9,7 @@ import {
 	get,
 } from './component.js';
 import { nodeSort, onResize } from './dom.js';
-import { Observable, Subject, combineLatest, merge } from './rx.js';
+import { Observable, Subject, combineLatest, defer, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
 import { css, onFontsReady } from './theme.js';
@@ -208,11 +208,18 @@ component(Tabs, {
 
 			let previous: Tab | undefined;
 			let pending = false;
-			const selection = get(host, 'selected').tap(selected => {
-				const tabToSync = selected ?? previous;
-				pending = !!selected && !host.tabs.has(selected) && (pending || selected !== previous);
-				previous = selected;
-				if (tabToSync && host.tabs.has(tabToSync)) syncSelection(selected);
+			const selection = defer(() => {
+				let connecting = true;
+				return get(host, 'selected').tap(selected => {
+					const tabToSync = selected ?? previous;
+					const registered = tabToSync && host.tabs.has(tabToSync);
+					pending = !registered && (selected
+						? pending || selected !== previous
+						: connecting && (pending || !!previous));
+					connecting = false;
+					previous = selected;
+					if (registered) syncSelection(selected);
+				});
 			});
 
 			let recovering = false;
