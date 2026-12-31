@@ -190,12 +190,14 @@ test('closed c-select shows its explicitly selected first option before focus an
 	await checkClosed('Any', 1);
 });
 
-for (const [action, value, timing = ''] of [
+for (const [action, value, timing = '', reopen] of [
 	['removing', 'image'],
 	['removing', 'csv'],
 	['hiding', 'image'],
 	['hiding', 'csv'],
 	['hiding', 'image', ' while closed'],
+	['hiding', 'image', ' while closed before ArrowDown', 'ArrowDown'],
+	['hiding', 'image', ' while closed before Enter', 'Enter'],
 	['removing', 'image', ' during reopen'],
 ]) {
 	test(`open c-select keeps focus references valid after ${action} ${value}${timing}`, async t => {
@@ -209,6 +211,10 @@ for (const [action, value, timing = ''] of [
 
 		if (timing) {
 			await check('Escape', null);
+			if (reopen) {
+				await check(reopen, 'image');
+				await check('Escape', null);
+			}
 			if (action === 'removing')
 				await page.$eval('c-select', host => {
 					host.addEventListener('keydown', () => {
@@ -216,7 +222,7 @@ for (const [action, value, timing = ''] of [
 					}, { once: true });
 				});
 			else await page.$eval('#image-option', option => option.hidden = true);
-			await page.keyboard.press('ArrowDown');
+			await page.keyboard.press(reopen ?? 'ArrowDown');
 			await page.evaluate(async () => {
 				await new Promise(requestAnimationFrame);
 				await new Promise(requestAnimationFrame);
@@ -261,16 +267,23 @@ for (const [action, value, timing = ''] of [
 		assert.deepEqual(await state(action === 'hiding' && !timing ? value : undefined), expected);
 
 		if (value === 'image') {
+			if (reopen) {
+				await page.$eval('#image-option', option => option.hidden = false);
+				assert.deepEqual(await state(), expected);
+				await page.keyboard.press('Enter');
+				assert.deepEqual(await state(), expected);
+			}
+			const next = reopen ? 'image' : 'csv';
 			await page.keyboard.press('ArrowDown');
-			assert.deepEqual(await state(), { ...expected, active: 'csv', highlight: ['csv'] });
+			assert.deepEqual(await state(), { ...expected, active: next, highlight: [next] });
 			await page.keyboard.press('Enter');
 			await page.waitForSelector('c-select[aria-expanded=false]');
 			assert.deepEqual(await state(), {
 				...expected,
 				open: false,
 				expanded: 'false',
-				selected: ['csv'],
-				data: ['csv'],
+				selected: [next],
+				data: [next],
 				inputs: 1,
 				changes: 1,
 			});

@@ -385,7 +385,10 @@ slot[name=selected] {
 					if (active && !active.hidden) {
 						active.focused = true;
 						$.setAria('activedescendant', ariaId(active));
-					} else $.setAria('activedescendant', null);
+					} else {
+						if (active) active.focused = false;
+						$.setAria('activedescendant', null);
+					}
 
 					if (!open) return EMPTY;
 					return onMutation($, {
