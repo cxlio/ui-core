@@ -205,7 +205,8 @@ export function fieldBehavior(host: FieldBase) {
 		const value = host.input?.value;
 		const noValue =
 			!host.input?.hasAttribute('autofilled') &&
-			(!value || (Array.isArray(value) && value.length === 0));
+			((!value && value !== 0) ||
+				(Array.isArray(value) && value.length === 0));
 
 		labelSlot?.classList.toggle('novalue', noValue);
 		labelSlot?.classList.toggle('value', !noValue);
