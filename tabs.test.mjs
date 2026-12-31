@@ -203,9 +203,9 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 	));
 
-	async function check(active) {
+	async function check(active, names = ['A', 'B']) {
 		const state = await page.$eval('c-tabs', host => ({
-			selected: host.selected?.name,
+			selected: host.selected?.name ?? null,
 			tabs: Array.from(host.children, tab => [
 				tab.selected, tab.ariaSelected, tab.tabIndex,
 			]),
@@ -215,7 +215,7 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 		}));
 		assert.deepEqual(state, {
 			selected: active,
-			tabs: ['A', 'B'].map(name => [
+			tabs: names.map(name => [
 				name === active, String(name === active), name === active ? 0 : -1,
 			]),
 			panels: ['A', 'B'].map(name => [name === active, name === active]),
@@ -229,11 +229,31 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 	await check('B');
 	await page.keyboard.press('Tab');
 	assert.equal(await page.evaluate(() => document.activeElement.name), 'B');
+	await page.$eval('c-tabs', host => { host.selected = undefined; });
+	await check(null);
+	await page.click('c-tab[name=B]');
+	await check('B');
 	await page.click('c-tab[name=B]');
 	await check('B');
 	await page.keyboard.press('ArrowLeft');
 	await check('A');
 	assert.equal(await page.evaluate(() => document.activeElement.name), 'A');
+
+	await page.click('c-tab[name=B]');
+	await page.$eval('c-tabs', host => host.prepend(host.selected));
+	await settleTabs(page);
+	await check('B', ['B', 'A']);
+	await page.$eval('c-tabs', host => {
+		host.before(document.createElement('button'));
+		host.selected.remove();
+	});
+	await settleTabs(page);
+	assert.ok(await page.$eval('c-tabs', host => !host.selected || host.tabs.has(host.selected)));
+	await page.focus('button');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement.name), 'A');
+	await page.keyboard.press('Enter');
+	await check('A', ['A']);
 });
 
 test('removing the selected tab restores keyboard entry without activating a panel', async t => {

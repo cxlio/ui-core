@@ -1,4 +1,6 @@
 import { attribute, component } from './component.js';
+import { onAction } from './dom.js';
+import { router } from './router.js';
 import { Tab } from './tab.js';
 import { routerSelectable } from './router-selectable.js';
 
@@ -45,6 +47,11 @@ component(RouterTab, {
 		$ =>
 			routerSelectable($).tap(isSelected => {
 				$.selected = isSelected;
+			}),
+		$ =>
+			onAction($).tap(() => {
+				if ($.disabled || $.selected || $.href === undefined) return;
+				if (router.isActiveUrl($.href)) $.selected = true;
 			}),
 	],
 });

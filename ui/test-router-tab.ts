@@ -179,6 +179,14 @@ export default spec('router-tab', a => {
 		a.equal(tabs.tabs.size, 2);
 		a.equal(one.tabIndex, 0);
 		a.equal(two.tabIndex, -1);
+		tabs.selected = undefined;
+		a.equal(router.state?.url.path, first);
+		a.equal(one.ariaSelected, 'false');
+		a.equal(one.tabIndex, -1);
+		await a.tap(one);
+		a.equal(tabs.selected, one);
+		a.equal(one.ariaSelected, 'true');
+		a.equal(one.tabIndex, 0);
 		await a.tap(two);
 		a.equal(router.state?.url.path, second);
 		a.equal<Node | null | undefined>(outlet.firstChild, router.state?.root);

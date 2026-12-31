@@ -135,14 +135,18 @@ component(Tabs, {
 			}
 		`),
 		Slot,
-		host =>
-			get(host, 'selected').tap(selected => {
-				if (!selected || !host.tabs.has(selected)) return;
+		host => {
+			let previous: Tab | undefined;
+			return get(host, 'selected').tap(selected => {
+				const tabToSync = selected ?? previous;
+				previous = selected;
+				if (!tabToSync || !host.tabs.has(tabToSync)) return;
 				for (const tab of host.tabs) {
 					const active = tab === selected;
 					if (tab.selected !== active) tab.selected = active;
 				}
-			}),
+			});
+		},
 
 		$ => {
 			function getNext(step: 1 | -1, fromEdge = false) {
