@@ -110,6 +110,7 @@ export * from './router-a.js';
 export * from './router-link.js';
 export * from './router-outlet.js';
 export * from './rx.js';
+import {} from './schema-form.js';
 export * from './scroll-virtual.js';
 export * from './section.js';
 export * from './select.js';
