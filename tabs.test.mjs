@@ -85,3 +85,34 @@ test('arrows stop without a target and respect re-enabled neighbors', async t =>
 	await check('ArrowRight', 'C');
 	await check('ArrowRight', 'C', []);
 });
+
+test('only the selected tab stays in the tab order after re-enabling neighbors', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'B', ['A', 'C']);
+	const state = await page.$eval('c-tabs', host => {
+		host.after(document.createElement('button'));
+		for (const tab of host.children) tab.disabled = false;
+		return {
+			focus: document.activeElement.name,
+			selected: host.selected?.name,
+			indices: Array.from(host.children, tab => tab.tabIndex),
+			clicks: window.clicks,
+		};
+	});
+	assert.deepEqual(state, {
+		focus: 'B', selected: 'B', indices: [-1, 0, -1], clicks: [],
+	});
+	await check('ArrowLeft', 'A');
+	await page.keyboard.press('Tab');
+	assert.ok(await page.$eval('button', el => document.activeElement === el));
+});
+
+test('a selected tab regains its tab stop when re-enabled', async t => {
+	const { page } = await tabs(t, ['A', 'B'], 'B', []);
+	const states = await page.$eval('[name=B]', tab =>
+		[true, false].map(disabled => {
+			tab.disabled = disabled;
+			return [tab.selected, tab.tabIndex];
+		}),
+	);
+	assert.deepEqual(states, [[true, -1], [true, 0]]);
+});

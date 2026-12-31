@@ -9,7 +9,7 @@ import {
 	get,
 } from './component.js';
 import { onResize } from './dom.js';
-import { Observable, Subject, merge } from './rx.js';
+import { Observable, Subject, combineLatest, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
 import { css, onFontsReady } from './theme.js';
@@ -213,7 +213,9 @@ component(Tabs, {
 									host.selected = el;
 								} else if (host.selected === el)
 									host.selected = undefined;
-								el.tabIndex = selected ? 0 : -1;
+							}),
+							combineLatest(get(el, 'selected'), get(el, 'disabled')).tap(([selected, disabled]) => {
+								if (!disabled) el.tabIndex = selected ? 0 : -1;
 							}),
 							onResize(el).tap(() => resize$.next()),
 						);
