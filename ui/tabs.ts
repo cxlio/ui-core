@@ -137,19 +137,25 @@ component(Tabs, {
 		Slot,
 
 		$ => {
-			function getNext(off = 1) {
+			function getNext(step: 1 | -1, fromEdge = false) {
 				const all = Array.from($.tabs);
-				const focused = $.selected || all[0];
-				const i = focused ? all.indexOf(focused) : -1;
-				return i === -1 ? null : all[i + off] || null;
+				let i: number;
+				if (fromEdge) i = step === 1 ? 0 : all.length - 1;
+				else {
+					const current = $.selected ? all.indexOf($.selected) : 0;
+					if (current === -1) return null;
+					i = current + step;
+				}
+				while (all[i]?.disabled) i += step;
+				return all[i] ?? null;
 			}
 
 			return navigation<Tab>({
 				host: $,
-				goRight: getNext.bind(null, 1),
-				goLeft: getNext.bind(null, -1),
-				goFirst: () => Array.from($.tabs)[0] || null,
-				goLast: () => Array.from($.tabs)[$.tabs.size - 1] || null,
+				goRight: () => getNext(1),
+				goLeft: () => getNext(-1),
+				goFirst: () => getNext(1, true),
+				goLast: () => getNext(-1, true),
 			}).tap(el => {
 				el.click();
 				el.focus();
