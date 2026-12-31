@@ -404,3 +404,36 @@ test('sibling removal and moving the selected tab preserve selection and entry',
 	names.reverse();
 	await check();
 });
+
+test('detached deselection preserves keyboard entry after removal', async t => {
+	const names = ['A', 'B', 'C', 'D'];
+	const { page, check } = await tabs(t, names, 'A', ['B']);
+	await page.$eval('c-tabs', host => {
+		host.before(document.createElement('button'));
+		const tab = host.selected;
+		tab.remove();
+		tab.selected = false;
+	});
+	names.shift();
+	await settleTabs(page);
+	assert.deepEqual(await page.$$eval('c-tab', tabs => tabs.map(tab => tab.tabIndex)),
+		[-1, 0, -1]);
+	await page.focus('button');
+	await page.keyboard.press('Tab');
+	assert.deepEqual(await page.$eval('c-tabs', host => [
+		document.activeElement.name, host.selected == null, window.clicks,
+	]), ['C', true, []]);
+	await check('Enter', 'C');
+});
+
+test('detached selection cannot replace the selected tab', async t => {
+	const { page } = await tabs(t, ['A', 'B'], 'A', []);
+	assert.equal(await page.$eval('c-tabs', host => {
+		const tab = host.lastElementChild;
+		tab.remove();
+		tab.selected = true;
+		return host.selected?.name;
+	}), 'A');
+	await settleTabs(page);
+	assert.equal(await page.$eval('c-tabs', host => host.selected?.name), 'A');
+});

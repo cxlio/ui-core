@@ -239,6 +239,7 @@ component(Tabs, {
 					for (const el of ev.elements)
 						bindings.push(
 							get(el, 'selected').tap(selected => {
+								if (!host.tabs.has(el)) return;
 								if (selected && host.selected !== el)
 									host.selected = el;
 								else if (!selected && host.selected === el)
