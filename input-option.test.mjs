@@ -899,6 +899,42 @@ for (const term of ['B', 'Bo', 'Boi']) {
 	});
 }
 
+test('setFormData replaces focused custom text and survives Tab', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-form>
+			<c-field>
+				<c-input-option name="city" rules="required"></c-input-option>
+			</c-field>
+			<button>Next</button>
+		</c-form>
+	`);
+	const input = await page.waitForSelector('c-input-option input');
+	const state = () => page.$eval('c-input-option', el => ({
+		focus: document.activeElement.localName,
+		selected: el.selected ?? null,
+		text: el.querySelector('input').value,
+		value: el.value,
+		city: el.closest('c-form').getFormData().city,
+		valid: el.checkValidity(),
+	}));
+	const expected = (city, focus) => ({
+		focus, selected: null, text: city, value: city, city, valid: true,
+	});
+
+	await input.type('Austin');
+	assert.deepEqual(await state(), expected('Austin', 'input'));
+	await page.$eval('c-form', form => form.setFormData({ city: 'Denver' }));
+	assert.deepEqual(await state(), expected('Denver', 'input'));
+	await page.keyboard.press('Tab');
+	assert.deepEqual(await state(), expected('Denver', 'button'));
+
+	await input.evaluate(el => el.select());
+	await page.keyboard.type('Portland');
+	await page.keyboard.press('Tab');
+	assert.deepEqual(await state(), expected('Portland', 'button'));
+});
+
 test('setFormData restores a previously emptied standalone city', async t => {
 	const page = await setup(t);
 	await page.setContent(`

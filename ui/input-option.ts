@@ -85,6 +85,9 @@ export class InputOption extends InputTextBase {
 					$valueProxy({
 						host,
 						input: host.inputEl,
+						get formatFocusedUpdates() {
+							return !host.selected && typeof host.value === 'string';
+						},
 						toText: () => host.displayText(),
 						toValue: val => {
 							if (host.selected) {
