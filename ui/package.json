@@ -1,6 +1,6 @@
 {
 	"name": "@cxl/ui",
-	"version": "7.0.35",
+	"version": "7.0.36",
 	"description": "High-performance Web Components",
 	"bugs": "https://github.com/cxlio/ui-core/issues",
 	"license": "SEE LICENSE IN LICENSE.md",
@@ -12,13 +12,21 @@
 		"test": "npm run build -- test"
 	},
 	"sideEffects": false,
+	"files": [
+		"*.js",
+		"*.d.ts",
+		"progress-internal.mjs",
+		"*.css",
+		"LICENSE.md",
+		"*.md"
+	],
 	"exports": {
 		".": "./index.js",
 		"./*.js": "./*.js"
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/cxlio/ui-core.git",
+		"url": "git+https://github.com/cxlio/ui-core.git",
 		"directory": "ui"
 	},
 	"build": {

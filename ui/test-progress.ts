@@ -1,5 +1,16 @@
 import { spec, type TestApi } from '@cxl/spec';
-import { Progress, ProgressCircular, theme } from './index.js';
+import { attributeChanged, Progress, ProgressCircular, theme } from './index.js';
+
+function removeValue(a: TestApi, progress: Progress | ProgressCircular) {
+	const values: number[] = [];
+	const sub = attributeChanged(progress, 'value').subscribe(value =>
+		values.push(value),
+	);
+	progress.removeAttribute('value');
+	sub.unsubscribe();
+	a.equal(values.length, 1);
+	a.equal(values[0], Infinity);
+}
 
 function checkProgress(a: TestApi, progress: Progress, value: number) {
 	const unknown = value === Infinity;
@@ -45,7 +56,7 @@ export default spec('progress', a => {
 				checkProgress(a, progress, value);
 				for (const bar of bars) a.equal(bar.getAnimations().length, 0);
 
-				progress.removeAttribute('value');
+				removeValue(a, progress);
 				checkProgress(a, progress, Infinity);
 				for (const bar of bars) a.equal(bar.getAnimations().length, 1);
 			}
@@ -91,7 +102,7 @@ export default spec('progress', a => {
 				const offset = parseFloat(circle.style.strokeDashoffset);
 				a.assert(Math.abs(offset - 282.743 * (1 - value)) < 0.001);
 
-				progress.removeAttribute('value');
+				removeValue(a, progress);
 				checkSpinner();
 			}
 		} finally {

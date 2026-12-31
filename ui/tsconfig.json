@@ -9,7 +9,8 @@
 		]
 	},
 	"include": [
-		"*.ts"
+		"*.ts",
+		"progress-internal.mts"
 	],
 	"exclude": [
 		"test*.ts"

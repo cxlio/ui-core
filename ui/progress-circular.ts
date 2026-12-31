@@ -1,11 +1,5 @@
-import {
-	Component,
-	component,
-	get,
-	numberAttribute,
-	getShadow,
-} from './component.js';
-
+import { Component, component, get, getShadow } from './component.js';
+import { progressValue } from './progress-internal.mjs';
 import { aria, role } from './a11y.js';
 import { svg } from './svg.js';
 import { css } from './theme.js';
@@ -40,23 +34,11 @@ export class ProgressCircular extends Component {
 	 * <c-progress-circular aria-label="Spinner Demo" value="0.75"></c-progress-circular>
 	 */
 	value = Infinity;
-
-	protected override attributeChangedCallback(
-		name: string,
-		oldValue: string | null,
-		value: string | null,
-	) {
-		if (name === 'value' && value === null) {
-			this.value = Infinity;
-			return;
-		}
-		super.attributeChangedCallback(name, oldValue, value);
-	}
 }
 
 component(ProgressCircular, {
 	tagName: 'c-progress-circular',
-	init: [numberAttribute('value')],
+	init: [progressValue],
 	augment: [
 		role('progressbar'),
 		aria('valuemax', '1'),

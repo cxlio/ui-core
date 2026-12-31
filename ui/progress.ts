@@ -1,11 +1,5 @@
-import {
-	Component,
-	numberAttribute,
-	component,
-	create,
-	get,
-	getShadow,
-} from './component.js';
+import { Component, component, create, get, getShadow } from './component.js';
+import { progressValue } from './progress-internal.mjs';
 import { aria, role } from './a11y.js';
 import { type SurfaceColorKey, colorAttribute, css } from './theme.js';
 import { changeEvent } from './input.js';
@@ -62,18 +56,6 @@ export class Progress extends Component {
 	 * @attribute
 	 */
 	color?: SurfaceColorKey;
-
-	protected override attributeChangedCallback(
-		name: string,
-		oldValue: string | null,
-		value: string | null,
-	) {
-		if (name === 'value' && value === null) {
-			this.value = Infinity;
-			return;
-		}
-		super.attributeChangedCallback(name, oldValue, value);
-	}
 }
 const options: KeyframeAnimationOptions = {
 	duration: 2000,
@@ -81,9 +63,9 @@ const options: KeyframeAnimationOptions = {
 	easing: 'cubic-bezier(0.4, 0, 0.6, 1)',
 };
 
-component(Progress, {
+component<Progress>(Progress, {
 	tagName: 'c-progress',
-	init: [numberAttribute('value'), colorAttribute('color', 'primary', '.bar')],
+	init: [progressValue, colorAttribute('color', 'primary', '.bar')],
 	augment: [
 		role('progressbar'),
 		aria('valuemax', '1'),
