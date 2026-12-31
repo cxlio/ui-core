@@ -94,21 +94,22 @@ export class Accordion extends Component {
 	panels = new Set<Details>();
 }
 
+function reconcile(panels: Set<Details>, target: Details) {
+	if (!target.open || !panels.has(target)) return;
+	for (const panel of panels)
+		if (panel !== target && panel.open) panel.open = false;
+}
+
 component(Accordion, {
 	tagName: 'c-accordion',
 	augment: [
-		$ => registableHost('accordion', $, $.panels),
 		$ =>
-			on($, 'toggle', { capture: true }).tap(ev => {
-				const target = ev.target;
-				if (
-					target instanceof Details &&
-					target.open &&
-					$.panels.has(target)
-				) {
-					for (const panel of $.panels)
-						if (panel !== target) panel.open = false;
-				}
+			registableHost('accordion', $, $.panels).tap(({ type, target }) => {
+				if (type === 'connect') reconcile($.panels, target);
+			}),
+		$ =>
+			on($, 'toggle', { capture: true }).tap(({ target }) => {
+				if (target instanceof Details) reconcile($.panels, target);
 			}),
 	],
 });
