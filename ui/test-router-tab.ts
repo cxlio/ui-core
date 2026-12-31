@@ -36,6 +36,26 @@ async function withRoutes(
 }
 
 export default spec('router-tab', a => {
+	a.test('template routes clone content and preserve optional titles', a => withRoutes(a, () => {
+		const host = document.createElement('c-router');
+		for (const path of ['titled', 'untitled']) {
+			const template = document.createElement('template');
+			template.dataset.path = path;
+			if (path === 'titled') template.dataset.title = 'Overview';
+			else template.dataset.default = '';
+			template.content.append(document.createElement('span'));
+			host.append(template);
+		}
+		a.dom.append(host);
+		for (const template of host.querySelectorAll('template')) {
+			const route = router.routes.get(template.dataset.path ?? '');
+			const result = route?.create({});
+			a.equal(result?.routeTitle, template.dataset.title);
+			a.equal(result?.firstChild?.nodeName, 'SPAN');
+			a.ok(result?.firstChild !== template.content.firstChild);
+		}
+	}));
+
 	a.test('registers and inherits Tab semantics', a => withRoutes(a, first => {
 		const tab = document.createElement('c-router-tab');
 		tab.setAttribute('href', first);

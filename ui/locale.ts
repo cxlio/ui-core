@@ -69,7 +69,7 @@ export function defaultFormatDate(
 }
 
 export type ContentKey =
-	| keyof typeof defaultContent
+	| keyof typeof coreContent
 	| 'calendar.month'
 	| 'calendar.week'
 	| 'calendar.day'
@@ -119,7 +119,7 @@ export type ContentKey =
 
 export type LocaleContent = Record<ContentKey, string>;
 
-const defaultContent = {
+const coreContent = {
 	'core.enable': 'Enable',
 	'core.disable': 'Disable',
 	'core.cancel': 'Cancel',
@@ -128,6 +128,7 @@ const defaultContent = {
 	'core.close': 'Close',
 	'core.of': 'of',
 };
+const defaultContent: Partial<LocaleContent> = coreContent;
 
 // Needed in case navigator.language is malformed.
 function getDefaultLanguage() {

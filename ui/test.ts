@@ -29,6 +29,8 @@ import {
 } from './index.js';
 import type { ReactElement } from './index.js';
 import { spec, type TestApi } from '@cxl/spec';
+import { content, registerText } from './locale.js';
+import { firstValueFrom } from './rx.js';
 import { schedule } from './test-schedule.js';
 import { testAllComponents } from './test-util.js';
 
@@ -75,6 +77,26 @@ const core = spec('core', async a => {
 	function getId() {
 		return `cxl-test-${crypto.randomUUID()}`;
 	}
+
+	a.test('default and English locales share registered text', async a => {
+		const original = content.locale.value;
+		const dictionary = content.dateLocale('default').content;
+		const previous = dictionary['calendar.month'];
+		try {
+			await content.setLocale('default');
+			a.equal(await firstValueFrom(content.get('calendar.month')), '');
+			const getText = registerText({ 'calendar.month': 'Month' });
+			a.equal(await firstValueFrom(getText('calendar.month')), 'Month');
+			await content.setLocale('en');
+			a.equal(await firstValueFrom(getText('calendar.month')), 'Month');
+			registerText({ 'calendar.month': 'Updated' });
+			a.equal(await firstValueFrom(getText('calendar.month')), 'Updated');
+		} finally {
+			if (previous === undefined) delete dictionary['calendar.month'];
+			else dictionary['calendar.month'] = previous;
+			content.locale.next(original);
+		}
+	});
 
 	a.test('default theme uses a sans-serif font fallback', a => {
 		a.equal(

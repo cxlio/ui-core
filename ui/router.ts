@@ -758,9 +758,9 @@ export function bindHref(
 }
 
 function renderTemplate(tpl: HTMLTemplateElement, title?: string) {
-	const result = document.createElement('div');
+	const result: HTMLDivElement & RouteElement = document.createElement('div');
 	result.style.display = 'contents';
-	Object.assign(result, { routeTitle: title });
+	result.routeTitle = title;
 	result.appendChild(tpl.content.cloneNode(true));
 	return result;
 }
