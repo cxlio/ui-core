@@ -135,6 +135,14 @@ component(Tabs, {
 			}
 		`),
 		Slot,
+		host =>
+			get(host, 'selected').tap(selected => {
+				if (!selected || !host.tabs.has(selected)) return;
+				for (const tab of host.tabs) {
+					const active = tab === selected;
+					if (tab.selected !== active) tab.selected = active;
+				}
+			}),
 
 		$ => {
 			function getNext(step: 1 | -1, fromEdge = false) {
@@ -207,11 +215,9 @@ component(Tabs, {
 					for (const el of ev.elements)
 						bindings.push(
 							get(el, 'selected').tap(selected => {
-								if (selected) {
-									if (host.selected && host.selected !== el)
-										host.selected.selected = false;
+								if (selected && host.selected !== el)
 									host.selected = el;
-								} else if (host.selected === el)
+								else if (!selected && host.selected === el)
 									host.selected = undefined;
 							}),
 							combineLatest(get(el, 'selected'), get(el, 'disabled')).tap(([selected, disabled]) => {

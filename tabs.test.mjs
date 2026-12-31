@@ -160,3 +160,50 @@ for (const selected of ['A', 'B']) {
 		await check(other);
 	});
 }
+
+test('assigning the selected tab keeps focus order and sibling panels in sync', async t => {
+	const page = await tabPage(t);
+	await page.setContent(`
+		<c-tabs id="group">
+			<c-tab name="A" selected>A</c-tab>
+			<c-tab name="B">B</c-tab>
+		</c-tabs>
+		<c-tab-panel tabs="group" name="A"><span>A</span></c-tab-panel>
+		<c-tab-panel tabs="group" name="B"><span>B</span></c-tab-panel>
+	`);
+	await page.evaluate(() => new Promise(resolve =>
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+	));
+
+	async function check(active) {
+		const state = await page.$eval('c-tabs', host => ({
+			selected: host.selected?.name,
+			tabs: Array.from(host.children, tab => [
+				tab.selected, tab.ariaSelected, tab.tabIndex,
+			]),
+			panels: Array.from(document.querySelectorAll('c-tab-panel'), panel =>
+				[panel.open, panel.firstElementChild.checkVisibility()],
+			),
+		}));
+		assert.deepEqual(state, {
+			selected: active,
+			tabs: ['A', 'B'].map(name => [
+				name === active, String(name === active), name === active ? 0 : -1,
+			]),
+			panels: ['A', 'B'].map(name => [name === active, name === active]),
+		});
+	}
+
+	await check('A');
+	await page.$eval('c-tabs', host => {
+		host.selected = host.children[1];
+	});
+	await check('B');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement.name), 'B');
+	await page.click('c-tab[name=B]');
+	await check('B');
+	await page.keyboard.press('ArrowLeft');
+	await check('A');
+	assert.equal(await page.evaluate(() => document.activeElement.name), 'A');
+});
