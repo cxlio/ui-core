@@ -8,7 +8,7 @@ import {
 	Slot,
 	get,
 } from './component.js';
-import { nodeSort, onResize } from './dom.js';
+import { getActiveElement, nodeSort, onResize } from './dom.js';
 import { Observable, Subject, combineLatest, defer, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
@@ -141,9 +141,10 @@ component(Tabs, {
 				let i: number;
 				if (fromEdge) i = step === 1 ? 0 : all.length - 1;
 				else {
-					const current = $.selected ? all.indexOf($.selected) : 0;
-					if (current === -1) return null;
-					i = current + step;
+					const origin = $.selected ?? getActiveElement($);
+					const current = all.findIndex(tab => tab === origin);
+					if (current === -1 && $.selected) return null;
+					i = Math.max(current, 0) + step;
 				}
 				while (all[i]?.disabled) i += step;
 				return all[i] ?? null;

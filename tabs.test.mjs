@@ -346,6 +346,27 @@ test('removing the selected tab restores keyboard entry without activating a pan
 	await panels('B');
 });
 
+for (const [key, target] of [['ArrowRight', 'D'], ['ArrowLeft', 'B']]) {
+	test(`${key} navigates from the focused tab after selection removal`, async t => {
+		const names = ['A', 'B', 'C', 'D'];
+		const { page, check } = await tabs(t, names, 'A', ['B']);
+		await page.$eval('c-tabs', host => {
+			host.before(document.createElement('button'));
+			host.selected.remove();
+		});
+		names.shift();
+		await settleTabs(page);
+		await page.focus('button');
+		await page.keyboard.press('Tab');
+		if (key === 'ArrowLeft')
+			await page.$eval('[name=B]', tab => { tab.disabled = false; });
+		assert.deepEqual(await page.$eval('c-tabs', host => [
+			document.activeElement.name, host.selected == null, window.clicks,
+		]), ['C', true, []]);
+		await check(key, target);
+	});
+}
+
 test('entry recovers when a remaining tab becomes enabled, not after explicit deselection', async t => {
 	const names = ['A', 'B', 'C'];
 	const { page, check } = await tabs(t, names, 'A', ['B', 'C']);
