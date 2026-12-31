@@ -33,10 +33,8 @@ async function tabs(t, names, selected, disabled) {
 	await page.$eval('c-tabs', host => {
 		window.clicks = [];
 		host.addEventListener('click', event => window.clicks.push(event.target.name));
-		return new Promise(resolve =>
-			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-		);
 	});
+	await settleTabs(page);
 
 	async function check(key, active, clicks = [active]) {
 		await page.keyboard.press(key);
@@ -61,6 +59,36 @@ async function tabs(t, names, selected, disabled) {
 	await check('Tab', selected, []);
 	return { check, page };
 }
+
+async function settleTabs(page) {
+	await page.evaluate(() => new Promise(resolve =>
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+	));
+}
+
+test('keyboard navigation follows inserted tabs in DOM order', async t => {
+	const names = ['A', 'C'];
+	const { check, page } = await tabs(t, names, 'A', []);
+	await page.$eval('[name=C]', tab => {
+		tab.insertAdjacentHTML('beforebegin', '<c-tab name="B">B</c-tab>');
+	});
+	names.splice(1, 0, 'B');
+	await settleTabs(page);
+	await check('ArrowRight', 'B');
+	await check('End', 'C');
+	await check('ArrowLeft', 'B');
+	await check('Home', 'A');
+});
+
+test('Home and End follow reordered tabs', async t => {
+	const names = ['A', 'B', 'C'];
+	const { check, page } = await tabs(t, names, 'A', []);
+	await page.$eval('c-tabs', host => host.prepend(host.lastElementChild));
+	names.unshift(names.pop());
+	await settleTabs(page);
+	await check('Home', 'C');
+	await check('End', 'B');
+});
 
 test('arrows skip disabled tabs in both directions', async t => {
 	const { check } = await tabs(t, ['A', 'B', 'C'], 'A', ['B']);

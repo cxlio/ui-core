@@ -8,7 +8,7 @@ import {
 	Slot,
 	get,
 } from './component.js';
-import { onResize } from './dom.js';
+import { nodeSort, onResize } from './dom.js';
 import { Observable, Subject, combineLatest, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
@@ -146,7 +146,7 @@ component(Tabs, {
 
 		$ => {
 			function getNext(step: 1 | -1, fromEdge = false) {
-				const all = Array.from($.tabs);
+				const all = Array.from($.tabs).sort(nodeSort);
 				let i: number;
 				if (fromEdge) i = step === 1 ? 0 : all.length - 1;
 				else {
