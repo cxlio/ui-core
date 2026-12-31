@@ -708,6 +708,28 @@ test('Escape keeps autocomplete dismissed during debounce', async t => {
 	assert.equal(await page.$eval('#bos', el => el.hidden), true);
 });
 
+for (const cancel of [false, true]) {
+	test(`dynamic search reports defaultPrevented=${cancel} to later listeners`, async t => {
+		const { page, input } = await cityAutocomplete(t, 'c-autocomplete-dynamic');
+		await page.$eval('c-autocomplete-dynamic', (el, cancel) => {
+			el.addEventListener('search', event => {
+				if (cancel) event.preventDefault();
+			});
+			window.searchResult = new Promise(resolve => {
+				el.addEventListener('search', ({ detail, cancelable, defaultPrevented }) =>
+					resolve({ detail, cancelable, defaultPrevented }),
+				);
+			});
+		}, cancel);
+		await input.type('Bo');
+		assert.deepEqual(await page.evaluate(() => window.searchResult), {
+			detail: 'Bo',
+			cancelable: true,
+			defaultPrevented: cancel,
+		});
+	});
+}
+
 test('dynamic autocomplete searches once per edit and keyboard reopen', async t => {
 	const page = await setup(t);
 	await page.setContent(`
