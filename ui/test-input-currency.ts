@@ -529,6 +529,57 @@ export default spec('input-currency', a => {
 			});
 		});
 
+		a.testElement(`edits hidden negative signs in ${native ? 'native' : 'custom'} forms`, async a => {
+			const form = native ? document.createElement('form') : new Form();
+			const input = create(InputCurrency, {
+				locale: 'en', name: 'amount', value: -123.45,
+				format: { currency: 'USD', signDisplay: 'never' },
+			});
+			form.append(input);
+			a.dom.append(form);
+			await frame();
+			const el = input.inputEl;
+			const checkAmount = (amount: number) => {
+				a.equal(input.value, amount);
+				if (form instanceof Form) a.equal(form.getFormData().amount, amount);
+				else a.equal(new FormData(form).get('amount'), String(amount));
+			};
+			a.equal(el.value, '$123.45');
+			input.focus();
+			a.equal(el.value, '-123.45');
+			a.equal(input.inputValue, el.value);
+			el.blur();
+			checkAmount(-123.45);
+			a.equal(el.value, '$123.45');
+
+			input.focus();
+			const digit = el.value.indexOf('1');
+			el.setRangeText('2', digit, digit + 1, 'end');
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+			checkAmount(-223.45);
+			a.equal(input.inputValue, '-223.45');
+			el.dispatchEvent(new Event('change', { bubbles: true }));
+			checkAmount(-223.45);
+			el.blur();
+			checkAmount(-223.45);
+			a.equal(el.value, '$223.45');
+
+			input.focus();
+			el.setRangeText('', 0, 1);
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+			el.blur();
+			checkAmount(223.45);
+
+			input.focus();
+			a.equal(el.value, '$223.45');
+			if (form instanceof Form) form.setFormData({ amount: -123.45 });
+			else input.value = -123.45;
+			a.equal(el.value, '-123.45');
+			a.equal(input.inputValue, el.value);
+			el.blur();
+			checkAmount(-123.45);
+		});
+
 		for (const notation of ['compact', 'scientific', 'engineering'] as const) {
 			a.testElement(`preserves ${notation} amounts in ${native ? 'native' : 'custom'} forms`, async a => {
 				const form = native ? document.createElement('form') : new Form();

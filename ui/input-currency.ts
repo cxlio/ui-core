@@ -542,7 +542,10 @@ export class InputCurrency extends NumericInput {
 					}
 
 					const activeGroup = () => $.format?.useGrouping === false ? undefined : group;
-					const scaled = () => ($.format?.notation ?? 'standard') !== 'standard';
+					const needsEditor = () =>
+						($.format?.notation ?? 'standard') !== 'standard' ||
+						($.format?.signDisplay === 'never' &&
+							$.value !== undefined && $.value < 0 && Number.isFinite($.value));
 					let editRevision = 0;
 					const settings = merge(
 						getLocale($).filter(value => value !== locale).tap(value => {
@@ -560,11 +563,11 @@ export class InputCurrency extends NumericInput {
 						host: $,
 						input: $.inputEl,
 						formatFocusedUpdates: true,
-						update: merge(settings, on($.inputEl, 'focus').filter(scaled)),
+						update: merge(settings, on($.inputEl, 'focus').filter(needsEditor)),
 						toText: (number, old, native) => {
 							if (Number.isNaN(number)) return native ? old : '';
 							if (number === undefined) return '';
-							if (scaled() && $.inputEl.matches(':focus')) {
+							if (needsEditor() && $.inputEl.matches(':focus')) {
 								return new Intl.NumberFormat(locale.localeName, {
 									numberingSystem: $.format?.numberingSystem,
 									useGrouping: false,
