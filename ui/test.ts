@@ -31,11 +31,14 @@ import type { ReactElement } from './index.js';
 import { spec, type TestApi } from '@cxl/spec';
 import { content, registerText } from './locale.js';
 import { firstValueFrom } from './rx.js';
+import { schedulingContract } from './test-schedule-contract.js';
 import { schedule } from './test-schedule.js';
 import { testAllComponents } from './test-util.js';
 
+let coreFilter: RegExp | undefined;
 const core = spec('core', async a => {
 	theme.disableAnimations = true;
+	a.addSpec(schedulingContract(coreFilter));
 
 	(
 		await Promise.all([
@@ -1107,4 +1110,11 @@ const core = spec('core', async a => {
 	});
 });
 
+// Run without concurrency overrides. AccordionPanel keeps the screenshot selection nonempty:
+// npm --prefix ui test -- '--grep=suite.scheduling|AccordionPanel'
+const runCore = core.run.bind(core);
+core.run = (grep, targetPath) => {
+	coreFilter = grep;
+	return runCore(grep, targetPath);
+};
 export default schedule(core, 1);

@@ -12,6 +12,8 @@ export function schedule(suite: ReturnType<typeof spec>, concurrency: number) {
 		browser.__cxlRunner = new Proxy(runner, {
 			async apply(target, _, [command]: [RunnerCommand]) {
 				const result = await target(command);
+				// @cxl/build reports 0 for the legacy unset default and 5 in newer
+				// runners. Explicit 5 is indistinguishable, so suite limits win there too.
 				return command.type === 'concurrency' &&
 					(result.concurrency === 0 || result.concurrency === 5)
 					? { ...result, concurrency }
