@@ -9,7 +9,7 @@ import {
 import { EMPTY, combineLatest, merge } from './rx.js';
 import { getTarget } from './util.js';
 import { ariaControls, getAriaId, role } from './a11y.js';
-import { observeChildren } from './dom.js';
+import { observeChildren, onLoad } from './dom.js';
 import { Tabs } from './tabs.js';
 
 declare module './component.js' {
@@ -69,7 +69,7 @@ export class TabPanel extends Component {
 					}
 					return getTarget($, 'tabs').switchMap(target => {
 						if (!(target instanceof Tabs)) return EMPTY;
-						return observeChildren(target, { subtree: true })
+						return merge(observeChildren(target, { subtree: true }), onLoad())
 							.raf()
 							.switchMap(() => {
 								const tabs = Array.from(target.tabs);

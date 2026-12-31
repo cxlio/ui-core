@@ -4,10 +4,10 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-async function tabs(t, names, selected, disabled) {
+async function tabPage(t) {
 	const bundle = await build({
 		stdin: {
-			contents: "import './ui/tabs.ts'; import './ui/tab.ts';",
+			contents: "import './ui/tabs.ts'; import './ui/tab.ts'; import './ui/tab-panel.ts';",
 			resolveDir: process.cwd(),
 		},
 		ignoreAnnotations: true,
@@ -20,6 +20,11 @@ async function tabs(t, names, selected, disabled) {
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+	return page;
+}
+
+async function tabs(t, names, selected, disabled) {
+	const page = await tabPage(t);
 	const markup = names.map(name =>
 		`<c-tab name="${name}" ${name === selected ? 'selected' : ''}
 			${disabled.includes(name) ? 'disabled' : ''}>${name}</c-tab>`,
@@ -116,3 +121,42 @@ test('a selected tab regains its tab stop when re-enabled', async t => {
 	);
 	assert.deepEqual(states, [[true, -1], [true, 0]]);
 });
+
+for (const selected of ['A', 'B']) {
+	test(`sibling panels follow initial tab ${selected} and later selections`, async t => {
+		const page = await tabPage(t);
+		await page.evaluate(async initial => {
+			const frames = () => new Promise(resolve =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			document.open();
+			document.write(`
+				<c-tabs id="group">
+					<c-tab name="A" ${initial === 'A' ? 'selected' : ''}>A</c-tab>
+					<c-tab name="B" ${initial === 'B' ? 'selected' : ''}>B</c-tab>
+				</c-tabs>
+				<c-tab-panel tabs="group" name="A"><span>A</span></c-tab-panel>
+				<c-tab-panel tabs="group" name="B"><span>B</span></c-tab-panel>
+			`);
+			await frames();
+			await new Promise(resolve => {
+				window.addEventListener('load', () => resolve(), { once: true });
+				document.close();
+			});
+			await frames();
+		}, selected);
+
+		async function check(active) {
+			assert.equal(await page.$eval('c-tabs', host => host.selected?.name), active);
+			const panels = await page.$$eval('c-tab-panel', items =>
+				items.map(panel => [panel.open, panel.firstElementChild.checkVisibility()]),
+			);
+			assert.deepEqual(panels, ['A', 'B'].map(name => [name === active, name === active]));
+		}
+
+		await check(selected);
+		const other = selected === 'A' ? 'B' : 'A';
+		await page.click(`c-tab[name="${other}"]`);
+		await check(other);
+	});
+}
