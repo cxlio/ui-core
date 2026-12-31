@@ -202,7 +202,11 @@ export function fieldBehavior(host: FieldBase) {
 	}
 
 	function needsDisplayValue(input: Input) {
-		return input.localName === 'c-input-number' && Number.isNaN(input.value);
+		return (
+			(input.localName === 'c-input-number' ||
+				input.localName === 'c-input-currency') &&
+			Number.isNaN(input.value)
+		);
 	}
 
 	function onChange() {
