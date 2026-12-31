@@ -899,6 +899,47 @@ for (const term of ['B', 'Bo', 'Boi']) {
 	});
 }
 
+test('setFormData restores a previously emptied standalone city', async t => {
+	const page = await setup(t);
+	await page.setContent(`
+		<c-form>
+			<c-field>
+				<c-input-option name="city" rules="required"></c-input-option>
+			</c-field>
+			<button>Next</button>
+		</c-form>
+	`);
+	const input = await page.waitForSelector('c-input-option input');
+	await input.type('A');
+	await page.keyboard.press('Backspace');
+	await page.keyboard.press('Tab');
+
+	const form = await page.$('c-form');
+	const saved = await form.evaluateHandle(el => el.getFormData());
+	assert.ok(await saved.evaluate(data =>
+		Object.hasOwn(data, 'city') && data.city === undefined,
+	));
+
+	const state = () => page.$eval('c-input-option', el => ({
+		selected: el.selected?.value,
+		value: el.value,
+		text: el.querySelector('input').value,
+		valid: el.checkValidity(),
+		city: el.closest('c-form').getFormData().city,
+	}));
+	const boston = {
+		selected: 'BOS', value: 'BOS', text: 'Boston', valid: true, city: 'BOS',
+	};
+	await selectBoston(page);
+	assert.deepEqual(await state(), boston);
+	await form.evaluate((el, data) => el.setFormData(data), saved);
+	assert.deepEqual(await state(), { text: '', valid: false });
+	assert.ok(await page.$eval('c-input-option', el => el.selected === undefined));
+
+	await selectBoston(page);
+	assert.deepEqual(await state(), boston);
+});
+
 for (const mode of ['standalone', 'with autocomplete', 'with late input registration']) {
 	const autocomplete = mode !== 'standalone';
 	const late = mode === 'with late input registration';

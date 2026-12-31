@@ -76,8 +76,7 @@ export class InputOption extends InputTextBase {
 					attributeChanged($, 'value').tap(value => {
 						if (
 							$.selected &&
-							typeof value === 'string' &&
-							value &&
+							(value === undefined || (typeof value === 'string' && value)) &&
 							value !== $.selected.value
 						)
 							$.clearSelectionForText();
