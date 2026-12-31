@@ -42,7 +42,8 @@ export function selectableNavigation({
 			$.open = true;
 			const active = getFocused();
 			requestAnimationFrame(() => {
-				if (active?.focused) setFocused(active.hidden ? null : active);
+				if (active?.focused && $.options.includes(active))
+					setFocused(active.hidden ? null : active);
 			});
 		} else return go(offset);
 	}

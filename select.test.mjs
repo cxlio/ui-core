@@ -190,27 +190,37 @@ test('closed c-select shows its explicitly selected first option before focus an
 	await checkClosed('Any', 1);
 });
 
-for (const [action, value, whileClosed = false] of [
+for (const [action, value, timing = ''] of [
 	['removing', 'image'],
 	['removing', 'csv'],
 	['hiding', 'image'],
 	['hiding', 'csv'],
-	['hiding', 'image', true],
+	['hiding', 'image', ' while closed'],
+	['removing', 'image', ' during reopen'],
 ]) {
-	test(`open c-select keeps focus references valid after ${action} ${value}${whileClosed ? ' while closed' : ''}`, async t => {
+	test(`open c-select keeps focus references valid after ${action} ${value}${timing}`, async t => {
 		const { page, check } = await setup(t);
 		await check('Tab', null);
 		await check('ArrowDown', 'any');
 		await check('ArrowDown', 'image');
 
-		if (action === 'removing')
+		if (action === 'removing' && !timing)
 			await page.$eval(`c-option[value="${value}"]`, option => option.remove());
 
-		if (whileClosed) {
+		if (timing) {
 			await check('Escape', null);
-			await page.$eval('#image-option', option => option.hidden = true);
+			if (action === 'removing')
+				await page.$eval('c-select', host => {
+					host.addEventListener('keydown', () => {
+						host.querySelector('#image-option').remove();
+					}, { once: true });
+				});
+			else await page.$eval('#image-option', option => option.hidden = true);
 			await page.keyboard.press('ArrowDown');
-			await page.evaluate(() => new Promise(requestAnimationFrame));
+			await page.evaluate(async () => {
+				await new Promise(requestAnimationFrame);
+				await new Promise(requestAnimationFrame);
+			});
 		}
 
 		async function state(hide) {
@@ -226,7 +236,7 @@ for (const [action, value, whileClosed = false] of [
 					open: host.open,
 					expanded: host.getAttribute('aria-expanded'),
 					imageId: host.querySelector('[value=image]')?.id ?? null,
-					active: id === null ? null : document.getElementById(id)?.value,
+					active: id === null ? null : host.options.find(o => o.id === id && !o.hidden)?.value,
 					highlight: Array.from(host.querySelectorAll('[focused]'), o => o.value),
 					selected: Array.from(host.querySelectorAll('[aria-selected=true]'), o => o.value),
 					data: new FormData(form).getAll('format'),
@@ -248,7 +258,7 @@ for (const [action, value, whileClosed = false] of [
 			inputs: 0,
 			changes: 0,
 		};
-		assert.deepEqual(await state(action === 'hiding' && !whileClosed ? value : undefined), expected);
+		assert.deepEqual(await state(action === 'hiding' && !timing ? value : undefined), expected);
 
 		if (value === 'image') {
 			await page.keyboard.press('ArrowDown');
