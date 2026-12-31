@@ -235,3 +235,77 @@ test('assigning the selected tab keeps focus order and sibling panels in sync', 
 	await check('A');
 	assert.equal(await page.evaluate(() => document.activeElement.name), 'A');
 });
+
+test('removing the selected tab restores keyboard entry without activating a panel', async t => {
+	const names = ['A', 'B', 'C'];
+	const { page, check } = await tabs(t, names, 'A', []);
+	await page.$eval('c-tabs', (host, names) => {
+		host.id = 'group';
+		host.insertAdjacentHTML('beforebegin', '<button id="before">Before</button>');
+		host.insertAdjacentHTML('afterend', '<button>After</button>' + names.map(name =>
+			`<c-tab-panel tabs="group" name="${name}"><span>${name}</span></c-tab-panel>`,
+		).join(''));
+	}, names);
+	async function panels(active) {
+		assert.deepEqual(await page.$$eval('c-tab-panel', items =>
+			items.filter(panel => panel.firstElementChild.checkVisibility()).map(panel => panel.name),
+		), active ? [active] : []);
+	}
+
+	await settleTabs(page);
+	await panels('A');
+	await page.$eval('c-tabs', host => host.selected.remove());
+	names.shift();
+	await settleTabs(page);
+	assert.deepEqual(await page.$eval('c-tabs', host => [
+		host.selected == null, ...Array.from(host.children, tab => tab.tabIndex),
+	]), [true, 0, -1]);
+	await page.focus('#before');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement.name), 'B');
+	await panels();
+	await check('Enter', 'B');
+	await panels('B');
+	await check('End', 'C');
+	await panels('C');
+	await check('Home', 'B');
+	await panels('B');
+});
+
+test('entry recovers when a remaining tab becomes enabled, not after explicit deselection', async t => {
+	const names = ['A', 'B', 'C'];
+	const { page, check } = await tabs(t, names, 'A', ['B', 'C']);
+	await page.$eval('c-tabs', host => host.before(document.createElement('button')));
+	await page.$eval('c-tabs', host => host.selected.remove());
+	names.shift();
+	await settleTabs(page);
+	const indices = () => page.$$eval('c-tab', items => items.map(tab => tab.tabIndex));
+	assert.deepEqual(await indices(), [-1, -1]);
+	await page.$eval('[name=C]', tab => { tab.disabled = false; });
+	assert.deepEqual(await indices(), [-1, 0]);
+	await page.focus('button');
+	await page.keyboard.press('Tab');
+	await page.$eval('[name=B]', tab => { tab.disabled = false; });
+	assert.deepEqual(await indices(), [0, -1]);
+	await check('Space', 'C');
+	await page.$eval('[name=C]', tab => { tab.selected = false; });
+	await settleTabs(page);
+	assert.deepEqual(await indices(), [-1, -1]);
+});
+
+test('sibling removal and moving the selected tab preserve selection and entry', async t => {
+	const names = ['A', 'B', 'C'];
+	const { page } = await tabs(t, names, 'A', []);
+	async function check() {
+		await settleTabs(page);
+		assert.deepEqual(await page.$eval('c-tabs', host => [
+			host.selected?.name, ...Array.from(host.children, tab => tab.tabIndex),
+		]), ['A', ...names.map(name => name === 'A' ? 0 : -1)]);
+	}
+	await page.$eval('[name=C]', tab => tab.remove());
+	names.pop();
+	await check();
+	await page.$eval('c-tabs', host => host.append(host.selected));
+	names.reverse();
+	await check();
+});

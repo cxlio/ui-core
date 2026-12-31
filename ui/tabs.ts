@@ -208,9 +208,15 @@ component(Tabs, {
 				}),
 			);
 
+			let recovering = false;
 			return registableHost('tabs', host, host.tabs)
 				.raf()
 				.switchMap(ev => {
+					if (host.selected && !ev.elements.has(host.selected)) {
+						host.selected = undefined;
+						recovering = true;
+					}
+
 					const bindings: Observable<unknown>[] = [];
 					for (const el of ev.elements)
 						bindings.push(
@@ -225,6 +231,21 @@ component(Tabs, {
 							}),
 							onResize(el).tap(() => resize$.next()),
 						);
+					if (recovering) {
+						const tabs = Array.from(ev.elements).sort(nodeSort);
+						let entry: Tab | undefined;
+						bindings.push(
+							combineLatest(
+								get(host, 'selected'),
+								...tabs.map(tab => get(tab, 'disabled')),
+							).tap(([selected]) => {
+								if (selected) recovering = false;
+								if (entry && entry !== selected) entry.tabIndex = -1;
+								entry = recovering ? tabs.find(tab => !tab.disabled) : undefined;
+								if (entry) entry.tabIndex = 0;
+							}),
+						);
+					}
 					return merge(...bindings);
 				});
 		},
