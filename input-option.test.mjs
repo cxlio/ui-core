@@ -966,11 +966,27 @@ test('setFormData restores a previously emptied standalone city', async t => {
 	const boston = {
 		selected: 'BOS', value: 'BOS', text: 'Boston', valid: true, city: 'BOS',
 	};
+	await input.type('Austin');
+	await form.evaluate((el, data) => el.setFormData(data), saved);
+	const checkEmpty = async focus => {
+		assert.equal(await page.evaluate(() => document.activeElement.localName), focus);
+		assert.deepEqual(await state(), { text: '', valid: false });
+		assert.ok(await page.$eval('c-input-option', el => el.selected === undefined));
+	};
+	await checkEmpty('input');
+	await page.keyboard.press('Tab');
+	await checkEmpty('button');
+
+	await input.type('Denver');
+	await page.keyboard.press('Tab');
+	assert.deepEqual(await state(), {
+		value: 'Denver', text: 'Denver', valid: true, city: 'Denver',
+	});
+
 	await selectBoston(page);
 	assert.deepEqual(await state(), boston);
 	await form.evaluate((el, data) => el.setFormData(data), saved);
-	assert.deepEqual(await state(), { text: '', valid: false });
-	assert.ok(await page.$eval('c-input-option', el => el.selected === undefined));
+	await checkEmpty('button');
 
 	await selectBoston(page);
 	assert.deepEqual(await state(), boston);

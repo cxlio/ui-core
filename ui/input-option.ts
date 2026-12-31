@@ -86,7 +86,10 @@ export class InputOption extends InputTextBase {
 						host,
 						input: host.inputEl,
 						get formatFocusedUpdates() {
-							return !host.selected && typeof host.value === 'string';
+							return (
+								!host.selected &&
+								(host.value === undefined || typeof host.value === 'string')
+							);
 						},
 						toText: () => host.displayText(),
 						toValue: val => {
