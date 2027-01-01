@@ -11,7 +11,7 @@
 		"build": "node ../build-ui.js",
 		"test": "npm run build -- test"
 	},
-	"sideEffects": false,
+	"sideEffects": true,
 	"files": [
 		"*.js",
 		"!test-progress-internal.js",

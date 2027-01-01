@@ -15,7 +15,8 @@
 		"/dist/ui/progress-internal.mjs": "/dist/ui/test-progress-internal.js"
 	},
 	"scripts": {
-		"build": "cxl-build"
+		"build": "cxl-build",
+		"test:package": "npm run build package --prefix ui && node test-package.js"
 	},
 	"repository": {
 		"type": "git",
