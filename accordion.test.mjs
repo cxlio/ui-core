@@ -24,8 +24,8 @@ async function accordionPage(t, markup) {
 	return page;
 }
 
-function panel(name, body = 'Content') {
-	return `<c-accordion-panel open>
+function panel(name, body = 'Content', open = true) {
+	return `<c-accordion-panel${open ? ' open' : ''}>
 		<c-accordion-header>${name}</c-accordion-header>
 		<div>${body}</div>
 	</c-accordion-panel>`;
@@ -63,4 +63,61 @@ test('nested groups and standalone panels expand independently', async t => {
 	await checkPanels(page, true, false, true, true, true);
 	await page.click('c-accordion c-accordion c-accordion-header');
 	await checkPanels(page, true, true, false, true, true);
+});
+
+function trackEvents(header) {
+	return header.evaluateHandle(el => {
+		const state = { clicks: 0, prevented: [] };
+		el.addEventListener('click', () => state.clicks++);
+		el.addEventListener('keydown', ev => {
+			if (ev.repeat) state.prevented.push(ev.defaultPrevented);
+		});
+		return state;
+	});
+}
+
+for (const repeats of [1, 3]) {
+	test(`held Space switches panels only once with ${repeats} repeat(s)`, async t => {
+		const page = await accordionPage(t, `
+			<c-accordion>${panel('A')}${panel('B', 'Content', false)}</c-accordion>
+			<div style="height:200vh"></div>`);
+		await checkPanels(page, true, false);
+		const header = await page.$('c-accordion-panel:last-child c-accordion-header');
+		await header.focus();
+		const events = await trackEvents(header);
+
+		await page.keyboard.down('Space');
+		await checkPanels(page, false, true);
+		for (let i = 0; i < repeats; i++) await page.keyboard.down('Space');
+		await page.keyboard.up('Space');
+		await checkPanels(page, false, true);
+		assert.deepEqual(await events.jsonValue(), {
+			clicks: 1, prevented: Array(repeats).fill(true),
+		});
+		assert.equal(await page.evaluate(() => window.scrollY), 0);
+		assert.ok(await header.evaluate(el => document.activeElement === el));
+
+		await page.keyboard.press('Space');
+		await checkPanels(page, false, false);
+		assert.equal((await events.jsonValue()).clicks, 2);
+	});
+}
+
+test('Enter and pointer toggle once each and disabled Space is inert', async t => {
+	const page = await accordionPage(t, panel('A'));
+	const header = await page.$('c-accordion-header');
+	const events = await trackEvents(header);
+	await header.focus();
+	await page.keyboard.press('Enter');
+	await checkPanels(page, false);
+	assert.equal((await events.jsonValue()).clicks, 1);
+	await header.click();
+	await checkPanels(page, true);
+	assert.equal((await events.jsonValue()).clicks, 2);
+	await header.evaluate(el => {
+		el.disabled = true;
+		el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+	});
+	await checkPanels(page, true);
+	assert.equal((await events.jsonValue()).clicks, 2);
 });

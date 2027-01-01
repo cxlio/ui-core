@@ -116,6 +116,7 @@ export function buttonKeyboardBehavior(
 						ev.key === ' ' &&
 						ev.repeat &&
 						(host instanceof Button ||
+							host.localName === 'c-accordion-header' ||
 							host.localName === 'c-button-text' ||
 							host.localName === 'c-checkbox' ||
 							host.localName === 'c-switch')
