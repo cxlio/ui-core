@@ -17,28 +17,54 @@ function appliedTheme() {
 }
 
 export default spec('theme', a => {
-	a.test('resets and reapplies an override-only theme', async (a: TestApi) => {
-		const badge = a.element(Badge);
-		const def = {
-			name: 'custom',
-			override: { [badge.tagName]: ':host{opacity:0.42}' },
-		};
-		const opacity = () => getComputedStyle(badge).opacity;
-		const initial = opacity();
+	for (const name of ['custom', '']) {
+		a.test(`resets and reapplies an override-only theme named "${name}"`, async (a: TestApi) => {
+			const badge = a.element(Badge);
+			const def = {
+				name,
+				override: { [badge.tagName]: ':host{opacity:0.42}' },
+			};
+			const opacity = () => getComputedStyle(badge).opacity;
+			const initial = opacity();
+			try {
+				loadThemeDefinition(def);
+				a.equal(themeName.value, name);
+				a.equal(opacity(), '0.42');
+
+				loadTheme('');
+				a.equal(themeName.value, '');
+				a.equal(opacity(), initial);
+				a.equal(onThemeChange.value, undefined);
+				a.equal(getComputedStyle(a.element(Badge)).opacity, initial);
+
+				loadThemeDefinition(def);
+				await new Promise(requestAnimationFrame);
+				a.equal(themeName.value, name);
+				a.equal(opacity(), '0.42');
+			} finally {
+				loadTheme('');
+			}
+		});
+	}
+
+	a.test('idle resets silently cancel a pending module', async (a: TestApi) => {
+		const pending = Promise.withResolvers<typeof moduleA>();
+		let changes = 0;
+		const selection = onThemeChange.subscribe(() => changes++);
+		const names = themeName.subscribe(() => changes++);
 		try {
-			loadThemeDefinition(def);
-			a.equal(themeName.value, 'custom');
-			a.equal(opacity(), '0.42');
-
+			const before = changes;
 			loadTheme('');
-			a.equal(themeName.value, '');
-			a.equal(opacity(), initial);
-
-			loadThemeDefinition(def);
-			await new Promise(requestAnimationFrame);
-			a.equal(themeName.value, 'custom');
-			a.equal(opacity(), '0.42');
+			loadTheme(() => pending.promise);
+			loadTheme('');
+			loadTheme('');
+			pending.resolve(moduleA);
+			await pending.promise;
+			a.equal(changes, before);
+			a.equal(appliedTheme(), '');
 		} finally {
+			selection.unsubscribe();
+			names.unsubscribe();
 			loadTheme('');
 		}
 	});
