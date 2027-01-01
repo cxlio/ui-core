@@ -42,13 +42,14 @@ export function gridNavigation<T extends GridItem>(
 	const getFocusable = () => items;
 	const go = buildGo({ getFocusable, getActive });
 
+	function isHidden(item: HTMLElement) {
+		return !item.checkVisibility({ visibilityProperty: true });
+	}
+
 	function horizontal(direction: -1 | 1) {
 		const step =
 			getComputedStyle(host).direction === 'rtl' ? -direction : direction;
-		if (!columns)
-			return go(step, undefined, item =>
-				!item.checkVisibility({ visibilityProperty: true }),
-			);
+		if (!columns) return go(step, undefined, isHidden);
 
 		const active = getActive();
 		const index = items.findIndex(item => item === active);
@@ -62,7 +63,7 @@ export function gridNavigation<T extends GridItem>(
 	}
 
 	function vertical(direction: -1 | 1) {
-		if (columns) return go(direction * columns);
+		if (columns) return go(direction * columns, undefined, isHidden);
 		const active = getActive();
 		if (!active) return;
 		const start = active.getBoundingClientRect();
