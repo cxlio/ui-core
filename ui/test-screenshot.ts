@@ -269,11 +269,25 @@ const screenshots = spec('ui', async a => {
 
 	HTMLDialogElement.prototype.showModal = () => false;
 
+	const routerTabFont = new FontFace(
+		'RouterTabRoboto',
+		'url(https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2)',
+		{ weight: '100 900' },
+	);
+	a.afterAll(() => {
+		document.fonts.delete(routerTabFont);
+	});
+
 	for (const example of examples) {
 		if (!(example.tagName && skip.includes(example.tagName)))
 			a.figure(example.title, example.html, node => {
-				if (node instanceof HTMLElement && example.title === 'RouterTab[RouterTab]')
+				if (node instanceof HTMLElement && example.title === 'RouterTab[RouterTab]') {
+					document.fonts.add(routerTabFont);
+					const token = '--cxl-font-title-small';
+					const title = getComputedStyle(document.documentElement).getPropertyValue(token);
+					node.style.setProperty(token, title.replace('Roboto', routerTabFont.family));
 					node.style.setProperty('--cxl-speed', '0s');
+				}
 				if (node instanceof HTMLElement && /^(Datepicker|CalendarMonthInput)/.test(example.title)) node.style.width = '448px';
 			})?.catch(() => undefined);
 	}
