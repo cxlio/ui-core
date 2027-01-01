@@ -50,6 +50,7 @@ const core = spec('core', async a => {
 			import('./test-aria.js'),
 			import('./test-button.js'),
 			import('./test-icon-button-toggle.js'),
+			import('./test-theme.js'),
 			import('./test-badge.js'),
 			import('./test-form.js'),
 			import('./test-schema-form.js'),

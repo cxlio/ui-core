@@ -532,6 +532,12 @@ function removeTheme() {
 }
 
 export function loadThemeDefinition(def: ThemeDefinition) {
+	themeRequest++;
+	lastThemeUrl = '';
+	applyThemeDefinition(def);
+}
+
+function applyThemeDefinition(def: ThemeDefinition) {
 	if (themeEl) removeTheme();
 	let globalCss = def.globalCss ?? '';
 	if (def.colors) globalCss += `:root{${buildPalette(def.colors)}}`;
@@ -564,7 +570,7 @@ export function loadTheme(nameOrMod: ThemeModule) {
 		const request = ++themeRequest;
 		pending.then(
 			mod => {
-				if (request === themeRequest) loadThemeDefinition(mod.default);
+				if (request === themeRequest) applyThemeDefinition(mod.default);
 			},
 			e => console.error(e),
 		);
