@@ -8,6 +8,7 @@ import {
 	numberAttribute,
 } from './component.js';
 import { render } from './render.js';
+import { combineLatest } from './rx.js';
 import { role } from './a11y.js';
 import { css } from './theme.js';
 import { Icon } from './icon.js';
@@ -111,13 +112,13 @@ component(Rating, {
 			})($),
 		$ =>
 			render({
-				source: get($, 'rating'),
-				renderFn: val =>
+				source: combineLatest(get($, 'rating'), get($, 'max')),
+				renderFn: ([val, max]) =>
 					create(
 						'span',
 						{ className: 'group', ariaHidden: 'true' },
 						...getStars(
-							Number(val) > $.max ? $.max : Number(val),
+							Number(val) > max ? max : Number(val),
 							'star',
 						),
 					),

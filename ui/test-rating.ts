@@ -2,6 +2,32 @@ import { spec, type TestApi } from '@cxl/spec';
 import { getStars, Rating } from './index.js';
 
 export default spec('rating', a => {
+	a.test('updates filled stars when only max changes', (a: TestApi) => {
+		const rating = document.createElement('c-rating');
+		a.assert(rating instanceof Rating);
+		rating.rating = 4.25;
+		a.dom.append(rating);
+		const root = rating.shadowRoot;
+		a.assert(root);
+
+		const check = (count: number) => {
+			a.equal(rating.rating, 4.25);
+			a.equal(root.querySelectorAll('.bgstar').length, count);
+			const stars = root.querySelectorAll<HTMLElement>('.star');
+			a.equal(stars.length, count);
+			stars.forEach((star, index) => {
+				if (index === 4) a.ok(star.style.clipPath.includes('25%'));
+				else a.equal(star.style.clipPath, '');
+			});
+		};
+
+		check(5);
+		rating.max = 3;
+		check(3);
+		rating.setAttribute('max', '5');
+		check(5);
+	});
+
 	a.test('bounds star creation and recovers from oversized scales', (a: TestApi) => {
 		for (const input of ['Infinity', '1e309', '1000000000']) {
 			let calls = 0;
