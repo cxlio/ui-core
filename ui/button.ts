@@ -112,16 +112,7 @@ export function buttonKeyboardBehavior(
 			? EMPTY
 			: onKeyAction(host).tap(ev => {
 					ev.stopPropagation();
-					if (
-						ev.key === ' ' &&
-						ev.repeat &&
-						(host instanceof Button ||
-							host.localName === 'c-accordion-header' ||
-							host.localName === 'c-button-text' ||
-							host.localName === 'c-checkbox' ||
-							host.localName === 'c-switch')
-					)
-						return;
+					if (ev.key === ' ' && ev.repeat) return;
 					host.click();
 			  }),
 	);
