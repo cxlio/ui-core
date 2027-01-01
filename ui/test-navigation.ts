@@ -35,6 +35,48 @@ export default spec('navigation', a => {
 		subscription.unsubscribe();
 	});
 
+	for (const columns of [3, undefined]) {
+		const mode = columns ? 'fixed' : 'auto';
+		a.test(`moves horizontally in inherited RTL and LTR (${mode})`, a => {
+			const parent = document.createElement('div');
+			parent.dir = 'rtl';
+			const host = document.createElement('div');
+			host.style.display = 'grid';
+			host.style.gridTemplateColumns = 'repeat(3, 100px)';
+			const items = createGrid(host, 6);
+			parent.append(host);
+			a.dom.appendChild(parent);
+			const subscription = gridNavigation({
+				host,
+				getFocusable: () => items,
+				getActive,
+				columns,
+			}).subscribe();
+
+			function check(from: number, key: string, to: number) {
+				items.at(from)?.focus();
+				triggerKeydown(host, key);
+				a.equal(document.activeElement, items[to]);
+				items.forEach((item, i) => a.equal(item.tabIndex, i === to ? 0 : -1));
+			}
+
+			check(1, 'ArrowRight', 0);
+			check(1, 'ArrowLeft', 2);
+			if (columns) {
+				check(3, 'ArrowRight', 3);
+				check(2, 'ArrowLeft', 2);
+				check(4, 'Home', 3);
+				check(4, 'End', 5);
+			}
+			check(1, 'ArrowDown', 4);
+			check(4, 'ArrowUp', 1);
+			parent.dir = 'ltr';
+			check(1, 'ArrowRight', 2);
+			check(1, 'ArrowLeft', 0);
+			subscription.unsubscribe();
+		});
+	}
+
 	a.test('navigates fixed columns and row edges', a => {
 		const host = document.createElement('div');
 		const items = createGrid(host, 6);

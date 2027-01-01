@@ -42,6 +42,18 @@ export function gridNavigation<T extends GridItem>(
 	const getFocusable = () => items;
 	const go = buildGo({ getFocusable, getActive });
 
+	function horizontal(direction: -1 | 1) {
+		const step =
+			getComputedStyle(host).direction === 'rtl' ? -direction : direction;
+		if (columns) {
+			const active = getActive();
+			const index = items.findIndex(item => item === active);
+			const edge = step > 0 ? columns - 1 : 0;
+			if (index % columns === edge) return;
+		}
+		return go(step);
+	}
+
 	function vertical(direction: -1 | 1) {
 		if (columns) return go(direction * columns);
 		const active = getActive();
@@ -90,18 +102,8 @@ export function gridNavigation<T extends GridItem>(
 		}),
 		navigation({
 			host,
-			goRight: () => {
-				const active = getActive();
-				const index = items.findIndex(item => item === active);
-				return columns && index % columns === columns - 1
-					? undefined
-					: go(1);
-			},
-			goLeft: () => {
-				const active = getActive();
-				const index = items.findIndex(item => item === active);
-				return columns && index % columns === 0 ? undefined : go(-1);
-			},
+			goRight: () => horizontal(1),
+			goLeft: () => horizontal(-1),
 			goFirst: () => go(1, -1),
 			goLast: () => go(-1, items.length),
 			goFirstColumn: () => rowEdge(false),
