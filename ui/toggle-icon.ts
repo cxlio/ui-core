@@ -38,9 +38,10 @@ component(ToggleIcon, {
 			let icon: SVGSVGElement | undefined;
 			return merge(
 				get($, 'icon').raf(name => {
-					if (!name) return icon?.remove();
-					icon = getIcon(name);
-					getShadow($).append(icon);
+					const next = name ? getIcon(name) : undefined;
+					icon?.remove();
+					icon = next;
+					if (icon) getShadow($).append(icon);
 				}),
 				get($, 'open').raf(() => {
 					if (icon && $.motion)

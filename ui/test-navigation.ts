@@ -1,4 +1,6 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
+import { registerIcon } from './theme.js';
+import { svgPath } from './svg.js';
 import { NavTarget } from './nav-target.js';
 import { NavTreeItem } from './nav-tree-item.js';
 import { Item } from './item.js';
@@ -59,6 +61,48 @@ export default spec('navigation', a => {
 		checkBranch(true);
 		triggerKeydown(branch, 'ArrowLeft');
 		checkBranch(false);
+	});
+
+	a.test('tree branches replace and clear the disclosure icon', async a => {
+		const first = 'test-tree-right';
+		const second = 'test-tree-down';
+		const right = 'M0 0L8 4L0 8Z';
+		const down = 'M0 0L4 8L8 0Z';
+		registerIcon({
+			id: first,
+			icon: () => svgPath({ viewBox: '0 0 8 8', d: right }),
+		});
+		registerIcon({
+			id: second,
+			icon: () => svgPath({ viewBox: '0 0 8 8', d: down }),
+		});
+
+		const branch = new NavTreeItem();
+		const target = new NavTarget();
+		target.append(new Item());
+		branch.target = '_next';
+		branch.icon = first;
+		a.dom.append(branch, target);
+		branch.open = true;
+
+		async function checkIcon(path?: string) {
+			await new Promise(requestAnimationFrame);
+			const toggle = branch.shadowRoot?.querySelector('c-toggle-icon');
+			const icons = toggle?.shadowRoot?.querySelectorAll('svg');
+			a.equal(icons?.length, path ? 1 : 0);
+			if (path)
+				a.equal(icons?.[0]?.querySelector('path')?.getAttribute('d'), path);
+			a.equal(branch.open, true);
+			a.equal(branch.ariaExpanded, 'true');
+		}
+
+		await checkIcon(right);
+		branch.icon = second;
+		await checkIcon(down);
+		branch.icon = first;
+		await checkIcon(right);
+		branch.icon = '';
+		await checkIcon();
 	});
 
 	a.test('tree controls follow only the current target', async a => {
