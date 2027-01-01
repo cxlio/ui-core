@@ -260,6 +260,45 @@ export default spec('navigation', a => {
 		a.equal(third.tabIndex, -1);
 	});
 
+	for (const columns of [4, undefined]) {
+		const mode = columns ? 'fixed' : 'auto';
+		a.test(`Home and End skip hidden grid edges (${mode})`, (a: TestApi) => {
+			const host = document.createElement('div');
+			host.style.display = 'grid';
+			host.style.gridTemplateColumns = 'repeat(4, 100px)';
+			const items = createGrid(host, 12);
+			a.dom.appendChild(host);
+			const subscription = gridNavigation({
+				host,
+				getFocusable: () => items,
+				getActive,
+				columns,
+			}).subscribe();
+
+			function check(key: string, to: number, ctrlKey = false) {
+				host.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }));
+				a.equal(document.activeElement, items[to]);
+				items.forEach((item, i) => a.equal(item.tabIndex, i === to ? 0 : -1));
+			}
+
+			for (const hidden of [true, false]) {
+				for (const i of [0, 4, 7, 11]) {
+					const item = items[i];
+					a.assert(item);
+					item.style.visibility = hidden ? 'hidden' : '';
+				}
+				items.at(6)?.focus();
+				if (columns) {
+					check('Home', hidden ? 5 : 4);
+					check('End', hidden ? 6 : 7);
+				}
+				check('Home', hidden ? 1 : 0, true);
+				check('End', hidden ? 10 : 11, true);
+			}
+			subscription.unsubscribe();
+		});
+	}
+
 	for (const columns of [3, undefined]) {
 		const mode = columns ? 'fixed' : 'auto';
 		a.test(`moves horizontally in inherited RTL and LTR (${mode})`, (a: TestApi) => {

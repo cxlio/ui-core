@@ -93,15 +93,21 @@ export function gridNavigation<T extends GridItem>(
 		return next;
 	}
 
+	function edge(end: boolean, start = 0, limit = items.length) {
+		const step = end ? -1 : 1;
+		for (let i = end ? limit - 1 : start; i >= start && i < limit; i += step) {
+			const item = items[i];
+			if (item && !isHidden(item)) return item;
+		}
+	}
+
 	function rowEdge(end: boolean) {
 		if (!columns) return;
 		const active = getActive();
 		const index = items.findIndex(item => item === active);
 		if (index === -1) return;
 		const row = index - (index % columns);
-		return items[
-			Math.min(row + (end ? columns - 1 : 0), items.length - 1)
-		];
+		return edge(end, row, Math.min(row + columns, items.length));
 	}
 
 	return merge(
@@ -116,8 +122,8 @@ export function gridNavigation<T extends GridItem>(
 			host,
 			goRight: () => horizontal(1),
 			goLeft: () => horizontal(-1),
-			goFirst: () => go(1, -1),
-			goLast: () => go(-1, items.length),
+			goFirst: () => edge(false),
+			goLast: () => edge(true),
 			goFirstColumn: () => rowEdge(false),
 			goLastColumn: () => rowEdge(true),
 			goUp: () => vertical(-1),
