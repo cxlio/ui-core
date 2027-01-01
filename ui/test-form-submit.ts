@@ -285,6 +285,37 @@ export default spec('form-submit', a => {
 			a.equal(input.touched, true);
 		});
 
+		a.testElement(`held Space on slotted c-button in ${kind} form`, a => {
+			const form = native ? document.createElement('form') : new Form();
+			const submit = new FormSubmit();
+			const button = new Button();
+			button.textContent = 'Submit';
+			submit.append(button);
+			form.append(submit);
+			a.dom.append(form);
+			let clicks = 0;
+			let deliveries = 0;
+			button.addEventListener('click', () => clicks++);
+			form.addEventListener('submit', ev => {
+				ev.preventDefault();
+				deliveries++;
+			});
+
+			button.focus();
+			a.equal(document.activeElement, button);
+			const space = { key: ' ', bubbles: true, cancelable: true };
+			for (const press of [1, 2]) {
+				for (const repeat of press === 1 ? [false, true, true] : [false]) {
+					const down = new KeyboardEvent('keydown', { ...space, repeat });
+					button.dispatchEvent(down);
+					a.equal(down.defaultPrevented, true);
+				}
+				button.dispatchEvent(new KeyboardEvent('keyup', space));
+				a.equal(clicks, press);
+				a.equal(deliveries, press);
+			}
+		});
+
 		a.testElement(`slotted c-button in ${kind} form`, async a => {
 			const form = native ? document.createElement('form') : new Form();
 			const submit = new FormSubmit();

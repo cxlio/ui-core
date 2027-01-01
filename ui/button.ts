@@ -112,6 +112,7 @@ export function buttonKeyboardBehavior(
 			? EMPTY
 			: onKeyAction(host).tap(ev => {
 					ev.stopPropagation();
+					if (ev.key === ' ' && ev.repeat && host instanceof Button) return;
 					host.click();
 			  }),
 	);
