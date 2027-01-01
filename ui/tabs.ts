@@ -146,8 +146,12 @@ component(Tabs, {
 					if (current === -1 && $.selected) return null;
 					i = Math.max(current, 0) + step;
 				}
-				while (all[i]?.disabled) i += step;
-				return all[i] ?? null;
+				let tab = all[i];
+				while (tab && (tab.disabled || getComputedStyle(tab).visibility === 'hidden')) {
+					i += step;
+					tab = all[i];
+				}
+				return tab ?? null;
 			}
 
 			return navigation<Tab>({

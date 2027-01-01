@@ -67,6 +67,27 @@ async function settleTabs(page) {
 	));
 }
 
+test('arrows skip visibility:hidden tabs in LTR and RTL', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'A', []);
+	await page.addStyleTag({ content: 'c-tab[name=B] { visibility: hidden }' });
+	await check('ArrowRight', 'C');
+	await check('ArrowLeft', 'A');
+	await page.evaluate(() => { document.body.dir = 'rtl'; });
+	await check('ArrowLeft', 'C');
+	await check('ArrowRight', 'A');
+});
+
+test('Home, End and arrow boundaries skip visibility:hidden and disabled tabs', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C', 'D', 'E', 'F'], 'C', ['B', 'E']);
+	await page.addStyleTag({
+		content: 'c-tab:first-child, c-tab:last-child { visibility: hidden }',
+	});
+	await check('ArrowLeft', 'C', []);
+	await check('End', 'D');
+	await check('ArrowRight', 'D', []);
+	await check('Home', 'C');
+});
+
 test('RTL arrows activate the tab in the visual direction', async t => {
 	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'B', []);
 	await page.evaluate(() => { document.body.dir = 'rtl'; });
