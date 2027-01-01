@@ -14,5 +14,6 @@ run(fileURLToPath(import.meta.resolve('@cxl/build/cli.js')), ...args);
 const help = args.some(arg => /^(-h|--help)(=|$)/.test(arg));
 if (!help) {
 	const { buildTargets } = await import('@cxl/build');
-	if (buildTargets(args).includes('test')) run('--test', '../rating.test.mjs');
+	if (buildTargets(args).includes('test'))
+		run('--test', '../rating.test.mjs', '../theme-startup.test.mjs');
 }

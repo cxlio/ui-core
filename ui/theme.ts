@@ -839,7 +839,7 @@ export function getIcon(id: string, prop: SvgIconAttributes = {}) {
 let resolveTheme: () => void;
 export const themeReady = new Promise<void>(resolve => {
 	resolveTheme = () => {
-		onThemeChange.next(undefined);
+		if (!onThemeChange.hasValue) onThemeChange.next(undefined);
 		resolve();
 	};
 });
