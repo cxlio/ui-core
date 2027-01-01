@@ -1,5 +1,6 @@
 import { spec, type TestApi } from '@cxl/spec';
 import {
+	Badge,
 	loadTheme,
 	loadThemeDefinition,
 	onThemeChange,
@@ -16,6 +17,49 @@ function appliedTheme() {
 }
 
 export default spec('theme', a => {
+	a.test('resets and reapplies an override-only theme', async (a: TestApi) => {
+		const badge = a.element(Badge);
+		const def = {
+			name: 'custom',
+			override: { [badge.tagName]: ':host{opacity:0.42}' },
+		};
+		const opacity = () => getComputedStyle(badge).opacity;
+		const initial = opacity();
+		try {
+			loadThemeDefinition(def);
+			a.equal(themeName.value, 'custom');
+			a.equal(opacity(), '0.42');
+
+			loadTheme('');
+			a.equal(themeName.value, '');
+			a.equal(opacity(), initial);
+
+			loadThemeDefinition(def);
+			await new Promise(requestAnimationFrame);
+			a.equal(themeName.value, 'custom');
+			a.equal(opacity(), '0.42');
+		} finally {
+			loadTheme('');
+		}
+	});
+
+	a.test('reset removes global styles and cancels a pending module', async (a: TestApi) => {
+		const pending = Promise.withResolvers<typeof moduleA>();
+		try {
+			loadThemeDefinition(directB);
+			a.equal(appliedTheme(), 'B');
+			loadTheme(() => pending.promise);
+			loadTheme('');
+			a.equal(appliedTheme(), '');
+			pending.resolve(moduleA);
+			await pending.promise;
+			a.equal(themeName.value, '');
+			a.equal(appliedTheme(), '');
+		} finally {
+			loadTheme('');
+		}
+	});
+
 	a.test('direct definition supersedes a pending module', async (a: TestApi) => {
 		const pending = Promise.withResolvers<typeof moduleA>();
 		const changes: string[] = [];

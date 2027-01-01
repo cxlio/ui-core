@@ -559,8 +559,9 @@ let themeRequest = 0;
 export function loadTheme(nameOrMod: ThemeModule) {
 	if (!nameOrMod) {
 		themeRequest++;
-		if (themeEl) {
+		if (themeEl || themeName.value) {
 			removeTheme();
+			themeEl = undefined;
 			onThemeChange.next(undefined);
 			themeName.next('');
 		}
