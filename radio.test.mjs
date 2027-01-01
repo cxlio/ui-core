@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-test('radio arrows follow fieldset direction', async t => {
+test('radio arrow navigation', async t => {
 	const bundle = await build({
 		stdin: {
 			contents: "import './ui/radio.ts'; import './ui/fieldset.ts';",
@@ -21,6 +21,42 @@ test('radio arrows follow fieldset direction', async t => {
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+
+	async function move(key, expected) {
+		await page.keyboard.press(key);
+		const state = await page.$$eval('c-radio', radios => ({
+			focused: document.activeElement.value,
+			data: [...new FormData(document.querySelector('form'))],
+			options: radios.map(r => [r.value, r.checked, r.ariaChecked, r.tabIndex]),
+		}));
+		assert.equal(state.focused, expected);
+		assert.deepEqual(state.data, [['delivery', expected]]);
+		for (const [value, ...option] of state.options) {
+			const selected = value === expected;
+			assert.deepEqual(option, [selected, String(selected), selected ? 0 : -1]);
+		}
+	}
+
+	for (const [dir, forward, back] of [
+		['ltr', 'ArrowDown', 'ArrowUp'],
+		['ltr', 'ArrowRight', 'ArrowLeft'],
+		['rtl', 'ArrowLeft', 'ArrowRight'],
+	]) {
+		await t.test(`${dir} ${forward} skips hidden radios until revealed`, async () => {
+			await page.setContent(`
+				<form dir="${dir}">
+					<c-radio name="delivery" value="standard" checked>Standard</c-radio>
+					<c-radio name="delivery" value="express" hidden>Express</c-radio>
+					<c-radio name="delivery" value="pickup">Pickup</c-radio>
+				</form>
+			`);
+			await page.focus('[value=standard]');
+			await move(forward, 'pickup');
+			await move(back, 'standard');
+			await page.$eval('[value=express]', radio => (radio.hidden = false));
+			await move(forward, 'express');
+		});
+	}
 
 	for (const [dir, key, target] of [
 		['rtl', 'ArrowRight', 'standard'],
@@ -50,27 +86,12 @@ test('radio arrows follow fieldset direction', async t => {
 			if (dir === 'rtl') assert.ok(first.x > middle.x && middle.x > last.x);
 			else assert.ok(first.x < middle.x && middle.x < last.x);
 
-			async function move(expected) {
-				await page.keyboard.press(key);
-				const state = await page.$$eval('c-radio', radios => ({
-					focused: document.activeElement.value,
-					data: [...new FormData(document.querySelector('form'))],
-					options: radios.map(r => [r.value, r.checked, r.ariaChecked, r.tabIndex]),
-				}));
-				assert.equal(state.focused, expected);
-				assert.deepEqual(state.data, [['delivery', expected]]);
-				for (const [value, ...option] of state.options) {
-					const selected = value === expected;
-					assert.deepEqual(option, [selected, String(selected), selected ? 0 : -1]);
-				}
-			}
-
 			await page.focus('[value=express]');
-			await move(target);
+			await move(key, target);
 			if (dir === 'rtl' && (key === 'ArrowRight' || key === 'ArrowLeft')) {
-				await move(target === 'standard' ? 'pickup' : 'standard');
+				await move(key, target === 'standard' ? 'pickup' : 'standard');
 				await page.$eval('[value=express]', radio => (radio.disabled = true));
-				await move(target);
+				await move(key, target);
 			}
 		});
 	}

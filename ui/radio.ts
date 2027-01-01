@@ -168,7 +168,9 @@ ${buildMask('.box::before')}
 								) return;
 								ev.preventDefault();
 								ev.stopPropagation();
-								const group = host.group().filter(radio => !radio.isDisabled());
+								const group = host.group().filter(
+									radio => !radio.hidden && !radio.isDisabled(),
+								);
 								let direction = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft'
 									? -1 : 1;
 								if (
