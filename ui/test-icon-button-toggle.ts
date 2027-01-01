@@ -5,6 +5,7 @@ import {
 	IconButtonToggle,
 	IconToggleTheme,
 	create,
+	defaultThemes,
 	get,
 	getRegisteredComponents,
 	loadTheme,
@@ -189,6 +190,49 @@ export default spec('icon-button-toggle', a => {
 		key(button, ' ');
 		a.equal(button.open, true);
 		a.equal(button.ariaLabel, 'Theme');
+	});
+
+	a.test('ignores a late dark theme after switching back to default', async (a: TestApi) => {
+		const persistkey = `icon-button-toggle-${crypto.randomUUID()}`;
+		const button = create(IconToggleTheme, { persistkey });
+		const key = './theme-dark.js';
+		const loader = defaultThemes[key];
+		a.assert(typeof loader === 'function');
+		const dark = await loader();
+		const primary = () => getComputedStyle(document.documentElement).getPropertyValue('--cxl-color-primary').trim();
+		let release!: () => void;
+		defaultThemes[key] = () => new Promise(resolve => {
+			release = () => resolve(dark);
+		});
+		try {
+			a.dom.append(button);
+			await frame();
+			const initial = primary();
+			button.click();
+			await frame();
+			a.equal(localStorage.getItem(persistkey), key);
+			button.click();
+			await frame();
+			release();
+			await frame();
+			a.equal(themeName.value, '');
+			a.equal(localStorage.getItem(persistkey), '');
+			a.equal(button.open, false);
+			a.equal(button.ariaPressed, 'false');
+			a.equal(primary(), initial);
+
+			defaultThemes[key] = loader;
+			button.click();
+			await themeName.filter(name => name === 'dark').first();
+			a.equal(themeName.value, 'dark');
+			a.equal(primary(), dark.default.colors?.primary);
+			a.equal(localStorage.getItem(persistkey), key);
+		} finally {
+			defaultThemes[key] = loader;
+			button.remove();
+			loadTheme('');
+			localStorage.removeItem(persistkey);
+		}
 	});
 
 	a.test('theme toggle restores persisted selection and updates storage after reconnect', async (a: TestApi) => {

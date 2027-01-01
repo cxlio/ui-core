@@ -548,21 +548,26 @@ export function loadThemeDefinition(def: ThemeDefinition) {
 }
 
 let lastThemeUrl: ThemeModule = '';
-function loadImportedTheme(mod: Awaited<ThemeModuleImport>) {
-	loadThemeDefinition(mod.default);
-}
+let themeRequest = 0;
 
 export function loadTheme(nameOrMod: ThemeModule) {
 	if (!nameOrMod) {
+		themeRequest++;
 		if (themeEl) {
 			removeTheme();
 			onThemeChange.next(undefined);
 			themeName.next('');
 		}
 	} else if (nameOrMod !== lastThemeUrl) {
-		if (typeof nameOrMod === 'string')
-			import(nameOrMod).then(loadImportedTheme, e => console.error(e));
-		else nameOrMod().then(loadImportedTheme, e => console.error(e));
+		const pending: ThemeModuleImport =
+			typeof nameOrMod === 'string' ? import(nameOrMod) : nameOrMod();
+		const request = ++themeRequest;
+		pending.then(
+			mod => {
+				if (request === themeRequest) loadThemeDefinition(mod.default);
+			},
+			e => console.error(e),
+		);
 	}
 
 	lastThemeUrl = nameOrMod;
