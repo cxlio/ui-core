@@ -236,7 +236,8 @@ ${buildMask('.box::before')}
 			if (!radios.has(radio) || updated.has(radio)) continue;
 			const members = radio.group();
 			const enabled = members.filter(item => !item.isDisabled());
-			const active = enabled.find(item => item.checked) ?? enabled[0];
+			const active = enabled.find(item => item.checked)
+				?? enabled.find(item => !item.hidden);
 			for (const member of members) {
 				updated.add(member);
 				member.ariaChecked = String(member.checked);
