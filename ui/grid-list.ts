@@ -45,13 +45,17 @@ export function gridNavigation<T extends GridItem>(
 	function horizontal(direction: -1 | 1) {
 		const step =
 			getComputedStyle(host).direction === 'rtl' ? -direction : direction;
-		if (columns) {
-			const active = getActive();
-			const index = items.findIndex(item => item === active);
-			const edge = step > 0 ? columns - 1 : 0;
-			if (index % columns === edge) return;
+		if (!columns) return go(step);
+
+		const active = getActive();
+		const index = items.findIndex(item => item === active);
+		if (index === -1) return go(step);
+		const start = index - (index % columns);
+		const end = Math.min(start + columns, items.length);
+		for (let i = index + step; i >= start && i < end; i += step) {
+			const item = items[i];
+			if (item?.checkVisibility({ visibilityProperty: true })) return item;
 		}
-		return go(step);
 	}
 
 	function vertical(direction: -1 | 1) {

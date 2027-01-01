@@ -139,7 +139,7 @@ export default spec('navigation', a => {
 
 	for (const columns of [3, undefined]) {
 		const mode = columns ? 'fixed' : 'auto';
-		a.test(`moves horizontally in inherited RTL and LTR (${mode})`, a => {
+		a.test(`moves horizontally in inherited RTL and LTR (${mode})`, (a: TestApi) => {
 			const parent = document.createElement('div');
 			parent.dir = 'rtl';
 			const host = document.createElement('div');
@@ -175,6 +175,38 @@ export default spec('navigation', a => {
 			parent.dir = 'ltr';
 			check(1, 'ArrowRight', 2);
 			check(1, 'ArrowLeft', 0);
+
+			for (const dir of ['ltr', 'rtl']) {
+				parent.dir = dir;
+				const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+				const backward = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+				if (!columns) {
+					check(2, forward, 3);
+					check(3, backward, 2);
+					continue;
+				}
+
+				const [, middle, end, start] = items;
+				a.assert(middle && end && start);
+				end.hidden = true;
+				check(1, forward, 1);
+				end.hidden = false;
+				start.hidden = true;
+				check(4, backward, 4);
+				start.hidden = false;
+
+				end.style.visibility = 'hidden';
+				check(1, forward, 1);
+				end.style.visibility = '';
+				start.style.visibility = 'hidden';
+				check(4, backward, 4);
+				start.style.visibility = '';
+
+				middle.style.visibility = 'hidden';
+				check(0, forward, 2);
+				check(2, backward, 0);
+				middle.style.visibility = '';
+			}
 			subscription.unsubscribe();
 		});
 	}
