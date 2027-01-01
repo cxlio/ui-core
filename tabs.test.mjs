@@ -437,3 +437,18 @@ test('detached selection cannot replace the selected tab', async t => {
 	await settleTabs(page);
 	assert.equal(await page.$eval('c-tabs', host => host.selected?.name), 'A');
 });
+
+test('explicit clear survives same-turn reinsertion of the selected tab', async t => {
+	const page = await selectedTabsPage(t);
+	await checkSelection(page, 'A');
+	await page.$eval('c-tabs', host => {
+		const tab = host.selected;
+		tab.remove();
+		host.selected = undefined;
+		host.append(tab);
+	});
+	await settleTabs(page);
+	await checkSelection(page, null, ['B', 'A']);
+	await page.click('c-tab[name=B]');
+	await checkSelection(page, 'B', ['B', 'A']);
+});

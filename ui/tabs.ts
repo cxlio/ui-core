@@ -9,7 +9,7 @@ import {
 	get,
 } from './component.js';
 import { getActiveElement, nodeSort, onResize } from './dom.js';
-import { Observable, Subject, combineLatest, defer, merge } from './rx.js';
+import { Observable, Subject, combineLatest, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
 import { css, onFontsReady } from './theme.js';
@@ -209,18 +209,12 @@ component(Tabs, {
 
 			let previous: Tab | undefined;
 			let pending = false;
-			const selection = defer(() => {
-				let connecting = true;
-				return get(host, 'selected').tap(selected => {
-					const tabToSync = selected ?? previous;
-					const registered = tabToSync && host.tabs.has(tabToSync);
-					pending = !registered && (selected
-						? pending || selected !== previous
-						: connecting && (pending || !!previous));
-					connecting = false;
-					previous = selected;
-					if (registered) syncSelection(selected);
-				});
+			const selection = get(host, 'selected').tap(selected => {
+				const tabToSync = selected ?? previous;
+				const registered = tabToSync && host.tabs.has(tabToSync);
+				pending = !registered && (pending || selected !== previous);
+				previous = selected;
+				if (registered) syncSelection(selected);
 			});
 
 			let recovering = false;
@@ -229,6 +223,7 @@ component(Tabs, {
 				.switchMap(ev => {
 					if (host.selected && !ev.elements.has(host.selected)) {
 						host.selected = undefined;
+						pending = false;
 						recovering = true;
 					} else if (pending) {
 						pending = false;
