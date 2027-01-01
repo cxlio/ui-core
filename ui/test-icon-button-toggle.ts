@@ -264,6 +264,59 @@ export default spec('icon-button-toggle', a => {
 		}
 	});
 
+	for (const dark of [true, false]) {
+		a.test(`theme preference (${dark ? 'dark' : 'light'}) respects saved choices and survives blocked storage`, async (a: TestApi) => {
+			const persistkey = crypto.randomUUID();
+			const media = window.matchMedia;
+			const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+			a.assert(descriptor);
+			const options = { persistkey, usepreferred: true };
+			const button = create(IconToggleTheme, options);
+			const standalone = create(ToggleTheme, options);
+			const check = (expected: boolean) => {
+				for (const toggle of [button, standalone]) {
+					toggle.open = !expected;
+					a.dom.append(toggle);
+					a.equal(toggle.open, expected);
+					toggle.remove();
+				}
+			};
+			try {
+				window.matchMedia = query => media.call(window,
+					query === '(prefers-color-scheme: dark)' ? (dark ? 'all' : 'not all') : query);
+				check(dark);
+				localStorage.setItem(persistkey, dark ? '' : './theme-dark.js');
+				check(!dark);
+				Object.defineProperty(window, 'localStorage', {
+					configurable: true,
+					get() {
+						throw new DOMException('Storage blocked', 'SecurityError');
+					},
+				});
+				check(dark);
+				if (dark) {
+					a.dom.append(button);
+					await frame();
+					a.equal(button.ariaPressed, 'true');
+					a.assert(button.open);
+					await themeName.filter(name => name === 'dark').first();
+					a.equal(themeName.value, 'dark');
+					button.click();
+					await frame();
+					a.equal(button.ariaPressed, 'false');
+					a.equal(themeName.value, '');
+				}
+			} finally {
+				button.remove();
+				standalone.remove();
+				window.matchMedia = media;
+				Object.defineProperty(window, 'localStorage', descriptor);
+				localStorage.removeItem(persistkey);
+				loadTheme('');
+			}
+		});
+	}
+
 	a.test('theme toggle initializes from preference and retains standalone ToggleTheme activation', a => {
 		const button = create(IconToggleTheme, { usepreferred: true, themeon: '', themeoff: '' });
 		a.dom.append(button);

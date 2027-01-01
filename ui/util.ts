@@ -13,7 +13,7 @@ export const storage = {
 		} catch (e) {
 			console.error(e);
 		}
-		return '';
+		return undefined;
 	},
 	/**
 	 Sets a value in the localStorage for a given key.
