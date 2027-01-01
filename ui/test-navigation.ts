@@ -121,6 +121,58 @@ export default spec('navigation', a => {
 		check(false, true);
 	});
 
+	for (const [name, markup] of [
+		['indentation', '\n  '],
+		['a comment', '<!--slot-->'],
+		['indentation and a comment', '\n  <!--slot-->\n'],
+	] as const) {
+		a.test(`tree disclosure ignores ${name}`, async (a: TestApi) => {
+			const branch = new NavTreeItem();
+			const target = new NavTarget();
+			branch.target = '_next';
+			target.innerHTML = markup;
+			a.dom.append(branch, target);
+			branch.focus();
+			const icon = branch.shadowRoot?.querySelector('c-toggle-icon');
+			a.assert(icon);
+
+			const check = (open: boolean, hasChild: boolean) => {
+				a.equal(document.activeElement, branch);
+				a.equal(branch.open, open);
+				a.equal(target.open, open);
+				a.equal(branch.ariaExpanded, hasChild ? String(open) : null);
+				a.equal(getComputedStyle(icon).display !== 'none', hasChild);
+			};
+
+			const checkLeaf = () => {
+				a.equal(target.innerHTML, markup);
+				check(false, false);
+				triggerKeydown(branch, 'ArrowRight');
+				check(false, false);
+				triggerKeydown(branch, 'ArrowLeft');
+				check(false, false);
+			};
+
+			const child = new NavTreeItem();
+			const insertAndCheckBranch = async () => {
+				target.insertBefore(child, target.lastChild);
+				await Promise.resolve();
+				check(false, true);
+				triggerKeydown(branch, 'ArrowRight');
+				check(true, true);
+				triggerKeydown(branch, 'ArrowLeft');
+				check(false, true);
+			};
+
+			checkLeaf();
+			await insertAndCheckBranch();
+			child.remove();
+			await Promise.resolve();
+			checkLeaf();
+			await insertAndCheckBranch();
+		});
+	}
+
 	a.test('keeps one naturally focusable child in the tab order', a => {
 		const host = document.createElement('div');
 		const first = document.createElement('button');
