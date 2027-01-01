@@ -3,6 +3,9 @@ import { registerIcon } from './theme.js';
 import { svgPath } from './svg.js';
 import { NavTarget } from './nav-target.js';
 import { NavTreeItem } from './nav-tree-item.js';
+import { List } from './list.js';
+import { Menu } from './menu.js';
+import { buildListGo } from './navigation-list.js';
 import { Item } from './item.js';
 import { GridList, gridNavigation } from './grid-list.js';
 import { manageFocus } from './navigation.js';
@@ -24,6 +27,75 @@ function getActive() {
 }
 
 export default spec('navigation', a => {
+	a.test('list arrows respect live visibility and roving focus', a => {
+		const list = new List();
+		const first = new Item();
+		const middle = new Item();
+		const last = new Item();
+		middle.style.visibility = 'hidden';
+		list.append(first, middle, last);
+		a.dom.append(list);
+
+		function checkFocus(expected: Item) {
+			a.equal(document.activeElement, expected);
+			for (const item of [first, middle, last])
+				a.equal(item.tabIndex, item === expected ? 0 : -1);
+		}
+
+		first.focus();
+		triggerKeydown(first, 'ArrowDown');
+		checkFocus(last);
+		triggerKeydown(last, 'ArrowUp');
+		checkFocus(first);
+		middle.style.visibility = 'visible';
+		triggerKeydown(first, 'ArrowDown');
+		checkFocus(middle);
+	});
+
+	a.test('list visibility at Home, End and the lower boundary', a => {
+		const list = new List();
+		const start = new Item();
+		const first = new Item();
+		const last = new Item();
+		const end = new Item();
+		start.style.visibility = end.style.visibility = 'hidden';
+		list.append(start, first, last, end);
+		a.dom.append(list);
+
+		last.focus();
+		triggerKeydown(last, 'Home');
+		a.equal(document.activeElement, first);
+		triggerKeydown(first, 'End');
+		a.equal(document.activeElement, last);
+		const event = new KeyboardEvent('keydown', {
+			key: 'ArrowDown',
+			bubbles: true,
+			cancelable: true,
+		});
+		last.dispatchEvent(event);
+		a.equal(event.defaultPrevented, false);
+		a.equal(document.activeElement, last);
+	});
+
+	a.test('menu visibility and custom list predicates', a => {
+		const menu = new Menu();
+		menu.static = true;
+		menu.open = true;
+		const first = new Item();
+		const middle = new Item();
+		const last = new Item();
+		middle.style.visibility = 'hidden';
+		menu.append(first, middle, last);
+		a.dom.append(menu);
+		first.focus();
+
+		const go = buildListGo(menu);
+		a.equal(go(), last);
+		a.equal(go(1, undefined, () => false), middle);
+		triggerKeydown(first, 'ArrowDown');
+		a.equal(document.activeElement, last);
+	});
+
 	a.test('tree leaves stay closed and focused without aria-expanded', a => {
 		const leaf = new NavTreeItem();
 		a.dom.append(leaf);

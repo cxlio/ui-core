@@ -25,10 +25,17 @@ export function manageFocusList($: List) {
 }
 
 export function buildListGo($: List) {
-	return buildGo({
+	const go = buildGo({
 		getFocusable: () => $.items,
 		getActive: () => getHostActive($),
 	});
+
+	return (
+		offset?: number,
+		startIndex?: number,
+		predicate = (item: HTMLElement) =>
+			!item.checkVisibility({ visibilityProperty: true }),
+	) => go(offset, startIndex, predicate);
 }
 
 export function navigationList($: List) {
