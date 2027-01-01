@@ -241,7 +241,8 @@ component(Tabs, {
 									host.selected = undefined;
 							}),
 							combineLatest(get(el, 'selected'), get(el, 'disabled')).tap(([selected, disabled]) => {
-								if (!disabled) el.tabIndex = selected ? 0 : -1;
+								if (!disabled && host.tabs.has(el))
+									el.tabIndex = selected ? 0 : -1;
 							}),
 							onResize(el).tap(() => resize$.next()),
 						);
@@ -254,8 +255,11 @@ component(Tabs, {
 								...tabs.map(tab => get(tab, 'disabled')),
 							).tap(([selected]) => {
 								if (selected) recovering = false;
-								if (entry && entry !== selected) entry.tabIndex = -1;
-								entry = recovering ? tabs.find(tab => !tab.disabled) : undefined;
+								if (entry && entry !== selected && host.tabs.has(entry))
+									entry.tabIndex = -1;
+								entry = recovering
+									? tabs.find(tab => host.tabs.has(tab) && !tab.disabled)
+									: undefined;
 								if (entry) entry.tabIndex = 0;
 							}),
 						);

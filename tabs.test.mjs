@@ -426,17 +426,48 @@ test('detached deselection preserves keyboard entry after removal', async t => {
 	await check('Enter', 'C');
 });
 
-test('detached selection cannot replace the selected tab', async t => {
-	const { page } = await tabs(t, ['A', 'B'], 'A', []);
-	assert.equal(await page.$eval('c-tabs', host => {
-		const tab = host.lastElementChild;
-		tab.remove();
-		tab.selected = true;
-		return host.selected?.name;
-	}), 'A');
-	await settleTabs(page);
-	assert.equal(await page.$eval('c-tabs', host => host.selected?.name), 'A');
-});
+for (const change of ['selected', 'disabled']) {
+	test(`detached ${change} change preserves selection and tabIndex`, async t => {
+		const disabled = change === 'disabled';
+		const { page } = await tabs(t, ['A', 'B'], 'A', disabled ? ['B'] : []);
+		const expected = ['A', true, disabled ? 5 : -1];
+		const state = host => [host.selected?.name, host.firstElementChild.selected, window.detached.tabIndex];
+		const immediate = await page.$eval('c-tabs', (host, disabled) => {
+			const tab = window.detached = host.lastElementChild;
+			tab.remove();
+			tab.tabIndex = disabled ? 5 : -1;
+			if (disabled) tab.disabled = false;
+			else tab.selected = true;
+			return [host.selected?.name, host.firstElementChild.selected, tab.tabIndex];
+		}, disabled);
+		assert.deepEqual(immediate, expected);
+		await settleTabs(page);
+		assert.deepEqual(await page.$eval('c-tabs', state), expected);
+	});
+}
+
+for (const select of [true, false]) {
+	test(`recovery cannot ${select ? 'clear' : 'grant'} entry on a detached tab`, async t => {
+		const { page } = await tabs(t, ['A', 'B', 'C'], 'A', select ? [] : ['C']);
+		await page.$eval('c-tabs', host => host.selected.remove());
+		await settleTabs(page);
+		assert.equal(await page.$eval('[name=B]', tab => tab.tabIndex), 0);
+		const immediate = await page.$eval('c-tabs', (host, select) => {
+			const tab = window.detached = host.firstElementChild;
+			tab.remove();
+			tab.tabIndex = 5;
+			const remaining = host.firstElementChild;
+			if (select) remaining.selected = true;
+			else remaining.disabled = false;
+			return [tab.tabIndex, remaining.tabIndex];
+		}, select);
+		assert.deepEqual(immediate, [5, 0]);
+		await settleTabs(page);
+		assert.deepEqual(await page.$eval('[name=C]', tab => [
+			window.detached.tabIndex, tab.tabIndex,
+		]), [5, 0]);
+	});
+}
 
 test('explicit clear survives same-turn reinsertion of the selected tab', async t => {
 	const page = await selectedTabsPage(t);
