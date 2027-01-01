@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
-test('floating labels stay above visible numeric edits and zero until cleared', async t => {
+async function fieldPage(t) {
 	const bundle = await build({
 		stdin: {
 			contents: `
@@ -12,6 +12,7 @@ test('floating labels stay above visible numeric edits and zero until cleared', 
 				import './ui/field-outlined.ts';
 				import './ui/label.ts';
 				import './ui/input-number.ts';
+				import './ui/input-text.ts';
 				import './ui/input-currency.ts';
 			`,
 			resolveDir: process.cwd(),
@@ -26,6 +27,11 @@ test('floating labels stay above visible numeric edits and zero until cleared', 
 	t.after(() => browser.close());
 	const page = await browser.newPage();
 	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+	return page;
+}
+
+test('floating labels stay above visible numeric edits and zero until cleared', async t => {
+	const page = await fieldPage(t);
 
 	for (const tag of ['c-field', 'c-field-outlined']) {
 		for (const control of ['c-input-number', 'c-input-currency']) {
@@ -87,4 +93,43 @@ test('floating labels stay above visible numeric edits and zero until cleared', 
 			});
 		}
 	}
+});
+
+test('focused edits switch keyed errors even when the message stays the same', async t => {
+	const page = await fieldPage(t);
+	await page.setContent(`
+		<c-field>
+			<c-input-text touched rules="required minlength(2) maxlength(4)" value="abcdef"></c-input-text>
+			<c-field-help id="short" invalid="minlength">Too short</c-field-help>
+			<c-field-help id="long" invalid="maxlength">Too long</c-field-help>
+		</c-field>
+	`);
+	await page.focus('input');
+
+	const state = () => page.$eval('input', input => ({
+		focused: document.activeElement === input,
+		message: document.querySelector('c-input-text').validationMessage,
+		visible: [...document.querySelectorAll('c-field-help')]
+			.filter(help => help.offsetHeight > 0)
+			.map(help => help.textContent),
+		description: input.getAttribute('aria-describedby'),
+	}));
+	const replace = async value => {
+		await page.$eval('input', input => input.select());
+		await page.keyboard.sendCharacter(value);
+	};
+
+	const initial = await state();
+	assert.ok(initial.message);
+	assert.deepEqual(initial, {
+		focused: true, message: initial.message, visible: ['Too long'], description: 'long',
+	});
+	await replace('a');
+	assert.deepEqual(await state(), {
+		...initial, visible: ['Too short'], description: 'short',
+	});
+	await replace('abc');
+	assert.deepEqual(await state(), {
+		focused: true, message: '', visible: [], description: null,
+	});
 });

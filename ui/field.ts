@@ -242,6 +242,10 @@ export function fieldBehavior(host: FieldBase) {
 						on(input, 'focusable.change').tap(onChange),
 						on(input, 'focus').tap(update),
 						on(input, 'invalid').tap(update),
+						get(input, 'validationResult')
+							.map(result => result?.key)
+							.distinctUntilChanged()
+							.tap(() => validity(input)),
 						on(input, 'update').tap(() => {
 							if (needsDisplayValue(input)) queueMicrotask(onChange);
 							else onChange();
