@@ -63,8 +63,17 @@ export function gridNavigation<T extends GridItem>(
 	}
 
 	function vertical(direction: -1 | 1) {
-		if (columns) return go(direction * columns, undefined, isHidden);
 		const active = getActive();
+		if (columns) {
+			const step = direction * columns;
+			const index = items.findIndex(item => item === active);
+			if (index === -1) return go(step, undefined, isHidden);
+			for (let i = index + step; i >= 0 && i < items.length; i += step) {
+				const item = items[i];
+				if (item && !isHidden(item)) return item;
+			}
+			return;
+		}
 		if (!active) return;
 		const start = active.getBoundingClientRect();
 		const startX = start.left + start.width / 2;

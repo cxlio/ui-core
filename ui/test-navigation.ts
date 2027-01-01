@@ -590,34 +590,44 @@ export default spec('navigation', a => {
 		});
 	}
 
-	a.test('skips hidden cells vertically in fixed columns', (a: TestApi) => {
-		const host = document.createElement('div');
-		const items = createGrid(host, 9);
-		a.dom.appendChild(host);
-		const subscription = gridNavigation({
-			host,
-			getFocusable: () => items,
-			getActive,
-			columns: 3,
-		}).subscribe();
+	for (const size of [8, 9]) {
+		a.test(`skips hidden cells vertically in fixed columns (${size} cells)`, (a: TestApi) => {
+			const host = document.createElement('div');
+			const items = createGrid(host, size);
+			a.dom.appendChild(host);
+			const subscription = gridNavigation({
+				host,
+				getFocusable: () => items,
+				getActive,
+				columns: 3,
+			}).subscribe();
 
-		function check(from: number, key: string, to: number) {
-			items.at(from)?.focus();
-			triggerKeydown(host, key);
-			a.equal(document.activeElement, items[to]);
-			items.forEach((item, i) => a.equal(item.tabIndex, i === to ? 0 : -1));
-		}
+			function check(from: number, key: string, to: number) {
+				items.at(from)?.focus();
+				triggerKeydown(host, key);
+				a.equal(document.activeElement, items[to]);
+				items.forEach((item, i) => a.equal(item.tabIndex, i === to ? 0 : -1));
+			}
 
-		const middle = items[4];
-		a.assert(middle);
-		middle.style.visibility = 'hidden';
-		check(1, 'ArrowDown', 7);
-		check(7, 'ArrowUp', 1);
-		middle.style.visibility = '';
-		check(1, 'ArrowDown', 4);
-		check(7, 'ArrowUp', 4);
-		subscription.unsubscribe();
-	});
+			const top = items[1];
+			a.assert(top);
+			top.style.visibility = 'hidden';
+			check(4, 'ArrowUp', 4);
+			top.style.visibility = '';
+			check(4, 'ArrowUp', 1);
+			check(1, 'ArrowDown', 4);
+
+			const middle = items[4];
+			a.assert(middle);
+			middle.style.visibility = 'hidden';
+			check(1, 'ArrowDown', 7);
+			check(7, 'ArrowUp', 1);
+			middle.style.visibility = '';
+			check(1, 'ArrowDown', 4);
+			check(7, 'ArrowUp', 4);
+			subscription.unsubscribe();
+		});
+	}
 
 	a.test('navigates fixed columns and row edges', a => {
 		const host = document.createElement('div');
