@@ -60,6 +60,38 @@ export default spec('navigation', a => {
 		checkBranch(false);
 	});
 
+	a.test('tree controls follow only the current target', async a => {
+		const branch = new NavTreeItem();
+		const first = new NavTarget();
+		const second = new NavTarget();
+		first.id = 'first';
+		second.id = 'second';
+		first.append(new NavTreeItem());
+		second.append(new NavTreeItem());
+		a.dom.append(branch, first, second);
+
+		branch.target = first;
+		a.equal(branch.getAttribute('aria-controls'), first.id);
+		a.equal(branch.ariaExpanded, 'false');
+
+		branch.target = undefined;
+		a.equal(branch.getAttribute('aria-controls'), null);
+		a.equal(branch.ariaExpanded, null);
+		first.id = 'unbound';
+		await Promise.resolve();
+		a.equal(branch.getAttribute('aria-controls'), null);
+
+		branch.target = second;
+		a.equal(branch.getAttribute('aria-controls'), second.id);
+		a.equal(branch.ariaExpanded, 'false');
+		first.id = 'obsolete';
+		await Promise.resolve();
+		a.equal(branch.getAttribute('aria-controls'), second.id);
+		second.id = 'current';
+		await Promise.resolve();
+		a.equal(branch.getAttribute('aria-controls'), second.id);
+	});
+
 	a.test('tree expansion follows children added to a bound target', async a => {
 		const branch = new NavTreeItem();
 		const target = new NavTarget();

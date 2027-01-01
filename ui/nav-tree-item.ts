@@ -146,14 +146,16 @@ component(NavTreeItem, {
 					targets = getTargets($);
 					updateExpanded();
 					icon.target = targets;
-					return targets
-						? merge(
-								ariaControls($, targets),
-								...targets.map(target =>
-									onChildrenMutation(target).tap(updateExpanded),
-								),
-							)
-						: EMPTY;
+					if (!targets) {
+						$.removeAttribute('aria-controls');
+						return EMPTY;
+					}
+					return merge(
+						ariaControls($, targets),
+						...targets.map(target =>
+							onChildrenMutation(target).tap(updateExpanded),
+						),
+					);
 				}),
 				get(icon, 'open').tap(open => ($.open = open)),
 				on($, 'keydown').tap(ev => {
