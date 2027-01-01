@@ -1,6 +1,6 @@
 import { spec } from '@cxl/spec';
 import { isNativeFormAction } from './form-action.js';
-import { Button, Form, FormSubmit, InputText, create } from './index.js';
+import { Button, ButtonText, Form, FormSubmit, InputText, create } from './index.js';
 
 export default spec('form-submit', a => {
 	for (const attr of ['id', 'name'] as const) {
@@ -285,36 +285,54 @@ export default spec('form-submit', a => {
 			a.equal(input.touched, true);
 		});
 
-		a.testElement(`held Space on slotted c-button in ${kind} form`, a => {
-			const form = native ? document.createElement('form') : new Form();
-			const submit = new FormSubmit();
-			const button = new Button();
-			button.textContent = 'Submit';
-			submit.append(button);
-			form.append(submit);
-			a.dom.append(form);
-			let clicks = 0;
-			let deliveries = 0;
-			button.addEventListener('click', () => clicks++);
-			form.addEventListener('submit', ev => {
-				ev.preventDefault();
-				deliveries++;
-			});
+		for (const [tag, Control] of [
+			['c-button', Button],
+			['c-button-text', ButtonText],
+		] as const) {
+			a.testElement(`held Space on slotted ${tag} in ${kind} form`, async a => {
+				const form = native ? document.createElement('form') : new Form();
+				const submit = new FormSubmit();
+				const button = new Control();
+				button.textContent = 'Submit';
+				submit.append(button);
+				form.append(submit);
+				a.dom.append(form);
+				let clicks = 0;
+				let deliveries = 0;
+				button.addEventListener('click', () => clicks++);
+				form.addEventListener('submit', ev => {
+					ev.preventDefault();
+					deliveries++;
+				});
 
-			button.focus();
-			a.equal(document.activeElement, button);
-			const space = { key: ' ', bubbles: true, cancelable: true };
-			for (const press of [1, 2]) {
-				for (const repeat of press === 1 ? [false, true, true] : [false]) {
-					const down = new KeyboardEvent('keydown', { ...space, repeat });
-					button.dispatchEvent(down);
-					a.equal(down.defaultPrevented, true);
+				button.focus();
+				a.equal(document.activeElement, button);
+				const space = { key: ' ', bubbles: true, cancelable: true };
+				for (const press of [1, 2]) {
+					for (const repeat of press === 1 ? [false, true, true] : [false]) {
+						const down = new KeyboardEvent('keydown', { ...space, repeat });
+						button.dispatchEvent(down);
+						a.equal(down.defaultPrevented, true);
+					}
+					button.dispatchEvent(new KeyboardEvent('keyup', space));
+					a.equal(clicks, press);
+					a.equal(deliveries, press);
 				}
+
+				await a.action({ type: 'press', element: button, value: 'Enter' });
+				a.equal(clicks, 3);
+				a.equal(deliveries, 3);
+				await a.action({ type: 'click', element: button });
+				a.equal(clicks, 4);
+				a.equal(deliveries, 4);
+
+				button.disabled = true;
+				button.dispatchEvent(new KeyboardEvent('keydown', space));
 				button.dispatchEvent(new KeyboardEvent('keyup', space));
-				a.equal(clicks, press);
-				a.equal(deliveries, press);
-			}
-		});
+				a.equal(clicks, 4);
+				a.equal(deliveries, 4);
+			});
+		}
 
 		a.testElement(`slotted c-button in ${kind} form`, async a => {
 			const form = native ? document.createElement('form') : new Form();
