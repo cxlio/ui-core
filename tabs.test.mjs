@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
@@ -8,7 +9,7 @@ async function tabPage(t) {
 	const bundle = await build({
 		stdin: {
 			contents: "import './ui/tabs.ts'; import './ui/tab.ts'; import './ui/tab-panel.ts';",
-			resolveDir: process.cwd(),
+			resolveDir: fileURLToPath(new URL('./', import.meta.url)),
 		},
 		ignoreAnnotations: true,
 		bundle: true,

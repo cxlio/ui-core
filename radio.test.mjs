@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
@@ -8,7 +9,7 @@ test('radio arrows follow fieldset direction', async t => {
 	const bundle = await build({
 		stdin: {
 			contents: "import './ui/radio.ts'; import './ui/fieldset.ts';",
-			resolveDir: process.cwd(),
+			resolveDir: fileURLToPath(new URL('./', import.meta.url)),
 		},
 		ignoreAnnotations: true,
 		bundle: true,

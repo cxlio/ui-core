@@ -15,5 +15,11 @@ const help = args.some(arg => /^(-h|--help)(=|$)/.test(arg));
 if (!help) {
 	const { buildTargets } = await import('@cxl/build');
 	if (buildTargets(args).includes('test'))
-		run('--test', '../rating.test.mjs', '../theme-startup.test.mjs');
+		run(
+			'--test',
+			'../radio.test.mjs',
+			'../rating.test.mjs',
+			'../tabs.test.mjs',
+			'../theme-startup.test.mjs',
+		);
 }
