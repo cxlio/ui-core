@@ -13,7 +13,7 @@ import type { ToggleTargetLike } from './toggle-target.js';
 import { getTargets } from './toggle.js';
 import { css, type Size, sizeAttribute } from './theme.js';
 import { EMPTY, merge } from './rx.js';
-import { on } from './dom.js';
+import { on, onChildrenMutation } from './dom.js';
 import { ariaControls, role } from './a11y.js';
 
 declare module './component.js' {
@@ -124,37 +124,40 @@ component(NavTreeItem, {
 			const icon = create(ToggleIcon, { className: 'icon' });
 			getShadow($).append(icon);
 
-			function hasSubItems(
-				targets: ToggleTargetLike | ToggleTargetLike[] | undefined,
-			) {
-				if (Array.isArray(targets)) {
-					for (const t of targets)
-						if (t.childNodes.length) return true;
-				} else if (targets?.childNodes.length) return true;
+			let targets: ToggleTargetLike[] | undefined;
 
-				return false;
+			function hasSubItems() {
+				return targets?.some(target => target.childNodes.length > 0);
+			}
+
+			function updateExpanded() {
+				const hasPopup = hasSubItems();
+				$.ariaExpanded = hasPopup ? String($.open) : null;
+				icon.style.display = hasPopup ? '' : 'none';
 			}
 
 			return merge(
 				get($, 'icon').tap(name => (icon.icon = name)),
 				get($, 'open').tap(open => {
-					$.ariaExpanded = String(open);
+					updateExpanded();
 					icon.open = open;
 				}),
 				get($, 'target').switchMap(() => {
-					const targets = getTargets($);
-					const hasPopup = hasSubItems(targets);
-					icon.style.display = hasPopup ? '' : 'none';
+					targets = getTargets($);
+					updateExpanded();
 					icon.target = targets;
 					return targets
-						? ariaControls(
-								$,
-								Array.isArray(targets) ? targets : [targets],
+						? merge(
+								ariaControls($, targets),
+								...targets.map(target =>
+									onChildrenMutation(target).tap(updateExpanded),
+								),
 							)
 						: EMPTY;
 				}),
 				get(icon, 'open').tap(open => ($.open = open)),
 				on($, 'keydown').tap(ev => {
+					if (!hasSubItems()) return;
 					if (ev.key === 'ArrowRight') $.open = true;
 					else if (ev.key === 'ArrowLeft') $.open = false;
 				}),

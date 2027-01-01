@@ -1,4 +1,6 @@
 import { spec, triggerKeydown } from '@cxl/spec';
+import { NavTarget } from './nav-target.js';
+import { NavTreeItem } from './nav-tree-item.js';
 import { gridNavigation } from './grid-list.js';
 import { manageFocus } from './navigation.js';
 
@@ -19,6 +21,67 @@ function getActive() {
 }
 
 export default spec('navigation', a => {
+	a.test('tree leaves stay closed and focused without aria-expanded', a => {
+		const leaf = new NavTreeItem();
+		a.dom.append(leaf);
+		leaf.focus();
+
+		function checkLeaf() {
+			a.equal(document.activeElement, leaf);
+			a.equal(leaf.open, false);
+			a.equal(leaf.hasAttribute('aria-expanded'), false);
+		}
+
+		checkLeaf();
+		triggerKeydown(leaf, 'ArrowRight');
+		checkLeaf();
+		triggerKeydown(leaf, 'ArrowLeft');
+		checkLeaf();
+	});
+
+	a.test('tree branches announce expansion of their target', a => {
+		const branch = new NavTreeItem();
+		const target = new NavTarget();
+		target.append(new NavTreeItem());
+		branch.target = '_next';
+		a.dom.append(branch, target);
+		branch.focus();
+
+		function checkBranch(open: boolean) {
+			a.equal(target.open, open);
+			a.equal(branch.open, open);
+			a.equal(branch.getAttribute('aria-expanded'), String(open));
+		}
+
+		checkBranch(false);
+		triggerKeydown(branch, 'ArrowRight');
+		checkBranch(true);
+		triggerKeydown(branch, 'ArrowLeft');
+		checkBranch(false);
+	});
+
+	a.test('tree expansion follows children added to a bound target', async a => {
+		const branch = new NavTreeItem();
+		const target = new NavTarget();
+		branch.target = target;
+		a.dom.append(branch, target);
+		branch.focus();
+		a.equal(branch.hasAttribute('aria-expanded'), false);
+
+		target.append(new NavTreeItem());
+		await Promise.resolve();
+		a.equal(branch.ariaExpanded, 'false');
+		triggerKeydown(branch, 'ArrowRight');
+		a.equal(target.open, true);
+		a.equal(branch.ariaExpanded, 'true');
+		triggerKeydown(branch, 'ArrowLeft');
+		target.replaceChildren();
+		await Promise.resolve();
+		a.equal(branch.hasAttribute('aria-expanded'), false);
+		triggerKeydown(branch, 'ArrowRight');
+		a.equal(target.open, false);
+	});
+
 	a.test('keeps one naturally focusable child in the tab order', a => {
 		const host = document.createElement('div');
 		const first = document.createElement('button');
