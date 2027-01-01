@@ -93,6 +93,10 @@ export class Tabs extends Component {
 	variant?: 'primary' | 'secondary';
 }
 
+function isNavigable(tab: Tab) {
+	return !tab.disabled && getComputedStyle(tab).visibility !== 'hidden';
+}
+
 component(Tabs, {
 	tagName: 'c-tabs',
 	init: [property('selected'), styleAttribute('variant')],
@@ -147,7 +151,7 @@ component(Tabs, {
 					i = Math.max(current, 0) + step;
 				}
 				let tab = all[i];
-				while (tab && (tab.disabled || getComputedStyle(tab).visibility === 'hidden')) {
+				while (tab && !isNavigable(tab)) {
 					i += step;
 					tab = all[i];
 				}
@@ -262,7 +266,7 @@ component(Tabs, {
 								if (entry && entry !== selected && host.tabs.has(entry))
 									entry.tabIndex = -1;
 								entry = recovering
-									? tabs.find(tab => host.tabs.has(tab) && !tab.disabled)
+									? tabs.find(tab => host.tabs.has(tab) && isNavigable(tab))
 									: undefined;
 								if (entry) entry.tabIndex = 0;
 							}),

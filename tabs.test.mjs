@@ -410,6 +410,33 @@ for (const [key, target] of [['ArrowRight', 'D'], ['ArrowLeft', 'B']]) {
 	});
 }
 
+test('removal recovers keyboard entry only on visible enabled tabs', async t => {
+	const { page } = await tabs(t, ['A', 'B', 'C'], 'C', []);
+	await page.addStyleTag({ content: 'c-tab[name=A] { visibility: hidden }' });
+	await page.$eval('c-tabs', host => {
+		host.insertAdjacentHTML('beforebegin', '<button id="before">Before</button>');
+		host.insertAdjacentHTML('afterend', '<button id="after">After</button>');
+		host.selected.remove();
+	});
+	await settleTabs(page);
+	const indices = () => page.$$eval('c-tab', items => items.map(tab => tab.tabIndex));
+	assert.deepEqual(await indices(), [-1, 0]);
+	for (const start of ['#before', '#after']) {
+		await page.focus(start);
+		if (start === '#after') await page.keyboard.down('Shift');
+		await page.keyboard.press('Tab');
+		if (start === '#after') await page.keyboard.up('Shift');
+		assert.deepEqual(await page.$eval('c-tabs', host => [
+			document.activeElement.name, host.selected == null, window.clicks,
+		]), ['B', true, []]);
+	}
+
+	await page.$eval('[name=B]', tab => { tab.disabled = true; });
+	assert.deepEqual(await indices(), [-1, -1]);
+	await page.$eval('[name=B]', tab => { tab.disabled = false; });
+	assert.deepEqual(await indices(), [-1, 0]);
+});
+
 test('entry recovers when a remaining tab becomes enabled, not after explicit deselection', async t => {
 	const names = ['A', 'B', 'C'];
 	const { page, check } = await tabs(t, names, 'A', ['B', 'C']);
@@ -427,6 +454,10 @@ test('entry recovers when a remaining tab becomes enabled, not after explicit de
 	assert.deepEqual(await indices(), [0, -1]);
 	await check('Space', 'C');
 	await page.$eval('[name=C]', tab => { tab.selected = false; });
+	await page.$eval('[name=B]', tab => {
+		tab.disabled = true;
+		tab.disabled = false;
+	});
 	await settleTabs(page);
 	assert.deepEqual(await indices(), [-1, -1]);
 });
