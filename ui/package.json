@@ -8,8 +8,8 @@
 	"browser": "./index.bundle.js",
 	"type": "module",
 	"scripts": {
-		"build": "node build.mjs",
-		"test": "npm run build -- test"
+		"build": "cxl-build",
+		"test": "npm run build -- test && node --test ../radio.test.mjs ../rating.test.mjs ../tabs.test.mjs ../theme-startup.test.mjs"
 	},
 	"sideEffects": false,
 	"files": [
