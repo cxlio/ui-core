@@ -406,6 +406,50 @@ export default spec('radio', a => {
 		a.ok(fieldset.scrollWidth <= fieldset.clientWidth);
 	});
 
+	for (const mixed of [false, true]) {
+		a.testElement(`restores unchecked entry on ancestor reveal (mixed: ${mixed})`, async a => {
+			const before = document.createElement('button');
+			const form = document.createElement('form');
+			const container = document.createElement('div');
+			container.style.visibility = 'hidden';
+			const optionFor = (value: string) => create(Radio, { name: 'choice', value }, value);
+			const one = optionFor('one');
+			const two = optionFor('two');
+			const three = optionFor('three');
+			const four = optionFor('four');
+			if (mixed) one.style.visibility = 'hidden';
+			const outside = optionFor('outside');
+			outside.style.display = 'none';
+			if (mixed) form.append(outside);
+			container.append(one, two, three, four);
+			form.append(container);
+			a.dom.append(before, form);
+
+			const reveal = async (first: Radio) => {
+				container.style.visibility = '';
+				await Promise.resolve();
+				if (mixed) a.equal(outside.tabIndex, -1);
+				for (const option of [one, two, three, four]) {
+					a.equal(option.tabIndex, option === first ? 0 : -1);
+					a.equal(option.checked, false);
+				}
+				await a.action({ type: 'press', element: before, value: 'Tab' });
+				a.equal(document.activeElement, first);
+				a.equal(new FormData(form).has('choice'), false);
+			};
+			await reveal(mixed ? two : one);
+			container.style.visibility = 'hidden';
+			two.disabled = true;
+			container.insertBefore(four, one);
+			await reveal(four);
+			triggerKeydown(four, 'ArrowRight');
+			const next = mixed ? three : one;
+			a.equal(document.activeElement, next);
+			a.equal(next.checked, true);
+			a.equal(new FormData(form).get('choice'), next.value);
+		});
+	}
+
 	a.test('uses arrow keys in document order, wraps and skips disabled radios', a => {
 		a.dom.style.cssText = 'position:fixed;top:300px;right:0;z-index:1';
 		const one = create(Radio, { name: `navigation-${a.id}`, checked: true }, 'One');

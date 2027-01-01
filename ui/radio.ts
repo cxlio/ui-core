@@ -9,6 +9,7 @@ import {
 } from './component.js';
 import { Observable, merge } from './rx.js';
 import { on, onAction, nodeSort } from './dom.js';
+import { walkUp } from './dom-traverse.js';
 import { Input } from './input.js';
 import { findForm } from './form-submit.js';
 import { css, buildMask, disabledStyles, font } from './theme.js';
@@ -71,6 +72,7 @@ export class Radio extends Input {
 	protected defaultTabIndex = 0;
 	protected groupOwner?: Node;
 	protected groupName?: string;
+	private stopWatchingReveal?: () => void;
 
 	static {
 		component(Radio, {
@@ -189,6 +191,7 @@ ${buildMask('.box::before')}
 							}),
 						).subscribe({ signal: subscriber.signal });
 						subscriber.signal.subscribe(() => {
+							host.stopWatchingReveal?.();
 							radios.delete(host);
 							host.syncGroups(false);
 						});
@@ -239,16 +242,12 @@ ${buildMask('.box::before')}
 		for (const radio of affected) {
 			if (!radios.has(radio) || updated.has(radio)) continue;
 			const members = radio.group();
-			const enabled = members.filter(item => !item.isDisabled());
-			const active = enabled.find(item => item.checked)
-				?? enabled.find(isVisible)
-				?? enabled.find(item => !item.hidden && getComputedStyle(item).visibility !== 'hidden');
+			radio.syncTabStop(members);
 			for (const member of members) {
 				updated.add(member);
 				member.ariaChecked = String(member.checked);
 				member.ariaDisabled = member.isDisabled() ? 'true' : null;
 				member.setFormValue(member.value);
-				member.tabIndex = member === active ? member.defaultTabIndex : -1;
 				if (member.validMap.required)
 					member.refreshRuleValidity('required', this.groupHasValue(members));
 			}
@@ -278,6 +277,41 @@ ${buildMask('.box::before')}
 
 	protected setFormValue(value: Radio['value']) {
 		internals(this).setFormValue(this.checked ? String(value) : null);
+	}
+
+	private syncTabStop(members: Radio[]) {
+		for (const member of members) member.stopWatchingReveal?.();
+		const enabled = members.filter(item => !item.isDisabled());
+		const preferred = enabled.find(item => item.checked) ?? enabled.find(isVisible);
+		const active = preferred
+			?? enabled.find(item => !item.hidden && getComputedStyle(item).visibility !== 'hidden');
+		for (const member of members)
+			member.tabIndex = member === active ? member.defaultTabIndex : -1;
+		if (preferred || !enabled.some(item =>
+			!item.hidden && getComputedStyle(item).visibility === 'hidden'
+		)) return;
+
+		const refresh = () => {
+			if (enabled.some(isVisible)) this.syncTabStop(members);
+		};
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Tab') refresh();
+		};
+		const observer = new MutationObserver(refresh);
+		const doc = this.ownerDocument;
+		const stop = () => {
+			observer.disconnect();
+			doc.removeEventListener('keydown', onKey, true);
+			for (const member of members) member.stopWatchingReveal = undefined;
+		};
+		doc.addEventListener('keydown', onKey, true);
+		for (const member of members) {
+			member.stopWatchingReveal = stop;
+			walkUp(member, element => {
+				observer.observe(element, { attributes: true });
+				return false;
+			});
+		}
 	}
 
 	private groupHasValue(group: Radio[]) {
