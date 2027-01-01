@@ -72,6 +72,23 @@ export class Icon extends Component {
 	fill = false;
 }
 
+function iconContent(svg: SVGSVGElement, alt?: string) {
+	if (alt === undefined) return svg;
+
+	const graphic = document.createElement('span');
+	graphic.setAttribute('aria-hidden', 'true');
+	graphic.append(svg);
+
+	const label = alt.trim();
+	if (!label) return graphic;
+
+	const image = document.createElement('span');
+	image.setAttribute('role', 'img');
+	image.setAttribute('aria-label', label);
+	image.append(graphic);
+	return image;
+}
+
 component(Icon, {
 	tagName: 'c-icon',
 	init: [
@@ -95,7 +112,7 @@ component(Icon, {
 		`),
 		$ => {
 			const css = new CSSStyleSheet();
-			let icon: SVGSVGElement | undefined;
+			let rendered: ChildNode | undefined;
 			$.shadowRoot?.adoptedStyleSheets.push(css);
 
 			return onVisible($)
@@ -111,8 +128,9 @@ component(Icon, {
 					).catch(_e => {
 						/* ignore */
 					});
-					icon?.remove();
-					icon = $.name
+					rendered?.remove();
+					rendered = undefined;
+					const icon = $.name
 						? getIcon($.name, {
 								className: 'icon',
 								width,
@@ -123,11 +141,15 @@ component(Icon, {
 						: undefined;
 
 					if (icon) {
-						const currentIcon = icon;
-						currentIcon.onerror = () => {
-							if ($.alt) currentIcon.replaceWith($.alt);
+						const content = iconContent(icon, $.alt);
+						icon.onerror = () => {
+							if ($.alt && rendered === content) {
+								rendered = document.createTextNode($.alt);
+								content.replaceWith(rendered);
+							}
 						};
-						getShadow($).append(currentIcon);
+						rendered = content;
+						getShadow($).append(content);
 					}
 				});
 		},
