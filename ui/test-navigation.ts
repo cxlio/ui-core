@@ -222,6 +222,27 @@ export default spec('navigation', a => {
 		subscription.unsubscribe();
 	});
 
+	a.test('grid arrows can focus plain cells outside the tab order', a => {
+		const host = document.createElement('div');
+		const first = document.createElement('div');
+		const second = document.createElement('div');
+		host.append(first, second);
+		a.dom.append(host);
+		const subscription = gridNavigation({
+			host,
+			getFocusable: () => [first, second],
+			getActive,
+		}).subscribe();
+
+		host.focus();
+		a.equal(document.activeElement, first);
+		triggerKeydown(first, 'ArrowRight');
+		a.equal(document.activeElement, second);
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
+		subscription.unsubscribe();
+	});
+
 	a.test('grid entry skips a visibility-hidden first item', a => {
 		const grid = new GridList();
 		const first = new Item();
@@ -236,6 +257,82 @@ export default spec('navigation', a => {
 		a.equal(third.tabIndex, -1);
 		grid.focus();
 		a.equal(document.activeElement, second);
+	});
+
+	a.test('grid entry skips a hidden selection without selecting the fallback', a => {
+		const grid = new GridList();
+		const first = new Item();
+		const second = new Item();
+		first.selected = true;
+		first.style.visibility = 'hidden';
+		grid.append(first, second);
+		a.dom.append(grid);
+
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
+		grid.focus();
+		a.equal(document.activeElement, second);
+		a.equal(first.selected, true);
+		a.equal(second.selected, false);
+
+		first.style.visibility = '';
+		const third = new Item();
+		grid.append(third);
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
+		a.equal(third.tabIndex, -1);
+		grid.focus();
+		a.equal(document.activeElement, second);
+	});
+
+	for (const register of [true, false]) {
+		const entry = register ? 'registration' : 'focus';
+		a.test(`grid repairs a hidden remembered stop on ${entry}`, a => {
+			const grid = new GridList();
+			const first = new Item();
+			const second = new Item();
+			const outside = document.createElement('button');
+			grid.append(first, second);
+			a.dom.append(grid, outside);
+			second.focus();
+			a.equal(document.activeElement, second);
+			outside.focus();
+			second.style.visibility = 'hidden';
+
+			if (register) {
+				const third = new Item();
+				grid.append(third);
+				a.equal(document.activeElement, outside);
+				a.equal(first.tabIndex, 0);
+				a.equal(second.tabIndex, -1);
+				a.equal(third.tabIndex, -1);
+			}
+			grid.focus();
+			a.equal(document.activeElement, first);
+			a.equal(first.tabIndex, 0);
+			a.equal(second.tabIndex, -1);
+		});
+	}
+
+	a.test('grid recovers when a cell becomes visible again', a => {
+		const grid = new GridList();
+		const first = new Item();
+		const second = new Item();
+		const outside = document.createElement('button');
+		grid.append(first, second);
+		a.dom.append(grid, outside);
+		outside.focus();
+		first.style.visibility = second.style.visibility = 'hidden';
+		grid.focus();
+		a.equal(document.activeElement, outside);
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, -1);
+
+		second.style.visibility = '';
+		grid.focus();
+		a.equal(document.activeElement, second);
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
 	});
 
 	a.test('grid entry starts at the first item and restores the last focused item', a => {

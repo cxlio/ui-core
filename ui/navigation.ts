@@ -97,45 +97,45 @@ export function manageFocus({
 }) {
 	let items: (HTMLElement & { disabled?: boolean })[] = [];
 
-	function activateFirst() {
-		const first = items.find(
-			i =>
-				!i.disabled &&
-				!i.hidden &&
-				i.checkVisibility({ visibilityProperty: true }),
+	function eligible(item: HTMLElement & { disabled?: boolean }) {
+		return (
+			!item.disabled &&
+			!item.hidden &&
+			item.checkVisibility({ visibilityProperty: true })
 		);
-		if (first) first.tabIndex = 0;
+	}
+
+	function setStop(next?: HTMLElement) {
+		for (const item of items) {
+			const index = item === next ? 0 : -1;
+			if (item.tabIndex !== index || !item.hasAttribute('tabindex'))
+				item.tabIndex = index;
+		}
+		return next;
+	}
+
+	function refreshStop() {
+		items = getFocusable();
+		const current = items.find(i => i.tabIndex === 0 && eligible(i));
+		if (current) return setStop(current);
+
+		const selected = getSelected?.();
+		return setStop(
+			selected && items.includes(selected) && eligible(selected)
+				? selected
+				: items.find(eligible),
+		);
 	}
 
 	return merge(
 		on(host, 'focusin').tap(() => {
-			const item = getActive();
-			let found = false;
-			for (const child of items)
-				child.tabIndex = child === item ? ((found = true), 0) : -1;
-
-			// Ensure there's always a focusable item
-			if (!found) activateFirst();
+			const active = getActive();
+			setStop(active && items.includes(active) ? active : items.find(eligible));
 		}),
-		(observe ?? of(true)).tap(() => {
-			items = getFocusable();
-			const active = items.find(i => i.tabIndex === 0);
-			if (active) {
-				for (const item of items)
-					if (item !== active) item.tabIndex = -1;
-				return;
-			}
-			const selected = getSelected?.();
-			if (selected) selected.tabIndex = 0;
-			else activateFirst();
-		}),
+		(observe ?? of(true)).tap(refreshStop),
 		host instanceof HTMLElement
 			? overrideFocusMethod(host).tap(() => {
-					const items = getFocusable();
-					const next =
-						items.find(i => i.tabIndex === 0) ??
-						items.at(0);
-					next?.focus();
+					refreshStop()?.focus();
 			  })
 			: EMPTY,
 	).ignoreElements();
