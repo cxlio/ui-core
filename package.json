@@ -11,6 +11,9 @@
 	},
 	"type": "module",
 	"bugs": "https://github.com/cxlio/ui-core/issues",
+	"importmap": {
+		"/dist/ui/progress-internal.mjs": "/dist/ui/test-progress-internal.js"
+	},
 	"scripts": {
 		"build": "cxl-build"
 	},

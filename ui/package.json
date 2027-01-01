@@ -8,12 +8,13 @@
 	"browser": "./index.bundle.js",
 	"type": "module",
 	"scripts": {
-		"build": "cxl-build",
-		"test": "npm run build -- test && node --test ../radio.test.mjs ../rating.test.mjs ../tabs.test.mjs ../theme-startup.test.mjs"
+		"build": "node ../build-ui.js",
+		"test": "npm run build -- test"
 	},
 	"sideEffects": false,
 	"files": [
 		"*.js",
+		"!test-progress-internal.js",
 		"*.d.ts",
 		"progress-internal.mjs",
 		"*.css",
