@@ -80,6 +80,65 @@ export default spec('theme', a => {
 		}
 	});
 
+	a.test('rejected loader can retry without resetting the applied theme', async (a: TestApi) => {
+		let calls = 0;
+		let changes = 0;
+		const sub = onThemeChange.subscribe(() => changes++);
+		const loader = () =>
+			++calls === 1
+				? Promise.reject(new Error('first attempt'))
+				: Promise.resolve(moduleA);
+		try {
+			loadThemeDefinition(directB);
+			const before = changes;
+			loadTheme(loader);
+			await Promise.resolve();
+			a.equal(changes, before);
+			a.equal(themeName.value, 'B');
+			a.equal(appliedTheme(), 'B');
+
+			loadTheme(loader);
+			await Promise.resolve();
+			a.equal(calls, 2);
+			a.equal(themeName.value, 'A');
+			a.equal(appliedTheme(), 'A');
+		} finally {
+			sub.unsubscribe();
+			loadTheme('');
+		}
+	});
+
+	for (const state of ['pending', 'applied']) {
+		a.test(`stale rejection preserves a newer ${state} selection`, async (a: TestApi) => {
+			const old = Promise.withResolvers<typeof moduleA>();
+			const current = Promise.withResolvers<typeof moduleA>();
+			let calls = 0;
+			const loader = () => (++calls === 1 ? old : current).promise;
+			try {
+				loadTheme(loader);
+				loadThemeDefinition(directB);
+				loadTheme(loader);
+				if (state === 'applied') {
+					current.resolve(moduleA);
+					await current.promise;
+				}
+
+				old.reject(new Error('stale request'));
+				await Promise.resolve();
+				loadTheme(loader);
+				a.equal(calls, 2);
+				if (state === 'pending') {
+					current.resolve(moduleA);
+					await current.promise;
+				}
+				a.equal(themeName.value, 'A');
+				a.equal(appliedTheme(), 'A');
+			} finally {
+				loadTheme('');
+			}
+		});
+	}
+
 	a.test('module duplicates are suppressed until a direct selection', async (a: TestApi) => {
 		let calls = 0;
 		const loader = () => {

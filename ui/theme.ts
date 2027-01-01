@@ -573,7 +573,10 @@ export function loadTheme(nameOrMod: ThemeModule) {
 			mod => {
 				if (request === themeRequest) applyThemeDefinition(mod.default);
 			},
-			e => console.error(e),
+			e => {
+				if (request === themeRequest) lastThemeUrl = '';
+				console.error(e);
+			},
 		);
 	}
 
