@@ -99,7 +99,10 @@ export function manageFocus({
 
 	function activateFirst() {
 		const first = items.find(
-			i => !i.disabled && !i.hidden && i.checkVisibility(),
+			i =>
+				!i.disabled &&
+				!i.hidden &&
+				i.checkVisibility({ visibilityProperty: true }),
 		);
 		if (first) first.tabIndex = 0;
 	}

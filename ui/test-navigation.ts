@@ -1,7 +1,8 @@
 import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
 import { NavTarget } from './nav-target.js';
 import { NavTreeItem } from './nav-tree-item.js';
-import { gridNavigation } from './grid-list.js';
+import { Item } from './item.js';
+import { GridList, gridNavigation } from './grid-list.js';
 import { manageFocus } from './navigation.js';
 
 function createGrid(host: HTMLElement, count: number) {
@@ -219,6 +220,44 @@ export default spec('navigation', a => {
 		a.equal(first.tabIndex, 0);
 		a.equal(second.tabIndex, -1);
 		subscription.unsubscribe();
+	});
+
+	a.test('grid entry skips a visibility-hidden first item', a => {
+		const grid = new GridList();
+		const first = new Item();
+		const second = new Item();
+		const third = new Item();
+		first.style.visibility = 'hidden';
+		grid.append(first, second, third);
+		a.dom.append(grid);
+
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
+		a.equal(third.tabIndex, -1);
+		grid.focus();
+		a.equal(document.activeElement, second);
+	});
+
+	a.test('grid entry starts at the first item and restores the last focused item', a => {
+		const grid = new GridList();
+		const first = new Item();
+		const second = new Item();
+		const third = new Item();
+		const outside = document.createElement('button');
+		grid.append(first, second, third);
+		a.dom.append(grid, outside);
+
+		a.equal(first.tabIndex, 0);
+		a.equal(second.tabIndex, -1);
+		a.equal(third.tabIndex, -1);
+		second.focus();
+		outside.focus();
+		a.equal(document.activeElement, outside);
+		grid.focus();
+		a.equal(document.activeElement, second);
+		a.equal(first.tabIndex, -1);
+		a.equal(second.tabIndex, 0);
+		a.equal(third.tabIndex, -1);
 	});
 
 	for (const columns of [3, undefined]) {
