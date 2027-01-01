@@ -264,14 +264,23 @@ export default spec('navigation', a => {
 				parent.dir = dir;
 				const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
 				const backward = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+				const [, middle, end, start] = items;
+				a.assert(middle && end && start);
+				middle.style.visibility = 'hidden';
+				check(0, forward, 2);
+				check(2, backward, 0);
+				middle.style.visibility = '';
+
 				if (!columns) {
 					check(2, forward, 3);
 					check(3, backward, 2);
+					end.style.visibility = 'hidden';
+					check(1, forward, 3);
+					check(3, backward, 1);
+					end.style.visibility = '';
 					continue;
 				}
 
-				const [, middle, end, start] = items;
-				a.assert(middle && end && start);
 				end.hidden = true;
 				check(1, forward, 1);
 				end.hidden = false;
@@ -285,11 +294,6 @@ export default spec('navigation', a => {
 				start.style.visibility = 'hidden';
 				check(4, backward, 4);
 				start.style.visibility = '';
-
-				middle.style.visibility = 'hidden';
-				check(0, forward, 2);
-				check(2, backward, 0);
-				middle.style.visibility = '';
 			}
 			subscription.unsubscribe();
 		});

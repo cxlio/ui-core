@@ -45,7 +45,10 @@ export function gridNavigation<T extends GridItem>(
 	function horizontal(direction: -1 | 1) {
 		const step =
 			getComputedStyle(host).direction === 'rtl' ? -direction : direction;
-		if (!columns) return go(step);
+		if (!columns)
+			return go(step, undefined, item =>
+				!item.checkVisibility({ visibilityProperty: true }),
+			);
 
 		const active = getActive();
 		const index = items.findIndex(item => item === active);
