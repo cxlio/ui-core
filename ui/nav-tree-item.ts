@@ -127,7 +127,7 @@ component(NavTreeItem, {
 			let targets: ToggleTargetLike[] | undefined;
 
 			function hasSubItems() {
-				return targets?.some(target => target.childNodes.length > 0);
+				return targets?.some(target => target.childElementCount > 0);
 			}
 
 			function updateExpanded() {

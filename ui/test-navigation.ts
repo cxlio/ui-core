@@ -1,4 +1,4 @@
-import { spec, triggerKeydown } from '@cxl/spec';
+import { spec, triggerKeydown, type TestApi } from '@cxl/spec';
 import { NavTarget } from './nav-target.js';
 import { NavTreeItem } from './nav-tree-item.js';
 import { gridNavigation } from './grid-list.js';
@@ -80,6 +80,45 @@ export default spec('navigation', a => {
 		a.equal(branch.hasAttribute('aria-expanded'), false);
 		triggerKeydown(branch, 'ArrowRight');
 		a.equal(target.open, false);
+	});
+
+	a.test('tree disclosure ignores indentation after child removal', async (a: TestApi) => {
+		const branch = new NavTreeItem();
+		const target = new NavTarget();
+		branch.target = '_next';
+		target.innerHTML = `
+			<c-nav-tree-item>Child</c-nav-tree-item>
+		`;
+		const child = target.firstElementChild;
+		a.assert(child);
+		a.dom.append(branch, target);
+		branch.focus();
+		const icon = branch.shadowRoot?.querySelector('c-toggle-icon');
+		a.assert(icon);
+
+		const check = (open: boolean, hasChild: boolean) => {
+			a.equal(document.activeElement, branch);
+			a.equal(branch.open, open);
+			a.equal(target.open, open);
+			a.equal(branch.ariaExpanded, hasChild ? String(open) : null);
+			a.equal(getComputedStyle(icon).display !== 'none', hasChild);
+		};
+
+		check(false, true);
+		child.remove();
+		await Promise.resolve();
+		a.equal(target.childNodes.length, 2);
+		check(false, false);
+		triggerKeydown(branch, 'ArrowRight');
+		check(false, false);
+
+		target.insertBefore(child, target.lastChild);
+		await Promise.resolve();
+		check(false, true);
+		triggerKeydown(branch, 'ArrowRight');
+		check(true, true);
+		triggerKeydown(branch, 'ArrowLeft');
+		check(false, true);
 	});
 
 	a.test('keeps one naturally focusable child in the tab order', a => {
