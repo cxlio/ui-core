@@ -152,8 +152,8 @@ component(Tabs, {
 
 			return navigation<Tab>({
 				host: $,
-				goRight: () => getNext(1),
-				goLeft: () => getNext(-1),
+				goRight: () => getNext(getComputedStyle($).direction === 'rtl' ? -1 : 1),
+				goLeft: () => getNext(getComputedStyle($).direction === 'rtl' ? 1 : -1),
 				goFirst: () => getNext(1, true),
 				goLast: () => getNext(-1, true),
 			}).tap(el => {

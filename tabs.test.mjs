@@ -66,6 +66,27 @@ async function settleTabs(page) {
 	));
 }
 
+test('RTL arrows activate the tab in the visual direction', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'B', []);
+	await page.evaluate(() => { document.body.dir = 'rtl'; });
+	await check('ArrowRight', 'A');
+	await check('ArrowRight', 'A', []);
+	await check('ArrowLeft', 'B');
+	await check('ArrowLeft', 'C');
+	await check('ArrowLeft', 'C', []);
+});
+
+test('RTL arrows skip disabled tabs and Home and End keep DOM order', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C', 'D', 'E'], 'B', ['A', 'C', 'E']);
+	await page.evaluate(() => { document.body.dir = 'rtl'; });
+	await check('ArrowLeft', 'D');
+	await check('ArrowLeft', 'D', []);
+	await check('ArrowRight', 'B');
+	await check('ArrowRight', 'B', []);
+	await check('End', 'D');
+	await check('Home', 'B');
+});
+
 test('keyboard navigation follows inserted tabs in DOM order', async t => {
 	const names = ['A', 'C'];
 	const { check, page } = await tabs(t, names, 'A', []);
