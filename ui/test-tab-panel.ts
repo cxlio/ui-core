@@ -20,6 +20,50 @@ async function setup(a: TestApi) {
 }
 
 export default spec('tab-panel', a => {
+	a.testElement('restores keyboard entry past display:none after selected removal', async a => {
+		const before = create('button');
+		const after = create('button');
+		const tabs = create(Tabs);
+		const hidden = create(Tab, {}, 'A');
+		hidden.style.display = 'none';
+		const entry = create(Tab, {}, 'B');
+		const selected = create(Tab, { selected: true }, 'C');
+		tabs.append(hidden, entry, selected);
+		a.dom.append(before, tabs, after);
+		await frame();
+		a.equal(tabs.selected, selected);
+		selected.remove();
+		await frame();
+		const checkEntry = async () => {
+			a.equal(hidden.tabIndex, -1);
+			a.equal(entry.tabIndex, 0);
+			before.focus();
+			await a.action({ type: 'press', element: before, value: 'Tab' });
+			a.equal(document.activeElement, entry);
+			after.focus();
+			await a.action({ type: 'keyDown', element: after, value: 'Shift' });
+			try {
+				await a.action({ type: 'press', element: after, value: 'Tab' });
+				a.equal(document.activeElement, entry);
+			} finally {
+				await a.action({ type: 'keyUp', element: after, value: 'Shift' });
+			}
+			a.equal(tabs.selected, undefined);
+		};
+		await checkEntry();
+		entry.disabled = true;
+		a.equal(hidden.tabIndex, -1);
+		a.equal(entry.tabIndex, -1);
+		entry.disabled = false;
+		await checkEntry();
+		tabs.selected = entry;
+		tabs.selected = undefined;
+		hidden.style.display = '';
+		await frame();
+		a.equal(hidden.tabIndex, -1);
+		a.equal(entry.tabIndex, -1);
+	});
+
 	a.test('registers, slots content, and associates panels by name', async a => {
 		const { tabs, one, two, first, second } = await setup(a);
 		a.ok(document.createElement('c-tab-panel') instanceof TabPanel);

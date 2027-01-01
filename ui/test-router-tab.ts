@@ -160,6 +160,47 @@ export default spec('router-tab', a => {
 		a.equal(router.state?.url.path, second);
 	}));
 
+	for (const style of ['visibility:hidden', 'display:none']) {
+		a.testElement(`recovers after ${style} reveal without routing`, a => withRoutes(a, async (first, second) => {
+			const before = document.createElement('button');
+			const wrapper = document.createElement('div');
+			const tabs = new Tabs();
+			const detached = new Tab();
+			const entry = new RouterTab();
+			entry.href = second;
+			const other = new Tab();
+			const selected = new RouterTab();
+			selected.href = first;
+			let clicks = 0;
+			tabs.onclick = () => clicks++;
+			const selection = get(tabs, 'selected');
+			const ready = firstValueFrom(selection.filter(tab => tab === selected));
+			tabs.append(detached, entry, other, selected);
+			wrapper.append(tabs);
+			a.dom.append(before, wrapper);
+			await ready;
+			before.focus();
+			wrapper.style.cssText = style;
+			const cleared = firstValueFrom(selection.filter(tab => !tab));
+			selected.remove();
+			await cleared;
+			a.equal(entry.tabIndex, -1);
+			detached.remove();
+			detached.tabIndex = 7;
+			wrapper.style.cssText = '';
+			await Promise.resolve();
+
+			a.equal(detached.tabIndex, 7);
+			a.equal(entry.tabIndex, 0);
+			a.equal(other.tabIndex, -1);
+			a.equal(tabs.selected, undefined);
+			a.equal(entry.selected, false);
+			a.equal(document.activeElement, before);
+			a.equal(clicks, 0);
+			a.equal(router.state?.url.path, first);
+		}));
+	}
+
 	a.testElement('integrates with tab-group keyboard navigation', a => withRoutes(a, async (first, second) => {
 		a.dom.style.cssText = 'position:fixed;top:100px;left:100px;z-index:1';
 		const tabs = new Tabs();

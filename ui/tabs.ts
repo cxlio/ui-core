@@ -8,8 +8,9 @@ import {
 	Slot,
 	get,
 } from './component.js';
-import { getActiveElement, nodeSort, onResize } from './dom.js';
-import { Observable, Subject, combineLatest, merge } from './rx.js';
+import { getActiveElement, nodeSort, on, onResize } from './dom.js';
+import { walkUp } from './dom-traverse.js';
+import { EMPTY, Observable, Subject, combineLatest, merge } from './rx.js';
 import { Span } from './span.js';
 import { role } from './a11y.js';
 import { css, onFontsReady } from './theme.js';
@@ -94,7 +95,25 @@ export class Tabs extends Component {
 }
 
 function isNavigable(tab: Tab) {
-	return !tab.disabled && getComputedStyle(tab).visibility !== 'hidden';
+	return !tab.disabled && getComputedStyle(tab).visibility !== 'hidden' && tab.checkVisibility();
+}
+
+function onReveal(host: Tabs, tabs: Tab[], resize$: Observable<void>) {
+	const mutations = new Observable<void>(subs => {
+		const observer = new MutationObserver(() => subs.next());
+		for (const tab of tabs)
+			walkUp(tab, element => {
+				observer.observe(element, { attributes: true });
+				return false;
+			});
+		subs.signal.subscribe(() => observer.disconnect());
+	});
+	const tabKey = on(host.ownerDocument, 'keydown', { capture: true })
+		.filter(event => event.key === 'Tab');
+	return merge(mutations, resize$, tabKey)
+		.map(() => tabs.find(tab => host.tabs.has(tab) && isNavigable(tab)))
+		.filter<Tab>(Boolean)
+		.first();
 }
 
 component(Tabs, {
@@ -151,7 +170,7 @@ component(Tabs, {
 					i = Math.max(current, 0) + step;
 				}
 				let tab = all[i];
-				while (tab && (!isNavigable(tab) || !tab.checkVisibility())) {
+				while (tab && !isNavigable(tab)) {
 					i += step;
 					tab = all[i];
 				}
@@ -261,14 +280,21 @@ component(Tabs, {
 							combineLatest(
 								get(host, 'selected'),
 								...tabs.map(tab => get(tab, 'disabled')),
-							).tap(([selected]) => {
+							).switchMap(([selected]) => {
 								if (selected) recovering = false;
 								if (entry && entry !== selected && host.tabs.has(entry))
 									entry.tabIndex = -1;
-								entry = recovering
-									? tabs.find(tab => host.tabs.has(tab) && isNavigable(tab))
-									: undefined;
+								entry = undefined;
+								if (!recovering) return EMPTY;
+								const enabled = tabs.filter(tab => host.tabs.has(tab) && !tab.disabled);
+								entry = enabled.find(isNavigable);
 								if (entry) entry.tabIndex = 0;
+								else if (enabled.length)
+									return onReveal(host, enabled, resize$).tap(tab => {
+										entry = tab;
+										tab.tabIndex = 0;
+									});
+								return EMPTY;
 							}),
 						);
 					}
