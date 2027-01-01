@@ -75,20 +75,24 @@ test('radio keyboard navigation', async t => {
 		['ltr', 'ArrowRight', 'ArrowLeft'],
 		['rtl', 'ArrowLeft', 'ArrowRight'],
 	]) {
-		await t.test(`${dir} ${forward} skips hidden radios until revealed`, async () => {
-			await page.setContent(`
-				<form dir="${dir}">
-					<c-radio name="delivery" value="standard" checked>Standard</c-radio>
-					<c-radio name="delivery" value="express" hidden>Express</c-radio>
-					<c-radio name="delivery" value="pickup">Pickup</c-radio>
-				</form>
-			`);
-			await page.focus('[value=standard]');
-			await move(forward, 'pickup');
-			await move(back, 'standard');
-			await page.$eval('[value=express]', radio => (radio.hidden = false));
-			await move(forward, 'express');
-		});
+		for (const attribute of ['hidden', 'style="visibility:hidden"']) {
+			await t.test(`${dir} ${forward} skips ${attribute} radios until revealed`, async () => {
+				await page.setContent(`
+					<form dir="${dir}">
+						<c-radio name="delivery" value="standard" checked>Standard</c-radio>
+						<c-radio name="delivery" value="express" ${attribute}>Express</c-radio>
+						<c-radio name="delivery" value="pickup">Pickup</c-radio>
+					</form>
+				`);
+				await page.focus('[value=standard]');
+				await move(forward, 'pickup');
+				await move(back, 'standard');
+				await page.$eval('[value=express]', (radio, attr) => {
+					radio.removeAttribute(attr);
+				}, attribute === 'hidden' ? 'hidden' : 'style');
+				await move(forward, 'express');
+			});
+		}
 	}
 
 	for (const [dir, key, target] of [
