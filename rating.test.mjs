@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild-wasm';
 import puppeteer from 'puppeteer';
 
@@ -13,7 +14,7 @@ function imageNames(node) {
 
 test('c-rating uses alt as its default accessible name', async t => {
 	const bundle = await build({
-		entryPoints: ['ui/rating.ts'],
+		entryPoints: [fileURLToPath(new URL('./ui/rating.ts', import.meta.url))],
 		bundle: true,
 		write: false,
 	});
