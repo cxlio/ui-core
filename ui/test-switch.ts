@@ -1,7 +1,57 @@
 import { spec, type TestApi } from '@cxl/spec';
-import { Switch } from './index.js';
+import { Checkbox, Switch } from './index.js';
 
 export default spec('switch', a => {
+	for (const Control of [Checkbox, Switch]) {
+		a.testElement(`${Control.name} toggles once per Space press`, a => {
+			const form = document.createElement('form');
+			const control = new Control();
+			control.name = 'choice';
+			control.value = 'yes';
+			form.append(control);
+			a.dom.append(form);
+			control.focus();
+			a.equal(document.activeElement, control);
+
+			let clicks = 0;
+			let changes = 0;
+			control.addEventListener('click', () => clicks++);
+			control.addEventListener('change', () => changes++);
+			const key = (type: string, key = ' ', repeat = false) =>
+				control.dispatchEvent(
+					new KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true }),
+				);
+			const check = (checked: boolean, count: number) => {
+				a.equal(clicks, count);
+				a.equal(changes, count);
+				a.equal(control.checked, checked);
+				a.equal(control.ariaChecked, String(checked));
+				a.equal(new FormData(form).get('choice'), checked ? 'yes' : null);
+			};
+
+			for (const repeat of [false, true, true]) {
+				a.equal(key('keydown', ' ', repeat), false);
+				check(true, 1);
+			}
+			key('keyup');
+			check(true, 1);
+			key('keydown');
+			key('keyup');
+			check(false, 2);
+			control.click();
+			check(true, 3);
+			key('keydown', 'Enter');
+			key('keyup', 'Enter');
+			check(false, 4);
+
+			control.disabled = true;
+			key('keydown');
+			key('keydown', ' ', true);
+			key('keyup');
+			check(false, 4);
+		});
+	}
+
 	for (const dir of ['rtl', 'ltr']) {
 		a.test(`thumb and mask follow inherited ${dir} direction`, (a: TestApi) => {
 			const wrapper = document.createElement('div');
