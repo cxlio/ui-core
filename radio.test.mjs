@@ -37,12 +37,37 @@ test('radio keyboard navigation', async t => {
 		}
 	}
 
-	for (const attribute of ['hidden', 'style="visibility:hidden"']) {
-		await t.test(`Tab enters an unchecked group past a ${attribute} first option`, async () => {
+	await t.test('Tab enters an unchecked group after its dialog opens', async () => {
+		await page.setContent(`
+			<dialog>
+				<button autofocus>Before</button>
+				<form>
+					<c-radio name="delivery" value="express" hidden>Express</c-radio>
+					<c-radio name="delivery" value="standard">Standard</c-radio>
+					<c-radio name="delivery" value="pickup">Pickup</c-radio>
+				</form>
+				<button>After</button>
+			</dialog>
+		`);
+		await page.$eval('dialog', dialog => dialog.showModal());
+		await page.keyboard.press('Tab');
+		assert.equal(await page.evaluate(() => document.activeElement.value), 'standard');
+		await move('ArrowDown', 'pickup');
+	});
+
+	const hiddenOptions = [
+		['hidden', '<c-radio name="delivery" value="express" hidden>Express</c-radio>'],
+		['visibility:hidden', '<c-radio name="delivery" value="express" style="visibility:hidden">Express</c-radio>'],
+		['display:none', '<c-radio name="delivery" value="express" style="display:none">Express</c-radio>'],
+		['ancestor display:none', '<div style="display:none"><c-radio name="delivery" value="express">Express</c-radio></div>'],
+	];
+
+	for (const [reason, option] of hiddenOptions) {
+		await t.test(`Tab enters an unchecked group past a first option with ${reason}`, async () => {
 			await page.setContent(`
 				<button id="before">Before</button>
 				<form>
-					<c-radio name="delivery" value="express" ${attribute}>Express</c-radio>
+					${option}
 					<c-radio name="delivery" value="standard" rules="required">Standard</c-radio>
 					<c-radio name="delivery" value="pickup">Pickup</c-radio>
 				</form>
@@ -77,21 +102,22 @@ test('radio keyboard navigation', async t => {
 		['ltr', 'ArrowRight', 'ArrowLeft'],
 		['rtl', 'ArrowLeft', 'ArrowRight'],
 	]) {
-		for (const attribute of ['hidden', 'style="visibility:hidden"']) {
-			await t.test(`${dir} ${forward} skips ${attribute} radios until revealed`, async () => {
+		for (const [reason, option] of hiddenOptions) {
+			await t.test(`${dir} ${forward} skips radios with ${reason} until revealed`, async () => {
 				await page.setContent(`
 					<form dir="${dir}">
 						<c-radio name="delivery" value="standard" checked>Standard</c-radio>
-						<c-radio name="delivery" value="express" ${attribute}>Express</c-radio>
+						${option}
 						<c-radio name="delivery" value="pickup">Pickup</c-radio>
 					</form>
 				`);
 				await page.focus('[value=standard]');
 				await move(forward, 'pickup');
 				await move(back, 'standard');
-				await page.$eval('[value=express]', (radio, attr) => {
-					radio.removeAttribute(attr);
-				}, attribute === 'hidden' ? 'hidden' : 'style');
+				await page.$eval('[value=express]', radio => {
+					radio.closest('[style]')?.removeAttribute('style');
+					radio.hidden = false;
+				});
 				await move(forward, 'express');
 			});
 		}

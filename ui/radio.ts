@@ -25,7 +25,7 @@ declare module './component.js' {
 const radios = new Set<Radio>();
 
 function isVisible(radio: Radio) {
-	return !radio.hidden && getComputedStyle(radio).visibility !== 'hidden';
+	return !radio.hidden && radio.checkVisibility({ visibilityProperty: true });
 }
 
 /**
@@ -241,7 +241,8 @@ ${buildMask('.box::before')}
 			const members = radio.group();
 			const enabled = members.filter(item => !item.isDisabled());
 			const active = enabled.find(item => item.checked)
-				?? enabled.find(isVisible);
+				?? enabled.find(isVisible)
+				?? enabled.find(item => !item.hidden && getComputedStyle(item).visibility !== 'hidden');
 			for (const member of members) {
 				updated.add(member);
 				member.ariaChecked = String(member.checked);
