@@ -72,7 +72,11 @@ export function gridNavigation<T extends GridItem>(
 		let nextDistance = Infinity;
 
 		for (const item of items) {
-			if (item === active || item.disabled || !item.checkVisibility())
+			if (
+				item === active ||
+				item.disabled ||
+				!item.checkVisibility({ visibilityProperty: true })
+			)
 				continue;
 			const rect = item.getBoundingClientRect();
 			const x = rect.left + rect.width / 2;

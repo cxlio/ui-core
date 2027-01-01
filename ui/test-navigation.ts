@@ -328,11 +328,12 @@ export default spec('navigation', a => {
 		subscription.unsubscribe();
 	});
 
-	a.test('uses rendered positions for variable columns', a => {
+	a.test('uses rendered positions for variable columns', (a: TestApi) => {
 		const host = document.createElement('div');
 		host.style.display = 'grid';
 		host.style.gridTemplateColumns = 'repeat(2, 100px)';
-		const items = createGrid(host, 4);
+		host.style.gridAutoRows = '30px';
+		const items = createGrid(host, 6);
 		a.dom.appendChild(host);
 		const subscription = gridNavigation({
 			host,
@@ -340,9 +341,21 @@ export default spec('navigation', a => {
 			getActive,
 		}).subscribe();
 
-		items.at(0)?.focus();
-		triggerKeydown(host, 'ArrowDown');
-		a.equal(document.activeElement, items[2]);
+		function check(from: number, key: string, to: number) {
+			items.at(from)?.focus();
+			triggerKeydown(host, key);
+			a.equal(document.activeElement, items[to]);
+			items.forEach((item, i) => a.equal(item.tabIndex, i === to ? 0 : -1));
+		}
+
+		const middle = items[2];
+		a.assert(middle);
+		middle.style.visibility = 'hidden';
+		check(0, 'ArrowDown', 4);
+		check(4, 'ArrowUp', 0);
+		middle.style.visibility = '';
+		check(0, 'ArrowDown', 2);
+		check(4, 'ArrowUp', 2);
 		subscription.unsubscribe();
 	});
 });
