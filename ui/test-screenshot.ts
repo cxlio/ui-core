@@ -272,6 +272,8 @@ const screenshots = spec('ui', async a => {
 	for (const example of examples) {
 		if (!(example.tagName && skip.includes(example.tagName)))
 			a.figure(example.title, example.html, node => {
+				if (node instanceof HTMLElement && example.title === 'RouterTab[RouterTab]')
+					node.style.setProperty('--cxl-speed', '0s');
 				if (node instanceof HTMLElement && /^(Datepicker|CalendarMonthInput)/.test(example.title)) node.style.width = '448px';
 			})?.catch(() => undefined);
 	}
