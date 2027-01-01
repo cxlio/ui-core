@@ -67,6 +67,26 @@ async function settleTabs(page) {
 	));
 }
 
+test('arrows skip display:none tabs until display is restored', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'A', []);
+	const style = await page.addStyleTag({ content: 'c-tab[name=B] { display: none }' });
+	await check('ArrowRight', 'C');
+	await check('ArrowLeft', 'A');
+	await style.evaluate(el => el.remove());
+	await check('ArrowRight', 'B');
+});
+
+test('Home, End and arrow boundaries skip display:none edges', async t => {
+	const { check, page } = await tabs(t, ['A', 'B', 'C', 'D'], 'B', []);
+	await page.addStyleTag({
+		content: 'c-tab:first-child, c-tab:last-child { display: none }',
+	});
+	await check('ArrowLeft', 'B', []);
+	await check('End', 'C');
+	await check('ArrowRight', 'C', []);
+	await check('Home', 'B');
+});
+
 test('arrows skip visibility:hidden tabs in LTR and RTL', async t => {
 	const { check, page } = await tabs(t, ['A', 'B', 'C'], 'A', []);
 	await page.addStyleTag({ content: 'c-tab[name=B] { visibility: hidden }' });

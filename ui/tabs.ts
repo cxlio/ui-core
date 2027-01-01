@@ -151,7 +151,7 @@ component(Tabs, {
 					i = Math.max(current, 0) + step;
 				}
 				let tab = all[i];
-				while (tab && !isNavigable(tab)) {
+				while (tab && (!isNavigable(tab) || !tab.checkVisibility())) {
 					i += step;
 					tab = all[i];
 				}
