@@ -1,5 +1,6 @@
-import { Slot, component, get, numberAttribute } from './component.js';
+import { Slot, component, get, internals, numberAttribute } from './component.js';
 import { css, disabledStyles } from './theme.js';
+import { findForm, Form } from './form.js';
 import { Input } from './input.js';
 import { onKeypress } from './dom.js';
 import { role } from './a11y.js';
@@ -59,6 +60,29 @@ function sliderBounds(host: SliderControl) {
 	const min = clamp(host.min ?? (index > 0 ? knobs?.[index - 1]?.value : 0) ?? 0);
 	const max = clamp(host.max ?? (index >= 0 ? knobs?.[index + 1]?.value : 1) ?? 1, min);
 	return { min, max };
+}
+
+function blockingNeighbor(host: SliderKnob) {
+	const bar = host.parentElement;
+	const target = host.defaultValue;
+	if (!(bar instanceof SliderBar) || typeof target !== 'number' || target === host.value) return;
+	const index = bar.knobs.indexOf(host);
+	const increasing = target > host.value;
+	if (index < 0 || (increasing ? host.max : host.min) !== undefined) return;
+
+	const neighbor = bar.knobs[index + (increasing ? 1 : -1)];
+	if (!neighbor || typeof neighbor.defaultValue !== 'number') return;
+	const blocks = increasing
+		? neighbor.value < target && target <= neighbor.defaultValue
+		: neighbor.value > target && target >= neighbor.defaultValue;
+	if (!blocks) return;
+
+	const native = internals(host).form;
+	if (native !== internals(neighbor).form) return;
+	if (native) return neighbor;
+	const form = findForm(host);
+	if (form instanceof Form && form.elements.has(host) && form.elements.has(neighbor))
+		return neighbor;
 }
 
 export function updateSlider(host: SliderControl, knob: HTMLElement = host) {
@@ -206,6 +230,11 @@ export class SliderKnob extends Input {
 	 * @attribute
 	 */
 	max?: number;
+
+	formResetCallback() {
+		blockingNeighbor(this)?.formResetCallback();
+		super.formResetCallback();
+	}
 }
 
 component(SliderKnob, {

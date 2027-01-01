@@ -300,7 +300,58 @@ export default spec('slider', (a: TestApi) => {
 		a.equal(tooltip.shadowRoot?.textContent, '75%');
 	});
 
+	a.test('keeps a native reset from changing a separately owned neighbor', (a: TestApi) => {
+		const native = create('form', { id: 'external-slider-form' });
+		const form = document.createElement('form');
+		const bar = new SliderBar();
+		const low = create(SliderKnob, { name: 'low', value: 0.25 });
+		const high = create(SliderKnob, { name: 'high', value: 0.75 });
+		low.setAttribute('form', native.id);
+		bar.append(low, high);
+		form.append(bar);
+		a.dom.append(native, form);
+		low.value = 0.05;
+		high.value = 0.1;
+		high.touched = true;
+		native.reset();
+		a.equal(low.value, 0.1);
+		a.equal(high.value, 0.1);
+		a.equal(high.touched, true);
+	});
+
 	for (const native of [true, false]) {
+		a.test(`resets neighboring knobs in ${native ? 'native' : 'custom'} forms`, (a: TestApi) => {
+			const form = native ? document.createElement('form') : new Form();
+			const bar = new SliderBar();
+			const low = create(SliderKnob, { name: 'low', value: 0.25 });
+			const high = create(SliderKnob, { name: 'high', value: 0.75 });
+			bar.append(low, high);
+			form.append(bar);
+			a.dom.append(form);
+
+			function checkReset() {
+				form.reset();
+				a.equal(low.value, 0.25);
+				a.equal(high.value, 0.75);
+				a.equal(low.ariaValueNow, '0.25');
+				a.equal(high.ariaValueNow, '0.75');
+				const data = form instanceof Form ? form.getFormData() : Object.fromEntries(new FormData(form));
+				a.equal(data.low, native ? '0.25' : 0.25);
+				a.equal(data.high, native ? '0.75' : 0.75);
+			}
+
+			low.value = 0.05;
+			high.value = 0.10;
+			checkReset();
+			high.value = 0.95;
+			low.value = 0.90;
+			checkReset();
+			low.value = 1;
+			a.equal(low.value, 0.75);
+			high.value = 0;
+			a.equal(high.value, 0.75);
+		});
+
 		a.test(`submits and resets sliders in ${native ? 'native' : 'custom'} forms`, (a: TestApi) => {
 			const form = native ? document.createElement('form') : new Form();
 			const slider = create(Slider, { name: 'value', value: 0.25 });
