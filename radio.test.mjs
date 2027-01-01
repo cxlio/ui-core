@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import process from 'node:process';
+import test from 'node:test';
+import { build } from 'esbuild-wasm';
+import puppeteer from 'puppeteer';
+
+test('radio arrows follow fieldset direction', async t => {
+	const bundle = await build({
+		stdin: {
+			contents: "import './ui/radio.ts'; import './ui/fieldset.ts';",
+			resolveDir: process.cwd(),
+		},
+		ignoreAnnotations: true,
+		bundle: true,
+		write: false,
+	});
+	const browser = await puppeteer.launch({
+		args: process.getuid?.() === 0 ? ['--no-sandbox'] : [],
+	});
+	t.after(() => browser.close());
+	const page = await browser.newPage();
+	await page.addScriptTag({ content: bundle.outputFiles[0].text });
+
+	for (const [dir, key, target] of [
+		['rtl', 'ArrowRight', 'standard'],
+		['rtl', 'ArrowLeft', 'pickup'],
+		['ltr', 'ArrowRight', 'pickup'],
+		['ltr', 'ArrowLeft', 'standard'],
+		['rtl', 'ArrowUp', 'standard'],
+		['rtl', 'ArrowDown', 'pickup'],
+		['ltr', 'ArrowUp', 'standard'],
+		['ltr', 'ArrowDown', 'pickup'],
+	]) {
+		await t.test(`${dir} ${key}`, async () => {
+			await page.setContent(`
+				<form dir="${dir}">
+					<c-fieldset>
+						<c-radio name="delivery" value="standard">Standard</c-radio>
+						<c-radio name="delivery" value="express" checked>Express</c-radio>
+						<c-radio name="delivery" value="pickup">Pickup</c-radio>
+					</c-fieldset>
+				</form>
+			`);
+			const [first, middle, last] = await page.$$eval('c-radio', radios =>
+				radios.map(r => ({ x: r.offsetLeft, y: r.offsetTop })),
+			);
+			assert.equal(first.y, middle.y);
+			assert.equal(last.y, middle.y);
+			if (dir === 'rtl') assert.ok(first.x > middle.x && middle.x > last.x);
+			else assert.ok(first.x < middle.x && middle.x < last.x);
+
+			async function move(expected) {
+				await page.keyboard.press(key);
+				const state = await page.$$eval('c-radio', radios => ({
+					focused: document.activeElement.value,
+					data: [...new FormData(document.querySelector('form'))],
+					options: radios.map(r => [r.value, r.checked, r.ariaChecked, r.tabIndex]),
+				}));
+				assert.equal(state.focused, expected);
+				assert.deepEqual(state.data, [['delivery', expected]]);
+				for (const [value, ...option] of state.options) {
+					const selected = value === expected;
+					assert.deepEqual(option, [selected, String(selected), selected ? 0 : -1]);
+				}
+			}
+
+			await page.focus('[value=express]');
+			await move(target);
+			if (dir === 'rtl' && (key === 'ArrowRight' || key === 'ArrowLeft')) {
+				await move(target === 'standard' ? 'pickup' : 'standard');
+				await page.$eval('[value=express]', radio => (radio.disabled = true));
+				await move(target);
+			}
+		});
+	}
+});

@@ -169,8 +169,12 @@ ${buildMask('.box::before')}
 								ev.preventDefault();
 								ev.stopPropagation();
 								const group = host.group().filter(radio => !radio.isDisabled());
-								const direction = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft'
+								let direction = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft'
 									? -1 : 1;
+								if (
+									(ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') &&
+									getComputedStyle(host).direction === 'rtl'
+								) direction = -direction;
 								const next = group[
 									(group.indexOf(host) + direction + group.length) % group.length
 								];
