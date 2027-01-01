@@ -37,38 +37,40 @@ test('radio keyboard navigation', async t => {
 		}
 	}
 
-	await t.test('Tab enters an unchecked group past a hidden first option', async () => {
-		await page.setContent(`
-			<button id="before">Before</button>
-			<form>
-				<c-radio name="delivery" value="express" hidden>Express</c-radio>
-				<c-radio name="delivery" value="standard" rules="required">Standard</c-radio>
-				<c-radio name="delivery" value="pickup">Pickup</c-radio>
-			</form>
-			<button id="after">After</button>
-		`);
+	for (const attribute of ['hidden', 'style="visibility:hidden"']) {
+		await t.test(`Tab enters an unchecked group past a ${attribute} first option`, async () => {
+			await page.setContent(`
+				<button id="before">Before</button>
+				<form>
+					<c-radio name="delivery" value="express" ${attribute}>Express</c-radio>
+					<c-radio name="delivery" value="standard" rules="required">Standard</c-radio>
+					<c-radio name="delivery" value="pickup">Pickup</c-radio>
+				</form>
+				<button id="after">After</button>
+			`);
 
-		for (const reverse of [true, false]) {
-			await page.focus(reverse ? '#after' : '#before');
-			if (reverse) await page.keyboard.down('Shift');
-			await page.keyboard.press('Tab');
-			if (reverse) await page.keyboard.up('Shift');
+			for (const reverse of [true, false]) {
+				await page.focus(reverse ? '#after' : '#before');
+				if (reverse) await page.keyboard.down('Shift');
+				await page.keyboard.press('Tab');
+				if (reverse) await page.keyboard.up('Shift');
 
-			const state = await page.$$eval('c-radio', radios => ({
-				focused: document.activeElement.value,
-				tabs: radios.map(r => r.tabIndex),
-				checked: radios.some(r => r.checked),
-				data: [...new FormData(document.querySelector('form'))],
-			}));
-			assert.deepEqual(state, {
-				focused: 'standard',
-				tabs: [-1, 0, -1],
-				checked: false,
-				data: [],
-			});
-		}
-		await move('ArrowDown', 'pickup');
-	});
+				const state = await page.$$eval('c-radio', radios => ({
+					focused: document.activeElement.value,
+					tabs: radios.map(r => r.tabIndex),
+					checked: radios.some(r => r.checked),
+					data: [...new FormData(document.querySelector('form'))],
+				}));
+				assert.deepEqual(state, {
+					focused: 'standard',
+					tabs: [-1, 0, -1],
+					checked: false,
+					data: [],
+				});
+			}
+			await move('ArrowDown', 'pickup');
+		});
+	}
 
 	for (const [dir, forward, back] of [
 		['ltr', 'ArrowDown', 'ArrowUp'],

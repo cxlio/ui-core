@@ -24,6 +24,10 @@ declare module './component.js' {
 
 const radios = new Set<Radio>();
 
+function isVisible(radio: Radio) {
+	return !radio.hidden && getComputedStyle(radio).visibility !== 'hidden';
+}
+
 /**
  * Selects one option from a group of radio buttons with the same name.
  * Groups are scoped to their form or DOM root; unnamed radios are independent.
@@ -169,8 +173,7 @@ ${buildMask('.box::before')}
 								ev.preventDefault();
 								ev.stopPropagation();
 								const group = host.group().filter(
-									radio => !radio.hidden && !radio.isDisabled() &&
-										getComputedStyle(radio).visibility !== 'hidden',
+									radio => !radio.isDisabled() && isVisible(radio),
 								);
 								let direction = ev.key === 'ArrowUp' || ev.key === 'ArrowLeft'
 									? -1 : 1;
@@ -238,7 +241,7 @@ ${buildMask('.box::before')}
 			const members = radio.group();
 			const enabled = members.filter(item => !item.isDisabled());
 			const active = enabled.find(item => item.checked)
-				?? enabled.find(item => !item.hidden);
+				?? enabled.find(isVisible);
 			for (const member of members) {
 				updated.add(member);
 				member.ariaChecked = String(member.checked);
